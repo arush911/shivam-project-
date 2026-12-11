@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 
 FactType = Literal["extracted", "inferred"]
+Polarity = Literal["positive", "negative"]
 AnswerStatus = Literal[
     "Directly supported",
     "Inferred",
@@ -33,6 +34,7 @@ class DocumentSegment:
     ocr_confidence: Optional[float] = None
     low_confidence_ocr: bool = False
     is_table_row: bool = False
+    section_title: Optional[str] = None
 
     @property
     def location_label(self) -> str:
@@ -107,12 +109,28 @@ class Fact:
     premise_ids: List[str] = field(default_factory=list)
     explanation: str = ""
     ocr_confidence: Optional[float] = None
+    polarity: Polarity = "positive"
+    confidence: float = 1.0
+    section_context: Optional[str] = None
+    valid_from: Optional[str] = None
+    valid_to: Optional[str] = None
+    canonical_subject_id: Optional[str] = None
+    canonical_object_id: Optional[str] = None
+    supporting_sources: List[Dict[str, Any]] = field(default_factory=list)
 
     def triple_key(self) -> tuple[str, str, str]:
         return (
             self.subject.strip().lower(),
             self.predicate.strip().lower(),
             self.object.strip().lower(),
+        )
+
+    def canonical_triple_key(self) -> tuple[str, str, str, str]:
+        return (
+            self.subject.strip().lower(),
+            self.predicate.strip().lower(),
+            self.object.strip().lower(),
+            self.polarity,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -129,6 +147,9 @@ class ConflictRecord:
     values: List[str]
     fact_ids: List[str]
     description: str
+    conflict_type: str = "value_conflict"
+    doc_ids: List[str] = field(default_factory=list)
+    source_sentences: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

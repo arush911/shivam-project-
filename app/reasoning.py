@@ -451,10 +451,12 @@ class SymbolicReasoningEngine:
             neighbors: List[Tuple[str, Fact, str]] = []
             for fid in self.kb.outgoing.get(curr_key, []):
                 f = self.kb.facts[fid]
-                neighbors.append(("out", f, normalize_key(f.object)))
+                if f.polarity == "positive":
+                    neighbors.append(("out", f, normalize_key(f.object)))
             for fid in self.kb.incoming.get(curr_key, []):
                 f = self.kb.facts[fid]
-                neighbors.append(("in", f, normalize_key(f.subject)))
+                if f.polarity == "positive":
+                    neighbors.append(("in", f, normalize_key(f.subject)))
 
             for direction, fact, next_key in neighbors:
                 new_path = path + [(direction, fact, next_key)]
@@ -535,6 +537,8 @@ class SymbolicReasoningEngine:
 
         for fid in self.kb.outgoing.get(key, []):
             f = self.kb.facts[fid]
+            if f.polarity != "positive":
+                continue
             if fid not in seen_fids:
                 related_facts.append(f)
                 seen_fids.add(fid)
@@ -542,6 +546,8 @@ class SymbolicReasoningEngine:
 
         for fid in self.kb.incoming.get(key, []):
             f = self.kb.facts[fid]
+            if f.polarity != "positive":
+                continue
             if fid not in seen_fids:
                 related_facts.append(f)
                 seen_fids.add(fid)
@@ -614,12 +620,12 @@ class SymbolicReasoningEngine:
                 if direction in ("out", "both"):
                     for fid in self.kb.outgoing.get(curr_key, []):
                         f = self.kb.facts[fid]
-                        if not predicates or f.predicate in predicates:
+                        if f.polarity == "positive" and (not predicates or f.predicate in predicates):
                             candidates.append((normalize_key(f.object), f))
                 if direction in ("in", "both"):
                     for fid in self.kb.incoming.get(curr_key, []):
                         f = self.kb.facts[fid]
-                        if not predicates or f.predicate in predicates:
+                        if f.polarity == "positive" and (not predicates or f.predicate in predicates):
                             candidates.append((normalize_key(f.subject), f))
 
                 for cand_key, fact in candidates:

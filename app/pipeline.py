@@ -135,6 +135,8 @@ class SymbolicQAPipeline:
         extracted_facts = self.extractor.extract_from_ingestion(ingestion)
         self._doc_extracted_facts[ingestion.doc_id] = list(extracted_facts)
         added_extracted = self.kb.add_facts(extracted_facts)
+        for alias_short, alias_full in self.extractor.extract_explicit_aliases(ingestion.segments):
+            self.kb.register_alias(alias_short, alias_full)
         inferred_facts = self.engine.run_forward_chaining()
 
         self.documents[ingestion.doc_id] = {
@@ -176,37 +178,18 @@ class SymbolicQAPipeline:
         }
 
     def delete_document(self, doc_id: str) -> bool:
-        """Remove a document and deterministically rebuild the KB from remaining documents."""
+        """Incrementally remove a document and update provenance/facts cleanly."""
         if doc_id not in self.documents:
             return False
 
         self.documents.pop(doc_id, None)
         self._doc_extracted_facts.pop(doc_id, None)
-        self.kb.clear()
-
-        for remaining_id, doc_info in self.documents.items():
-            if doc_info.get("status") != "ingested":
-                continue
-            self.kb.register_document_metadata(
-                remaining_id,
-                {
-                    "doc_id": remaining_id,
-                    "filename": doc_info["filename"],
-                    "file_type": doc_info["file_type"],
-                    "page_count": doc_info["page_count"],
-                    "paragraph_count": doc_info.get("paragraph_count", 0),
-                    "sentence_count": doc_info["sentence_count"],
-                    "char_count": doc_info.get("char_count", 0),
-                    "ocr_used": doc_info.get("ocr_used", False),
-                    "visual_regions": doc_info.get("visual_summary", {}).get("total_regions", 0),
-                },
-            )
-            self.kb.add_facts(self._doc_extracted_facts.get(remaining_id, []))
+        self.kb.remove_document(doc_id)
 
         if self.kb.facts:
             self.engine.run_forward_chaining()
 
-        self._log_op("Document Deleted", f"Removed '{doc_id}' and rebuilt Knowledge Base.", status="ok")
+        self._log_op("Document Deleted", f"Removed '{doc_id}' and incrementally updated Knowledge Base.", status="ok")
         return True
 
     def ask(self, question: str, doc_id: Optional[str] = None) -> AnswerResult:

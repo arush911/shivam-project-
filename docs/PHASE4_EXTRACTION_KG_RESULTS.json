@@ -1,0 +1,480 @@
+{
+  "evaluation_timestamp_utc": "2026-12-11 18:40:02 UTC",
+  "phase": "Phase 4 - Fact Extraction & Knowledge Graph Improvements (Locked Evaluation)",
+  "baseline_reference": "git tag phase-3-ocr-ingestion",
+  "phase1_fixed_benchmark": {
+    "baseline_phase3": {
+      "gold_triples": 22,
+      "predicted_triples": 22,
+      "tp": 22,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "upgraded_phase4": {
+      "gold_triples": 22,
+      "predicted_triples": 22,
+      "tp": 22,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "phase4_capability_suite": {
+    "extraction": {
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "entity_resolution": {
+      "correct": 5,
+      "total": 5,
+      "accuracy": 1.0
+    },
+    "negation_detection": {
+      "correct": 2,
+      "total": 2,
+      "accuracy": 1.0
+    },
+    "temporal_extraction": {
+      "correct": 3,
+      "total": 3,
+      "accuracy": 1.0
+    },
+    "quantitative_extraction": {
+      "correct": 6,
+      "total": 6,
+      "accuracy": 1.0
+    },
+    "table_extraction": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "duplicate_detection": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "contradiction_detection": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "provenance_completeness": {
+      "complete": 26,
+      "total": 26,
+      "ratio": 1.0
+    }
+  },
+  "dev_corpus": {
+    "ingestion_latency_ms": 21891.17,
+    "baseline_phase3": {
+      "documents_count": 15,
+      "extracted_facts": 77,
+      "inferred_facts": 0,
+      "total_facts": 77,
+      "entities_count": 83,
+      "duplicate_count": 3,
+      "conflict_count": 1,
+      "multi_source_facts": 0,
+      "negative_facts": 0,
+      "temporal_facts": 0,
+      "unique_gold_triples": 212,
+      "matched_gold_triples": 68,
+      "question_triple_recall": 0.3208,
+      "basic_provenance_completeness": 1.0,
+      "provenance_complete_count": 0,
+      "provenance_completeness": 0.0,
+      "extraction_and_kg_ms": 41.14,
+      "ms_per_doc": 2.74,
+      "sample_missed_gold_triples": [
+        [
+          "Dr. Meera Nair",
+          "serves_as",
+          "Chief Medical Informatics Officer of MedCore Clinical Network"
+        ],
+        [
+          "Siemens Biograph Horizon Scanner",
+          "calibration_interval_days",
+          "180"
+        ],
+        [
+          "MedCore Clinical Network",
+          "certified_in",
+          "2019"
+        ],
+        [
+          "MedCore Clinical Network",
+          "has_quantity",
+          "420 inpatient beds"
+        ],
+        [
+          "MedCore Clinical Network",
+          "uptime_sla",
+          "99.4%"
+        ],
+        [
+          "Oncology Imaging Lab",
+          "modality_count",
+          "3"
+        ],
+        [
+          "Siemens Biograph Horizon Scanner",
+          "vendor",
+          "Siemens Healthineers"
+        ],
+        [
+          "GE SIGNA Architect 3T MRI",
+          "power_kw",
+          "68.0"
+        ],
+        [
+          "Philips Ingenia Ambition CT",
+          "installed_year",
+          "2022"
+        ],
+        [
+          "Hologic 3Dimensions Mammography",
+          "assigned_lab",
+          "St. Jude Diagnostics Center"
+        ],
+        [
+          "Hologic 3Dimensions Mammography",
+          "vendor",
+          "Hologic Inc."
+        ],
+        [
+          "GE SIGNA Architect 3T MRI",
+          "calibration_interval_days",
+          "120"
+        ],
+        [
+          "Siemens Biograph Horizon Scanner",
+          "assigned_lab",
+          "Oncology Imaging Lab"
+        ],
+        [
+          "GE SIGNA Architect 3T MRI",
+          "assigned_lab",
+          "Oncology Imaging Lab"
+        ],
+        [
+          "GE SIGNA Architect 3T MRI",
+          "vendor",
+          "GE Healthcare"
+        ]
+      ]
+    },
+    "upgraded_phase4": {
+      "documents_count": 15,
+      "extracted_facts": 200,
+      "inferred_facts": 22,
+      "total_facts": 222,
+      "entities_count": 217,
+      "duplicate_count": 4,
+      "conflict_count": 4,
+      "multi_source_facts": 3,
+      "negative_facts": 2,
+      "temporal_facts": 43,
+      "unique_gold_triples": 212,
+      "matched_gold_triples": 173,
+      "question_triple_recall": 0.816,
+      "basic_provenance_completeness": 1.0,
+      "provenance_complete_count": 200,
+      "provenance_completeness": 1.0,
+      "extraction_and_kg_ms": 58.49,
+      "ms_per_doc": 3.9,
+      "sample_missed_gold_triples": [
+        [
+          "MedCore Clinical Network",
+          "has_quantity",
+          "420 inpatient beds"
+        ],
+        [
+          "Oncology Imaging Lab",
+          "modality_count",
+          "3"
+        ],
+        [
+          "MedCore Clinical Network",
+          "has_quantity",
+          "380 inpatient beds"
+        ],
+        [
+          "Titanium Honeycomb Housing",
+          "created_by",
+          "Deccan Precision Metallurgy"
+        ],
+        [
+          "Helium Leak Mass Spectrometer",
+          "inspection_interval_days",
+          "45"
+        ],
+        [
+          "Hall Thruster Chamber",
+          "verified_pressure",
+          "0.00012 Torr"
+        ],
+        [
+          "Hall Thruster Chamber",
+          "verified_date",
+          "14 March 2024"
+        ],
+        [
+          "Veritas Clearing House",
+          "recognized_in",
+          "2020"
+        ],
+        [
+          "Tactile Perception Wing",
+          "dual_arm_rigs",
+          "6"
+        ],
+        [
+          "Group net profit",
+          "value_2002",
+          "$250 million"
+        ],
+        [
+          "Stockland",
+          "milestone_year_50th",
+          "2002"
+        ],
+        [
+          "Stockland Trust Group",
+          "acquired",
+          "Flinders, Advance and Australian Commercial Property Trusts"
+        ],
+        [
+          "Hein Brand",
+          "role",
+          "Global Head of ING Real Estate Development"
+        ],
+        [
+          "Michael Easson AM",
+          "role",
+          "Executive Chairman of EG Property Group"
+        ],
+        [
+          "Grinders",
+          "used_for",
+          "sharpen tools and dress metal"
+        ]
+      ]
+    }
+  },
+  "frozen_test_corpus_locked": {
+    "ingestion_latency_ms": 11111.38,
+    "baseline_phase3": {
+      "documents_count": 11,
+      "extracted_facts": 59,
+      "inferred_facts": 0,
+      "total_facts": 59,
+      "entities_count": 67,
+      "duplicate_count": 2,
+      "conflict_count": 1,
+      "multi_source_facts": 0,
+      "negative_facts": 0,
+      "temporal_facts": 0,
+      "unique_gold_triples": 132,
+      "matched_gold_triples": 51,
+      "question_triple_recall": 0.3864,
+      "basic_provenance_completeness": 1.0,
+      "provenance_complete_count": 0,
+      "provenance_completeness": 0.0,
+      "extraction_and_kg_ms": 3.77,
+      "ms_per_doc": 0.34,
+      "sample_missed_gold_triples": [
+        [
+          "Helios Smart Grid Authority",
+          "adopted_protocol_in",
+          "2019"
+        ],
+        [
+          "Helios Smart Grid Authority",
+          "peak_capacity",
+          "850 MW"
+        ],
+        [
+          "S1-Chakan",
+          "rated_capacity_mva",
+          "320"
+        ],
+        [
+          "S2-Hinjewadi",
+          "primary_transformer",
+          "ABB 220kV Power Transformer"
+        ],
+        [
+          "S3-Aurangabad",
+          "city",
+          "Aurangabad"
+        ],
+        [
+          "S4-Kolhapur",
+          "rated_capacity_mva",
+          "110"
+        ],
+        [
+          "S1-Chakan",
+          "commissioned_year",
+          "2018"
+        ],
+        [
+          "S4-Kolhapur",
+          "commissioned_year",
+          "2022"
+        ],
+        [
+          "S1-Chakan",
+          "city",
+          "Pune"
+        ],
+        [
+          "S2-Hinjewadi",
+          "city",
+          "Pune"
+        ],
+        [
+          "S1-Chakan",
+          "supervisor_hub",
+          "Western SCADA Hub"
+        ],
+        [
+          "Helios Smart Grid Authority",
+          "peak_capacity",
+          "780 MW"
+        ],
+        [
+          "S1-Chakan",
+          "telemetry_uptime_2024",
+          "99.92 percent"
+        ],
+        [
+          "Lumina Biophotonics Institute",
+          "accredited_in",
+          "2016"
+        ],
+        [
+          "Dr. Elena Vance",
+          "role",
+          "Director of Optical Engineering"
+        ]
+      ]
+    },
+    "upgraded_phase4": {
+      "documents_count": 11,
+      "extracted_facts": 108,
+      "inferred_facts": 14,
+      "total_facts": 122,
+      "entities_count": 111,
+      "duplicate_count": 2,
+      "conflict_count": 2,
+      "multi_source_facts": 2,
+      "negative_facts": 0,
+      "temporal_facts": 14,
+      "unique_gold_triples": 132,
+      "matched_gold_triples": 95,
+      "question_triple_recall": 0.7197,
+      "basic_provenance_completeness": 1.0,
+      "provenance_complete_count": 108,
+      "provenance_completeness": 1.0,
+      "extraction_and_kg_ms": 16.86,
+      "ms_per_doc": 1.53,
+      "sample_missed_gold_triples": [
+        [
+          "Helios Smart Grid Authority",
+          "adopted_protocol_in",
+          "2019"
+        ],
+        [
+          "S3-Aurangabad",
+          "city",
+          "Aurangabad"
+        ],
+        [
+          "S1-Chakan",
+          "city",
+          "Pune"
+        ],
+        [
+          "S2-Hinjewadi",
+          "city",
+          "Pune"
+        ],
+        [
+          "S1-Chakan",
+          "telemetry_uptime_2024",
+          "99.92 percent"
+        ],
+        [
+          "Lumina Biophotonics Institute",
+          "accredited_in",
+          "2016"
+        ],
+        [
+          "Dr. Elena Vance",
+          "role",
+          "Director of Optical Engineering"
+        ],
+        [
+          "Confocal Microscopy Suite",
+          "wavelength_nm",
+          "488"
+        ],
+        [
+          "Lumina Biophotonics Institute",
+          "optical_power_stability",
+          "99.1 percent"
+        ],
+        [
+          "Lumina Biophotonics Institute",
+          "safety_verification_date",
+          "09 September 2024"
+        ],
+        [
+          "Neptune Port Authority",
+          "max_channel_draft",
+          "18.5 meters"
+        ],
+        [
+          "Neptune Port Authority",
+          "throughput_2023",
+          "4,200,000 TEU"
+        ],
+        [
+          "Bob Housley",
+          "president_of",
+          "Housley Communications"
+        ],
+        [
+          "Housley Communications",
+          "staff_count",
+          "225"
+        ],
+        [
+          "Housley Communications",
+          "contracting_firms",
+          "over 700 firms"
+        ]
+      ]
+    }
+  }
+}

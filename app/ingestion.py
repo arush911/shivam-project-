@@ -60,8 +60,9 @@ def split_sentences_deterministic(paragraph: str) -> List[str]:
         return []
 
     protected = cleaned
-    # Protect decimal numbers such as 3.14 or 2024.5
+    # Protect decimal numbers such as 3.14 or 2024.5 and leading section numbers like '1. Overview'
     protected = re.sub(r"(\d)\.(\d)", r"\1<DOT>\2", protected)
+    protected = re.sub(r"^(\d{1,3})\.(?=\s+[A-Z])", r"\1<DOT>", protected)
     # Protect dotted initialisms like U.S.A. or e.g. / i.e.
     protected = re.sub(r"\b([A-Za-z])\.([A-Za-z])\.", r"\1<DOT>\2<DOT>", protected)
 
@@ -69,8 +70,12 @@ def split_sentences_deterministic(paragraph: str) -> List[str]:
         pattern = rf"\b{re.escape(abbr)}\."
         protected = re.sub(pattern, f"{abbr}<DOT>", protected)
 
-    # Split at sentence-ending punctuation followed by whitespace and uppercase/quote/digit
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", protected)
+    # Split at sentence-ending punctuation followed by whitespace and uppercase/quote/digit,
+    # or lowercase technical identifier starting a declarative sentence.
+    parts = re.split(
+        r"(?<=[.!?])\s+(?=[A-Z0-9\"'(]|[a-z_]{2,}\s+(?:returns|allocates|fills|interfaces|provides|uses|frees|creates|zeroes)\b)",
+        protected,
+    )
     sentences: List[str] = []
     for part in parts:
         restored = part.replace("<DOT>", ".").strip()
@@ -186,6 +191,31 @@ class DocumentIngestor:
             raw_bytes, filename, resolved_doc_id, ext, warnings, enable_visual=enable_visual, enable_ocr=enable_ocr
         )
 
+    @staticmethod
+    def _is_heading_line(text: str, visual_cls: Optional[str] = None, style_name: str = "") -> bool:
+        cleaned = text.strip()
+        if not cleaned or len(cleaned) > 120:
+            return False
+        if style_name.lower().startswith("heading"):
+            return True
+        if (
+            visual_cls == "Heading / Title"
+            and not cleaned.endswith((".", "!", "?", ";"))
+            and not re.search(r"\b(?:is|are|was|were|has|have|uses|supports|provides|covers|requires|operates)\b", cleaned.lower())
+        ):
+            return True
+        if re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z][A-Za-z0-9\s\-&/:,()]+$", cleaned) and not cleaned.endswith("."):
+            return True
+        words = cleaned.split()
+        if (
+            1 <= len(words) <= 10
+            and not cleaned.endswith((".", "!", "?", ";"))
+            and " | " not in cleaned
+            and not re.search(r"\b(?:is|are|was|were|has|have|uses|supports|provides|covers|requires|operates)\b", cleaned.lower())
+        ):
+            return True
+        return False
+
     def _build_segments_from_blocks(
         self,
         blocks: List[Any],
@@ -195,6 +225,7 @@ class DocumentIngestor:
         """Normalize heterogeneous text/table/OCR blocks into provenance-tracked segments."""
         segments: List[DocumentSegment] = []
         raw_parts: List[str] = []
+        current_section: Optional[str] = None
 
         for block in blocks:
             if isinstance(block, dict):
@@ -207,16 +238,25 @@ class DocumentIngestor:
                 ocr_conf = block.get("ocr_confidence")
                 low_ocr = bool(block.get("low_confidence_ocr", False))
                 is_table_row = bool(block.get("is_table_row", False))
+                explicit_sec = block.get("section_title")
+                style_name = str(block.get("style_name", ""))
             elif len(block) == 3:
                 page_num, para_num, para_text = block
-                v_cls, v_conf, ocr_flag, ocr_conf, low_ocr, is_table_row = None, None, False, None, False, False
+                v_cls, v_conf, ocr_flag, ocr_conf, low_ocr, is_table_row, explicit_sec, style_name = (
+                    None, None, False, None, False, False, None, ""
+                )
             else:
                 page_num, para_num, para_text, v_cls, v_conf, ocr_flag = block
-                ocr_conf, low_ocr, is_table_row = None, False, False
+                ocr_conf, low_ocr, is_table_row, explicit_sec, style_name = None, False, False, None, ""
 
             cleaned_para = para_text.strip()
             if not cleaned_para:
                 continue
+            if explicit_sec:
+                current_section = str(explicit_sec)
+            elif not is_table_row and self._is_heading_line(cleaned_para, visual_cls=v_cls, style_name=style_name):
+                current_section = cleaned_para.rstrip(".")
+
             raw_parts.append(cleaned_para)
             sentences = [cleaned_para] if is_table_row else split_sentences_deterministic(cleaned_para)
             for idx, sent in enumerate(sentences, start=1):
@@ -240,6 +280,7 @@ class DocumentIngestor:
                         ocr_confidence=ocr_conf,
                         low_confidence_ocr=low_ocr,
                         is_table_row=is_table_row,
+                        section_title=current_section,
                     )
                 )
 
@@ -346,7 +387,15 @@ class DocumentIngestor:
             text = p.text.strip()
             if text:
                 para_idx += 1
-                blocks.append((None, para_idx, text))
+                style_name = getattr(getattr(p, "style", None), "name", "") or ""
+                blocks.append(
+                    {
+                        "page_number": None,
+                        "paragraph_number": para_idx,
+                        "text": text,
+                        "style_name": style_name,
+                    }
+                )
 
         # Preserve multi-row table headers and cells while keeping single-row prose tables intact
         for t_idx, table in enumerate(doc.tables, start=1):

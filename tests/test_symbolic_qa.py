@@ -624,5 +624,246 @@ class TestPhase3OCRAndIngestionUpgrades(unittest.TestCase):
             vdc.segment_page_regions = orig_seg
 
 
+class TestPhase4ExtractionAndKGUpgrades(unittest.TestCase):
+    """Phase 4 unit and integration tests for deterministic extraction & upgraded Knowledge Graph."""
+
+    def test_unicode_punctuation_and_ocr_normalization(self) -> None:
+        from app.models import DocumentSegment
+
+        extractor = RuleBasedExtractor()
+        seg = DocumentSegment(
+            segment_id="S1",
+            doc_id="u_doc",
+            text="Quantum Photonics Lab uses High\u2010Speed Oscilloscopes\u00a0and\u00a0Optical\u2013Bench Calibration,",
+            page_number=None,
+            paragraph_number=1,
+            sentence_index=1,
+        )
+        facts = extractor.extract_from_segment(seg, fact_counter_start=1)
+        self.assertEqual(len(facts), 2)
+        self.assertEqual(facts[0].subject, "Quantum Photonics Lab")
+        self.assertEqual(facts[0].predicate, "uses")
+        self.assertEqual(facts[0].object, "High-Speed Oscilloscopes")
+        self.assertEqual(facts[1].object, "Optical-Bench Calibration")
+
+    def test_negation_extraction_and_polarity_conflict_isolation(self) -> None:
+        from app.models import DocumentSegment
+
+        extractor = RuleBasedExtractor()
+        kb = KnowledgeBase()
+        segs = [
+            DocumentSegment("S1", "neg_doc", "CryoLab is a Research Facility.", None, 1, 1),
+            DocumentSegment("S2", "neg_doc", "Research Facility supports Low-Temp Experiments.", None, 1, 2),
+            DocumentSegment("S3", "neg_doc", "BioLab is not a Research Facility.", None, 1, 3),
+            DocumentSegment("S4", "neg_doc", "BioLab is a Research Facility.", None, 1, 4),
+        ]
+        for s in segs[:3]:
+            kb.add_facts(extractor.extract_from_segment(s))
+
+        # Negative fact must NOT enter positive forward-chaining inference
+        engine = SymbolicReasoningEngine(kb)
+        engine.run_forward_chaining()
+        pos_biolab_supports = [
+            f
+            for f in kb.query_facts(subject="BioLab", predicate="supports")
+            if f.object == "Low-Temp Experiments"
+        ]
+        self.assertEqual(pos_biolab_supports, [])
+
+        # Adding conflicting positive assertion triggers polarity_conflict
+        kb.add_facts(extractor.extract_from_segment(segs[3]))
+        conflict_types = [c.conflict_type for c in kb.conflicts.values()]
+        self.assertIn("polarity_conflict", conflict_types)
+
+    def test_quantitative_numeric_conflict_without_substring_collision(self) -> None:
+        kb = KnowledgeBase()
+        kb.add_fact(
+            Fact(
+                fact_id="F1",
+                subject="Siemens Biograph Scanner",
+                predicate="calibration_interval_days",
+                object="180 days",
+                source_sentence="Scanner requires calibration every 180 days.",
+                doc_id="d1",
+                location="P1",
+                rule_id="EXT_QUANT_CAL_INTERVAL",
+            )
+        )
+        # Same underlying numeric quantity without unit must merge cleanly, not conflict
+        kb.add_fact(
+            Fact(
+                fact_id="F2",
+                subject="Siemens Biograph Scanner",
+                predicate="calibration_interval_days",
+                object="180",
+                source_sentence="Calibration: 180.",
+                doc_id="d2",
+                location="T1",
+                rule_id="EXT_TABLE_CELL",
+            )
+        )
+        self.assertEqual(len(kb.conflicts), 0)
+
+        # Incompatible numeric interval ("90 days" vs "180 days") must emit quantitative_conflict
+        kb.add_fact(
+            Fact(
+                fact_id="F3",
+                subject="Siemens Biograph Scanner",
+                predicate="calibration_interval_days",
+                object="90 days",
+                source_sentence="Audit specifies 90 days calibration.",
+                doc_id="d3",
+                location="P2",
+                rule_id="EXT_QUANT_CAL_INTERVAL",
+            )
+        )
+        self.assertEqual(len(kb.conflicts), 1)
+        conflict = next(iter(kb.conflicts.values()))
+        self.assertEqual(conflict.conflict_type, "quantitative_conflict")
+
+    def test_structured_table_extraction_and_provenance(self) -> None:
+        extractor = RuleBasedExtractor()
+        kb = KnowledgeBase()
+        tables = [
+            {
+                "page_number": 2,
+                "headers": ["Instrument", "Vendor", "Power (kW)"],
+                "rows": [["Orbitrap Exploris 480", "Thermo Fisher", "3.2"]],
+            }
+        ]
+        facts = extractor.extract_from_tables(tables, doc_id="tbl_doc.docx")
+        kb.add_facts(facts)
+        stored = list(kb.facts.values())
+        self.assertEqual(len(stored), 2)
+        preds = {f.predicate: f.object for f in stored}
+        self.assertEqual(preds["vendor"], "Thermo Fisher")
+        self.assertEqual(preds["power_kw"], "3.2")
+        for f in stored:
+            self.assertEqual(f.doc_id, "tbl_doc.docx")
+            self.assertGreaterEqual(len(f.supporting_sources), 1)
+
+    def test_temporal_board_tenure_and_validity_bounds(self) -> None:
+        from app.models import DocumentSegment
+
+        extractor = RuleBasedExtractor()
+        seg = DocumentSegment(
+            segment_id="T1",
+            doc_id="board_doc",
+            text="Paul Scully served as Independent Director, appointed 30 May 2002 and retired 30 June 2011.",
+            page_number=None,
+            paragraph_number=1,
+            sentence_index=1,
+        )
+        facts = extractor.extract_from_segment(seg, fact_counter_start=1)
+        by_pred = {f.predicate: f for f in facts}
+        self.assertIn("serves_as", by_pred)
+        self.assertEqual(by_pred["serves_as"].valid_from, "30 May 2002")
+        self.assertEqual(by_pred["serves_as"].valid_to, "30 June 2011")
+        self.assertEqual(by_pred["appointed_on"].object, "30 May 2002")
+        self.assertEqual(by_pred["retired_on"].object, "30 June 2011")
+
+    def test_entity_alias_and_unambiguous_honorific_resolution(self) -> None:
+        kb = KnowledgeBase()
+        k_full = kb._register_entity("Paul Scully")
+        k_mr = kb._register_entity("Mr Scully")
+        self.assertEqual(k_full, k_mr)
+        self.assertEqual(kb.entity_ids[k_full], "ENT0001")
+
+        # Ambiguity safety: when two Mercers exist, 'Mr Mercer' must NOT merge arbitrarily
+        k_j = kb._register_entity("John Mercer")
+        k_e = kb._register_entity("Elena Mercer")
+        k_amb = kb._register_entity("Mr Mercer")
+        self.assertNotIn(k_amb, {k_j, k_e})
+
+        # Explicit parenthetical acronym alias registration
+        self.assertTrue(kb.register_alias("PCL", "Photonics Core Lab"))
+        self.assertEqual(kb._register_entity("PCL"), kb._register_entity("Photonics Core Lab"))
+
+    def test_multisource_provenance_and_incremental_deletion(self) -> None:
+        kb = KnowledgeBase()
+        shared_a = Fact(
+            fact_id="S1",
+            subject="Aster University",
+            predicate="located_in",
+            object="Bengaluru",
+            source_sentence="Aster University is located in Bengaluru.",
+            doc_id="doc_a.txt",
+            location="Paragraph 1, Sentence 1",
+            rule_id="EXT_LOCATED_IN_1",
+        )
+        shared_b = Fact(
+            fact_id="S2",
+            subject="Aster University",
+            predicate="located_in",
+            object="Bengaluru",
+            source_sentence="Aster University is located in Bengaluru.",
+            doc_id="doc_b.png",
+            location="Page 1, Paragraph 1, Sentence 1",
+            rule_id="EXT_LOCATED_IN_1",
+        )
+        conflict_b = Fact(
+            fact_id="C1",
+            subject="Aster University",
+            predicate="founded_in",
+            object="2012",
+            source_sentence="Aster University was founded in 2012.",
+            doc_id="doc_a.txt",
+            location="Paragraph 1, Sentence 2",
+            rule_id="EXT_FOUNDED_IN_1",
+        )
+        conflict_b2 = Fact(
+            fact_id="C2",
+            subject="Aster University",
+            predicate="founded_in",
+            object="2014",
+            source_sentence="Aster University was founded in 2014.",
+            doc_id="doc_b.png",
+            location="Page 1, Paragraph 2, Sentence 1",
+            rule_id="EXT_FOUNDED_IN_1",
+        )
+        kb.add_facts([shared_a, shared_b, conflict_b, conflict_b2])
+        self.assertEqual(kb.duplicate_count, 1)
+        self.assertEqual(len(kb.conflicts), 1)
+        loc_fact = kb.query_facts(subject="Aster University", predicate="located_in")[0]
+        self.assertEqual(len(loc_fact.supporting_sources), 2)
+
+        # Incremental deletion of doc_b.png removes conflict + doc_b source but keeps shared fact under doc_a.txt
+        removed = kb.remove_document("doc_b.png")
+        self.assertGreaterEqual(removed, 1)
+        self.assertEqual(len(kb.conflicts), 0)
+        remaining_loc = kb.query_facts(subject="Aster University", predicate="located_in")[0]
+        self.assertEqual(remaining_loc.doc_id, "doc_a.txt")
+        self.assertEqual(len(remaining_loc.supporting_sources), 1)
+
+    def test_ocr_runon_false_positive_regression(self) -> None:
+        from app.ocr_extractor import OCRExtractor
+
+        # Guard 1: extractor rejects embedded finite verbs or banner prefixes in captured subject
+        self.assertFalse(
+            RuleBasedExtractor._is_boundary_safe(
+                "MEDCORE CLINICAL NETWORK - SCANNED ACCREDITATION CERTIFICATE MedCore Clinical Network",
+                "Bengaluru",
+            )
+        )
+        self.assertFalse(
+            RuleBasedExtractor._is_boundary_safe(
+                "MedCore Clinical Network supports Oncology Imaging Diagnostics Oncology Imaging Lab",
+                "St. Jude Diagnostics Center",
+            )
+        )
+
+        # Guard 2: OCR layout reconstruction flushes ALL-CAPS headings and non-period declarative lines separately
+        fake_items = [
+            {"text": "MEDCORE CLINICAL NETWORK - CERTIFICATE", "x1": 40, "x2": 520, "y1": 20, "y2": 45, "yc": 32.5, "h": 25.0, "confidence": 0.94},
+            {"text": "MedCore Clinical Network supports Oncology Imaging", "x1": 40, "x2": 500, "y1": 55, "y2": 75, "yc": 65.0, "h": 20.0, "confidence": 0.95},
+            {"text": "Oncology Imaging Lab is part of St. Jude Center.", "x1": 40, "x2": 490, "y1": 85, "y2": 105, "yc": 95.0, "h": 20.0, "confidence": 0.93},
+        ]
+        _, blocks = OCRExtractor._reconstruct_ocr_layout(fake_items, page_width=800, min_conf=0.55)
+        self.assertEqual(len(blocks), 3)
+        self.assertEqual(blocks[0]["text"], "MEDCORE CLINICAL NETWORK - CERTIFICATE")
+        self.assertEqual(blocks[1]["text"], "MedCore Clinical Network supports Oncology Imaging")
+        self.assertEqual(blocks[2]["text"], "Oncology Imaging Lab is part of St. Jude Center.")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

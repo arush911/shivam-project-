@@ -10,6 +10,7 @@ padding), column/table-aware reading order, and line-level confidence tracking.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -534,8 +535,25 @@ class OCRExtractor:
             para_texts.clear()
             para_confs.clear()
 
+        def is_all_caps_heading(text: str) -> bool:
+            alpha = [c for c in text if c.isalpha()]
+            if len(alpha) < 4 or text.endswith((".", "!", "?", ";")):
+                return False
+            upper_ratio = sum(1 for c in alpha if c.isupper()) / len(alpha)
+            return upper_ratio >= 0.72 and len(text.split()) <= 14
+
+        new_clause_re = re.compile(
+            r"^[A-Z][A-Za-z0-9\s\-&'.()]{1,48}\s+(?:is|are|was|were|has|have|uses|supports|provides|requires|operates|maintains|contains)\b"
+        )
+
+        prev_row_y1: Optional[float] = None
+        prev_row_y2: Optional[float] = None
+
         for row in visual_rows:
             flat_ordered.extend(row)
+            row_y1 = min(r["y1"] for r in row)
+            row_y2 = max(r["y2"] for r in row)
+
             # Detect columnar / table gaps between horizontally adjacent boxes on the same baseline
             has_table_gap = False
             pieces: List[str] = [row[0]["text"]]
@@ -563,10 +581,25 @@ class OCRExtractor:
                     }
                 )
             else:
+                if para_texts and prev_row_y1 is not None and prev_row_y2 is not None:
+                    vertical_gap = row_y1 - prev_row_y2
+                    column_jump = row_y1 < (prev_row_y1 - med_h)
+                    prev_unterminated = not para_texts[-1].endswith((".", "!", "?", ";", ","))
+                    if (
+                        column_jump
+                        or vertical_gap > max(10.0, med_h * 1.25)
+                        or is_all_caps_heading(row_text)
+                        or (prev_unterminated and len(para_texts[-1].split()) >= 3 and bool(new_clause_re.match(row_text)))
+                    ):
+                        flush_para()
+
                 para_texts.append(row_text)
                 para_confs.extend(row_confs)
-                if row_text.endswith((".", "!", "?", ";")):
+                if row_text.endswith((".", "!", "?", ";")) or is_all_caps_heading(row_text):
                     flush_para()
+
+            prev_row_y1 = row_y1
+            prev_row_y2 = row_y2
 
         flush_para()
         return flat_ordered, blocks
