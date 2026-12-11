@@ -1,0 +1,6 @@
+External Safety Audit Addendum for MedCore Clinical Network.
+Audit Record Reference AUD-2025-MC09 identifies discrepancies in legacy documentation.
+MedCore Clinical Network has 380 inpatient beds according to the municipal fire inspection register.
+MedCore Clinical Network achieved ISO 13485 certification in 2021.
+Siemens Biograph Horizon Scanner requires a calibration interval of 90 days under revised safety rules.
+St. Jude Diagnostics Center is located in Mysuru according to the outdated municipal tax roll.

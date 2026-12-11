@@ -1,0 +1,13 @@
+Meridian Robotics Institute Technical Dossier.
+Meridian Robotics Institute is an Applied Autonomy Center.
+Applied Autonomy Center is a Collaborative Research Consortium.
+Collaborative Research Consortium supports Dexterous Manipulation Benchmarks.
+Meridian Robotics Institute is located in Chennai.
+Meridian Robotics Institute was founded in 2014.
+Meridian Robotics Institute has Tactile Perception Wing.
+Tactile Perception Wing is part of Meridian Robotics Institute.
+Tactile Perception Wing uses Six-Axis Force Sensors.
+Tactile Perception Wing uses ROS2 Deterministic Planner.
+ROS2 Deterministic Planner was created by Dr. Arjun Menon.
+ROS2 Deterministic Planner provides Collision-Free Trajectory Synthesis.
+Tactile Perception Wing employs 28 robotics engineers and operates 6 dual-arm rigs.

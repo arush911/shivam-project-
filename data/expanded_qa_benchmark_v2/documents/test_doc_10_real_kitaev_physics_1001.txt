@@ -1,0 +1,8 @@
+Realization of the Exactly Solvable Kitaev Honeycomb Lattice Model in a Spin Rotation Invariant System.
+Fa Wang is affiliated with Department of Physics, Massachusetts Institute of Technology, Cambridge, MA 02139, USA.
+The manuscript arXiv:1001.0266v2 was dated 4 May 2010.
+The Kitaev honeycomb lattice model is realized as the low energy effective Hamiltonian of a spin-1/2 model with spin rotation and time-reversal symmetry.
+This model consists of a honeycomb lattice of clusters of four spin-1/2 moments and contains short-range interactions up to six-spin or eight-spin terms.
+Spin correlations in the Kitaev model are mapped to dimer correlations or spin-chirality correlations.
+Kitaev showed that the spin-1/2 model can be mapped to Majorana fermions coupled to Ising gauge fields on the links.
+Opening of a fermion gap by a magnetic field gives Ising vortices non-Abelian anyonic statistics because the Ising vortex carries a zero-energy Majorana mode.

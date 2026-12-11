@@ -1,0 +1,558 @@
+{
+  "benchmark_name": "Expanded Symbolic Document QA Benchmark v2",
+  "version": "2.0",
+  "baseline_v1_preserved": "data/evaluation_dataset.json (unchanged 20-question benchmark)",
+  "total_documents": 26,
+  "total_questions": 600,
+  "manually_verified_non_synthetic_questions": 510,
+  "structured_synthetic_questions": 90,
+  "split_isolation_policy": "Zero document or entity overlap between dev_questions.json and frozen_test_questions.json. frozen_test_questions.json is strictly held out for Phase 7 final generalization evaluation.",
+  "splits": {
+    "dev": {
+      "total": 360,
+      "by_provenance": {
+        "manually_authored": 236,
+        "real_source": 74,
+        "structured_synthetic": 50
+      },
+      "by_category": {
+        "ambiguity": 17,
+        "conflict": 11,
+        "missing_info": 18,
+        "multi_doc": 19,
+        "multi_hop": 35,
+        "quantitative": 33,
+        "scanned": 20,
+        "single_hop": 113,
+        "table": 41,
+        "temporal": 36,
+        "unanswerable": 17
+      },
+      "by_doc_format": {
+        "docx": 50,
+        "multi_format": 23,
+        "pdf": 54,
+        "png": 21,
+        "txt": 212
+      },
+      "by_difficulty": {
+        "easy": 142,
+        "hard": 74,
+        "medium": 144
+      },
+      "by_abstention_status": {
+        "abstained_insufficient_evidence": 35,
+        "ambiguous_entity": 17,
+        "conflict_detected": 11,
+        "supported": 297
+      }
+    },
+    "frozen_test": {
+      "total": 240,
+      "by_provenance": {
+        "manually_authored": 168,
+        "real_source": 32,
+        "structured_synthetic": 40
+      },
+      "by_category": {
+        "ambiguity": 9,
+        "conflict": 6,
+        "missing_info": 10,
+        "multi_doc": 19,
+        "multi_hop": 21,
+        "quantitative": 19,
+        "scanned": 18,
+        "single_hop": 76,
+        "table": 40,
+        "temporal": 14,
+        "unanswerable": 8
+      },
+      "by_doc_format": {
+        "docx": 43,
+        "multi_format": 19,
+        "pdf": 45,
+        "png": 18,
+        "txt": 115
+      },
+      "by_difficulty": {
+        "easy": 101,
+        "hard": 54,
+        "medium": 85
+      },
+      "by_abstention_status": {
+        "abstained_insufficient_evidence": 18,
+        "ambiguous_entity": 9,
+        "conflict_detected": 6,
+        "supported": 207
+      }
+    }
+  },
+  "overall_by_provenance": {
+    "manually_authored": 404,
+    "real_source": 106,
+    "structured_synthetic": 90
+  },
+  "overall_by_category": {
+    "ambiguity": 26,
+    "conflict": 17,
+    "missing_info": 28,
+    "multi_doc": 38,
+    "multi_hop": 56,
+    "quantitative": 52,
+    "scanned": 38,
+    "single_hop": 189,
+    "table": 81,
+    "temporal": 50,
+    "unanswerable": 25
+  },
+  "documents": {
+    "dev_doc_01_medcore_network": {
+      "doc_id": "dev_doc_01_medcore_network",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_01_medcore_network.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "healthcare",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_02_medcore_equipment": {
+      "doc_id": "dev_doc_02_medcore_equipment",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_02_medcore_equipment.docx",
+      "format": "docx",
+      "split": "dev",
+      "domain": "healthcare",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Equipment Model",
+        "Assigned Lab",
+        "Vendor",
+        "Calibration Interval (Days)",
+        "Power (kW)",
+        "Installed Year"
+      ],
+      "table_rows": [
+        [
+          "Siemens Biograph Horizon Scanner",
+          "Oncology Imaging Lab",
+          "Siemens Healthineers",
+          "180",
+          "42.5",
+          "2020"
+        ],
+        [
+          "GE SIGNA Architect 3T MRI",
+          "Oncology Imaging Lab",
+          "GE Healthcare",
+          "120",
+          "68.0",
+          "2021"
+        ],
+        [
+          "Philips Ingenia Ambition CT",
+          "St. Jude Diagnostics Center",
+          "Philips Medical",
+          "90",
+          "54.0",
+          "2022"
+        ],
+        [
+          "Hologic 3Dimensions Mammography",
+          "St. Jude Diagnostics Center",
+          "Hologic Inc.",
+          "60",
+          "14.2",
+          "2023"
+        ]
+      ]
+    },
+    "dev_doc_03_aerovanguard_propulsion": {
+      "doc_id": "dev_doc_03_aerovanguard_propulsion",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_03_aerovanguard_propulsion.pdf",
+      "format": "pdf",
+      "split": "dev",
+      "domain": "aerospace",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Engine Unit",
+        "Test Facility",
+        "Propellant",
+        "Thrust (kN)",
+        "Isp (sec)",
+        "Test Year"
+      ],
+      "table_rows": [
+        [
+          "AV-70 Cryo Engine",
+          "Cryogenic Valve Testbed",
+          "LOX / Methane",
+          "70.0",
+          "358",
+          "2022"
+        ],
+        [
+          "AV-15 Thruster",
+          "Hall Thruster Chamber",
+          "Xenon Plasma",
+          "0.45",
+          "1850",
+          "2023"
+        ],
+        [
+          "AV-120 Booster",
+          "Cryogenic Valve Testbed",
+          "LOX / Kerosene",
+          "120.0",
+          "312",
+          "2021"
+        ]
+      ]
+    },
+    "dev_doc_04_aerovanguard_suppliers": {
+      "doc_id": "dev_doc_04_aerovanguard_suppliers",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_04_aerovanguard_suppliers.docx",
+      "format": "docx",
+      "split": "dev",
+      "domain": "aerospace",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Component",
+        "Target Testbed",
+        "Supplier Name",
+        "Alloy Grade",
+        "Lead Time (Weeks)",
+        "Qualification Year"
+      ],
+      "table_rows": [
+        [
+          "Titanium Honeycomb Housing",
+          "Cryogenic Valve Testbed",
+          "Deccan Precision Metallurgy",
+          "Ti-6Al-4V",
+          "14",
+          "2020"
+        ],
+        [
+          "Oxygen-Free Copper Liner",
+          "Hall Thruster Chamber",
+          "Bharat Vacuum Alloys",
+          "C10100 OFHC",
+          "10",
+          "2021"
+        ],
+        [
+          "Inconel 718 Turbopump Impeller",
+          "Cryogenic Valve Testbed",
+          "Kaveri Superalloys Ltd.",
+          "Inconel 718",
+          "18",
+          "2019"
+        ],
+        [
+          "Boron Nitride Discharge Channel",
+          "Hall Thruster Chamber",
+          "Indus Ceramic Systems",
+          "HP Grade BN",
+          "12",
+          "2022"
+        ]
+      ]
+    },
+    "dev_doc_05_veritas_fintech": {
+      "doc_id": "dev_doc_05_veritas_fintech",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_05_veritas_fintech.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "finance_compliance",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_06_medcore_audit_conflict": {
+      "doc_id": "dev_doc_06_medcore_audit_conflict",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_06_medcore_audit_conflict.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "healthcare",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_07_dev_ambiguous_entities": {
+      "doc_id": "dev_doc_07_dev_ambiguous_entities",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_07_dev_ambiguous_entities.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "ambiguous_multi_domain",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_08_scanned_medcore_clean": {
+      "doc_id": "dev_doc_08_scanned_medcore_clean",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_08_scanned_medcore_clean.png",
+      "format": "png",
+      "split": "dev",
+      "domain": "healthcare",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_09_scanned_aerovanguard_degraded": {
+      "doc_id": "dev_doc_09_scanned_aerovanguard_degraded",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_09_scanned_aerovanguard_degraded.png",
+      "format": "png",
+      "split": "dev",
+      "domain": "aerospace",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_10_real_otc_stkaf_2002": {
+      "doc_id": "dev_doc_10_real_otc_stkaf_2002",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_10_real_otc_stkaf_2002.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "financial_reports",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[0] | OTC_STKAF_2002.pdf p.3"
+    },
+    "dev_doc_11_real_asx_ilf_2011": {
+      "doc_id": "dev_doc_11_real_asx_ilf_2011",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_11_real_asx_ilf_2011.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "financial_reports",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[10] | ASX_ILF_2011.pdf p.5"
+    },
+    "dev_doc_12_real_amt_handbook": {
+      "doc_id": "dev_doc_12_real_amt_handbook",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_12_real_amt_handbook.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "laws_and_regulations",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[5] | amt_general_handbook.pdf p.27"
+    },
+    "dev_doc_13_real_perl_api": {
+      "doc_id": "dev_doc_13_real_perl_api",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_13_real_perl_api.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "manuals",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[6] | perl-all-en-5.8.5.pdf p.1145"
+    },
+    "dev_doc_14_robotics_lab_extension": {
+      "doc_id": "dev_doc_14_robotics_lab_extension",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_14_robotics_lab_extension.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "robotics",
+      "provenance_label": "manually_authored"
+    },
+    "dev_doc_15_real_procurement_tor": {
+      "doc_id": "dev_doc_15_real_procurement_tor",
+      "path": "data/expanded_qa_benchmark_v2/documents/dev_doc_15_real_procurement_tor.txt",
+      "format": "txt",
+      "split": "dev",
+      "domain": "government_tenders",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[31] | EN-Procurement Document 1 - Terms of Reference.pdf p.27"
+    },
+    "test_doc_01_helios_grid": {
+      "doc_id": "test_doc_01_helios_grid",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_01_helios_grid.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "energy_grid",
+      "provenance_label": "manually_authored"
+    },
+    "test_doc_02_helios_substations": {
+      "doc_id": "test_doc_02_helios_substations",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_02_helios_substations.docx",
+      "format": "docx",
+      "split": "frozen_test",
+      "domain": "energy_grid",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Substation ID",
+        "City",
+        "Supervisor Hub",
+        "Rated Capacity (MVA)",
+        "Primary Transformer",
+        "Commissioned Year"
+      ],
+      "table_rows": [
+        [
+          "S1-Chakan",
+          "Pune",
+          "Western SCADA Hub",
+          "320",
+          "BHEL 400kV Auto-Transformer",
+          "2018"
+        ],
+        [
+          "S2-Hinjewadi",
+          "Pune",
+          "Western SCADA Hub",
+          "240",
+          "ABB 220kV Power Transformer",
+          "2020"
+        ],
+        [
+          "S3-Aurangabad",
+          "Aurangabad",
+          "Western SCADA Hub",
+          "180",
+          "Crompton 132kV Grid Unit",
+          "2021"
+        ],
+        [
+          "S4-Kolhapur",
+          "Kolhapur",
+          "Western SCADA Hub",
+          "110",
+          "Siemens 132kV Tie Transformer",
+          "2022"
+        ]
+      ]
+    },
+    "test_doc_03_biophotonics_institute": {
+      "doc_id": "test_doc_03_biophotonics_institute",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_03_biophotonics_institute.pdf",
+      "format": "pdf",
+      "split": "frozen_test",
+      "domain": "biomedical_photonics",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Instrument",
+        "Wavelength (nm)",
+        "Resolution (nm)",
+        "Penetration (um)",
+        "Detector Type"
+      ],
+      "table_rows": [
+        [
+          "Confocal Microscopy Suite",
+          "488",
+          "180",
+          "120",
+          "GaAsP PMT"
+        ],
+        [
+          "Two-Photon Laser Rig",
+          "920",
+          "340",
+          "750",
+          "Hybrid Avalanche"
+        ],
+        [
+          "OCT Interferometer Bank",
+          "1310",
+          "4500",
+          "2100",
+          "InGaAs Line Scan"
+        ]
+      ]
+    },
+    "test_doc_04_biophotonics_trials": {
+      "doc_id": "test_doc_04_biophotonics_trials",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_04_biophotonics_trials.docx",
+      "format": "docx",
+      "split": "frozen_test",
+      "domain": "biomedical_photonics",
+      "provenance_label": "manually_authored",
+      "table_headers": [
+        "Trial Code",
+        "Optical Instrument",
+        "Partner Hospital",
+        "Cohort Size",
+        "Start Year",
+        "Target Tissue"
+      ],
+      "table_rows": [
+        [
+          "ONC-401",
+          "Confocal Microscopy Suite",
+          "CHUV Lausanne",
+          "140",
+          "2021",
+          "Epithelial Margin"
+        ],
+        [
+          "NEU-210",
+          "Two-Photon Laser Rig",
+          "University Hospital Zurich",
+          "85",
+          "2022",
+          "Cortical Microvasculature"
+        ],
+        [
+          "DERM-108",
+          "OCT Interferometer Bank",
+          "Geneva Canton Hospital",
+          "210",
+          "2020",
+          "Dermal Collagen Layer"
+        ]
+      ]
+    },
+    "test_doc_05_maritime_logistics": {
+      "doc_id": "test_doc_05_maritime_logistics",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_05_maritime_logistics.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "maritime_supply_chain",
+      "provenance_label": "manually_authored"
+    },
+    "test_doc_06_helios_conflict": {
+      "doc_id": "test_doc_06_helios_conflict",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_06_helios_conflict.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "energy_grid",
+      "provenance_label": "manually_authored"
+    },
+    "test_doc_07_scanned_helios_clean": {
+      "doc_id": "test_doc_07_scanned_helios_clean",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_07_scanned_helios_clean.png",
+      "format": "png",
+      "split": "frozen_test",
+      "domain": "energy_grid",
+      "provenance_label": "manually_authored"
+    },
+    "test_doc_08_scanned_biophotonics_noisy": {
+      "doc_id": "test_doc_08_scanned_biophotonics_noisy",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_08_scanned_biophotonics_noisy.png",
+      "format": "png",
+      "split": "frozen_test",
+      "domain": "biomedical_photonics",
+      "provenance_label": "manually_authored"
+    },
+    "test_doc_09_real_nasdaq_ffin_2002": {
+      "doc_id": "test_doc_09_real_nasdaq_ffin_2002",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_09_real_nasdaq_ffin_2002.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "financial_reports",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "test/0000.parquet[0] | NASDAQ_FFIN_2002.pdf p.10"
+    },
+    "test_doc_10_real_kitaev_physics_1001": {
+      "doc_id": "test_doc_10_real_kitaev_physics_1001",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_10_real_kitaev_physics_1001.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "scientific_articles",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "test/0000.parquet[2] | 1001.0266.pdf p.0"
+    },
+    "test_doc_11_real_insurance_code": {
+      "doc_id": "test_doc_11_real_insurance_code",
+      "path": "data/expanded_qa_benchmark_v2/documents/test_doc_11_real_insurance_code.txt",
+      "format": "txt",
+      "split": "frozen_test",
+      "domain": "laws_and_regulations",
+      "provenance_label": "real_source",
+      "source_dataset": "IBM DocLayNet-small (CDLA-Permissive-1.0)",
+      "source_ref": "validation/0000.parquet[25] | 20130815-RA-10607-BSA.pdf p.19"
+    }
+  }
+}

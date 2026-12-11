@@ -1,0 +1,9 @@
+Independent Grid Reliability Audit for Helios Smart Grid Authority.
+Helios Smart Grid Authority operates at 780 MW peak dispatch capacity under summer derating conditions.
+Helios Smart Grid Authority was founded in 2017 according to the state energy registry.
+Apex Transformer Unit 400kV is located in Talegaon.
+Apex Transformer Unit 132kV is located in Nashik.
+Apex Transformer Unit 400kV uses Dissolved Gas Analyzer.
+Apex Transformer Unit 132kV uses Fiber-Optic Winding Sensor.
+Grid Relay Node East supports Automatic Fault Isolation.
+Grid Relay Node West supports Islanding Protection.

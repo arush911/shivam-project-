@@ -1,0 +1,10 @@
+Aviation Maintenance Machine Shop Safety Guidelines.
+Lathes are used in turning work of a cylindrical nature.
+The work is secured in the chuck to provide rotary motion, and the forming is done by contact with a securely mounted tool.
+Milling machines are used to shape or dress metal, cut gear teeth, slots, or key ways.
+Grinders are used to sharpen tools, dress metal, and perform operations involving the removal of small amounts of metal.
+A welding shop must be equipped with proper tables, ventilation, tool storage, and fire prevention and extinguishing equipment.
+Fire extinguishing equipment of a minimum rating of 20B must be in the immediate area with 80B rated equipment as a backup.
+No aircraft are to be within 35 feet of the welding operation.
+During welding operations, open fuel tanks and work on fuel systems are not permitted.
+Grinding wheel flanges and compression washers should be one-third the diameter of the wheel.

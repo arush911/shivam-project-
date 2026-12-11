@@ -1,0 +1,17 @@
+Veritas Clearing House Technical & Regulatory Overview.
+Veritas Clearing House is a Regulated Derivatives Clearinghouse.
+Regulated Derivatives Clearinghouse is a Financial Market Infrastructure.
+Financial Market Infrastructure supports Systemic Risk Mitigation.
+Veritas Clearing House is located in Mumbai.
+Veritas Clearing House was founded in 2018.
+Veritas Clearing House has Risk Analytics Division.
+Risk Analytics Division is part of Veritas Clearing House.
+Risk Analytics Division uses Basel III Liquidity Engine.
+Risk Analytics Division uses AML Rule Monitor.
+Basel III Liquidity Engine provides Intraday Margin Forecasting.
+Basel III Liquidity Engine has a settlement latency of 45 ms.
+AML Rule Monitor provides Cross-Border Wire Screening.
+AML Rule Monitor was created by Siddharth Verma.
+Veritas Clearing House maintains a statutory reserve ratio of 18.5%.
+Veritas Clearing House processes 1,450,000 transactions per day.
+Veritas Clearing House obtained SEBI clearing recognition in 2020.

@@ -2,4 +2,7 @@
 *.pyc
 *.pyo
 .pytest_cache/
+~$*
+*.tmp
+.DS_Store
 

@@ -1,0 +1,137 @@
+{
+  "dataset_version": "visual_layout_v2",
+  "sources": [
+    {
+      "name": "IBM DocLayNet-base (pierreguillou/DocLayNet-base)",
+      "license": "CDLA-Permissive-1.0",
+      "role": "Primary 9-class train / validation / held-out test splits"
+    },
+    {
+      "name": "IBM PubLayNet (creative-graphic-design/PubLayNet)",
+      "license": "CDLA-Permissive-1.0",
+      "role": "Separate 5-class biomedical cross-domain generalization split"
+    }
+  ],
+  "unified_classes": {
+    "Paragraph_Text": "Paragraph / Text",
+    "Heading_Title": "Heading / Title",
+    "Table": "Table",
+    "Figure_Image": "Figure / Image",
+    "List_Structured": "List / Structured Block",
+    "Caption": "Caption",
+    "Header": "Header",
+    "Footer": "Footer",
+    "Formula_Equation": "Formula / Equation"
+  },
+  "excluded_classes_rationale": {
+    "Footnote": "Insufficient held-out support in DocLayNet-base (32 test / 43 val blocks).",
+    "Page_Number": "No standalone annotation class in DocLayNet, PubLayNet, or DocBank."
+  },
+  "preprocessing": {
+    "crop_context_padding_px": 8,
+    "min_crop_size_px": [
+      24,
+      14
+    ],
+    "aspect_ratio_preserved_on_disk": true
+  },
+  "splits": {
+    "test": {
+      "counts": {
+        "Caption": 74,
+        "Figure_Image": 121,
+        "Footer": 62,
+        "Formula_Equation": 135,
+        "Header": 70,
+        "Heading_Title": 160,
+        "List_Structured": 160,
+        "Paragraph_Text": 160,
+        "Table": 160
+      },
+      "total_crops": 1102,
+      "unique_pages": 499,
+      "unique_source_documents": 116,
+      "domain_distribution": {
+        "financial_reports": 324,
+        "laws_and_regulations": 202,
+        "scientific_articles": 296,
+        "government_tenders": 92,
+        "patents": 89,
+        "manuals": 99
+      }
+    },
+    "val": {
+      "counts": {
+        "Caption": 141,
+        "Figure_Image": 159,
+        "Footer": 39,
+        "Formula_Equation": 157,
+        "Header": 49,
+        "Heading_Title": 180,
+        "List_Structured": 180,
+        "Paragraph_Text": 180,
+        "Table": 180
+      },
+      "total_crops": 1265,
+      "unique_pages": 648,
+      "unique_source_documents": 102,
+      "domain_distribution": {
+        "laws_and_regulations": 351,
+        "scientific_articles": 264,
+        "financial_reports": 345,
+        "patents": 108,
+        "manuals": 120,
+        "government_tenders": 77
+      }
+    },
+    "train": {
+      "counts": {
+        "Caption": 266,
+        "Figure_Image": 432,
+        "Footer": 142,
+        "Formula_Equation": 363,
+        "Header": 181,
+        "Heading_Title": 650,
+        "List_Structured": 650,
+        "Paragraph_Text": 650,
+        "Table": 650
+      },
+      "total_crops": 3984,
+      "unique_pages": 1710,
+      "unique_source_documents": 757,
+      "domain_distribution": {
+        "financial_reports": 1193,
+        "scientific_articles": 755,
+        "laws_and_regulations": 744,
+        "manuals": 671,
+        "patents": 306,
+        "government_tenders": 315
+      }
+    },
+    "publaynet_cross_domain": {
+      "source": "IBM PubLayNet (creative-graphic-design/PubLayNet, validation-00000)",
+      "license": "CDLA-Permissive-1.0",
+      "counts": {
+        "Figure_Image": 100,
+        "Heading_Title": 100,
+        "List_Structured": 100,
+        "Paragraph_Text": 100,
+        "Table": 100
+      },
+      "total_crops": 500,
+      "unique_source_pages_scanned": 1406
+    }
+  },
+  "deduplication": {
+    "exact_md5_duplicates_skipped": 170,
+    "near_duplicate_dhash_skipped": 795,
+    "dhash_hamming_threshold": 4,
+    "unique_crops_retained": 6851
+  },
+  "leakage_check": {
+    "train_val_doc_overlap": 0,
+    "train_test_doc_overlap": 0,
+    "val_test_doc_overlap": 0,
+    "leak_free": true
+  }
+}

@@ -1,0 +1,16 @@
+Helios Smart Grid Authority Operations Charter.
+Helios Smart Grid Authority is a Regional Transmission Operator.
+Regional Transmission Operator is a Critical Energy Utility.
+Critical Energy Utility supports Grid Frequency Stabilization.
+Helios Smart Grid Authority is located in Pune.
+Helios Smart Grid Authority was founded in 2015.
+Helios Smart Grid Authority has Western SCADA Hub.
+Western SCADA Hub is part of Helios Smart Grid Authority.
+Western SCADA Hub uses Phasor Measurement Units.
+Western SCADA Hub uses Battery Storage Array.
+Battery Storage Array is a Grid-Scale Storage Asset.
+Grid-Scale Storage Asset supports Peak Load Shifting.
+Western SCADA Hub provides Real-Time Synchrophasor Telemetry.
+Helios Sync Controller was created by Dr. Rohan Deshmukh.
+Helios Smart Grid Authority operates at 850 MW peak dispatch capacity.
+Helios Smart Grid Authority adopted IEC 61850 substation protocol in 2019.
