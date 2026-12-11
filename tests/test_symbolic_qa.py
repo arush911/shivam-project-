@@ -445,6 +445,184 @@ class TestVisualResNetOCRAndMultiDoc(unittest.TestCase):
         self.assertGreaterEqual(vis_up.json()["pages"][0]["region_count"], 1)
 
 
+class TestPhase3OCRAndIngestionUpgrades(unittest.TestCase):
+    """Phase 3 tests covering crop padding, reading order, deskew, table preservation, and OCR confidence."""
+
+    def test_region_padding_and_column_reading_order(self) -> None:
+        from PIL import Image, ImageDraw
+        from app.visual_document_classifier import segment_page_regions, sort_boxes_reading_order
+
+        # 2-column reading order: left column blocks (x=40) must precede right column blocks (x=540)
+        unsorted_cols = [
+            (540, 60, 260, 80),
+            (40, 240, 260, 80),
+            (40, 60, 260, 80),
+            (540, 240, 260, 80),
+        ]
+        ordered = sort_boxes_reading_order(unsorted_cols, page_width=900)
+        self.assertEqual(
+            ordered,
+            [
+                (40, 60, 260, 80),
+                (40, 240, 260, 80),
+                (540, 60, 260, 80),
+                (540, 240, 260, 80),
+            ],
+        )
+
+        # Verify generous >=16px proportional padding around a text block
+        img = Image.new("RGB", (1000, 600), color=(255, 255, 255))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([120, 140, 420, 210], fill=(20, 20, 20))
+        regions = segment_page_regions(img)
+        self.assertGreaterEqual(len(regions), 1)
+        bx, by, bw, bh = regions[0][0]
+        self.assertLessEqual(bx, 120 - 14)
+        self.assertGreaterEqual(bx + bw, 420 + 14)
+
+    def test_deskew_and_quiet_border_ocr_preprocessing(self) -> None:
+        import cv2
+        import numpy as np
+        from PIL import Image, ImageDraw, ImageFont
+        from app.ocr_extractor import estimate_skew_angle_deg, get_ocr_extractor, preprocess_page_for_ocr
+
+        img = Image.new("RGB", (1100, 420), color=(255, 255, 255))
+        draw = ImageDraw.Draw(img)
+        try:
+            font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 24)
+        except Exception:
+            font = ImageFont.load_default()
+        draw.text((100, 120), "Meridian Lab is located in Chennai.", fill=(15, 15, 15), font=font)
+        draw.text((100, 210), "Meridian Lab uses Six-Axis Force Sensors.", fill=(15, 15, 15), font=font)
+
+        arr = np.array(img)
+        mat = cv2.getRotationMatrix2D((550.0, 210.0), 2.5, 1.0)
+        skewed = cv2.warpAffine(arr, mat, (1100, 420), borderValue=(255, 255, 255))
+        gray_skewed = cv2.cvtColor(skewed, cv2.COLOR_RGB2GRAY)
+
+        est_deg = estimate_skew_angle_deg(gray_skewed)
+        self.assertLess(est_deg, -1.5)
+        self.assertGreater(est_deg, -3.5)
+
+        proc_arr, meta = preprocess_page_for_ocr(Image.fromarray(skewed))
+        self.assertTrue(meta["deskew_applied"])
+        self.assertEqual(meta["quiet_border_px"], 20)
+        self.assertGreater(proc_arr.shape[0], 420)
+
+        ocr_res = get_ocr_extractor().extract_from_image(Image.fromarray(skewed))
+        self.assertTrue(ocr_res.success)
+        self.assertIn("Chennai", ocr_res.text)
+        self.assertGreater(ocr_res.avg_confidence, 0.7)
+
+    def test_docx_structured_table_preservation(self) -> None:
+        doc = DocxDocument()
+        doc.add_paragraph("Overview of Lab Assets.")
+        tbl = doc.add_table(rows=3, cols=3)
+        headers = ["Device", "Facility", "Year"]
+        rows = [["Scanner A", "Oncology Lab", "2022"], ["MRI B", "Radiology Lab", "2023"]]
+        for idx, h in enumerate(headers):
+            tbl.rows[0].cells[idx].text = h
+        for r_idx, row in enumerate(rows, start=1):
+            for c_idx, val in enumerate(row):
+                tbl.rows[r_idx].cells[c_idx].text = val
+        buf = io.BytesIO()
+        doc.save(buf)
+
+        res = DocumentIngestor().ingest_bytes(buf.getvalue(), "assets.docx")
+        self.assertTrue(res.success)
+        self.assertEqual(len(res.tables), 1)
+        self.assertEqual(res.tables[0]["headers"], headers)
+        self.assertEqual(res.tables[0]["rows"], rows)
+        self.assertTrue(any(s.is_table_row and "Scanner A | Oncology Lab | 2022" in s.text for s in res.segments))
+
+    def test_pdf_structured_table_word_preservation(self) -> None:
+        import pymupdf as fitz
+
+        pdf = fitz.open()
+        page = pdf.new_page(width=595, height=400)
+        page.insert_text((50, 45), "Propulsion Table Section", fontsize=12, fontname="helv")
+        rows = [
+            ["Unit", "Facility", "Fuel", "Year"],
+            ["AV-70 Engine", "Cryogenic Valve Testbed", "LOX / Methane", "2022"],
+            ["AV-15 Thruster", "Hall Thruster Chamber", "Xenon Plasma", "2023"],
+        ]
+        col_w = 115.0
+        for r_idx, r_vals in enumerate(rows):
+            ry = 70.0 + r_idx * 22.0
+            for c_idx, cell in enumerate(r_vals):
+                cx = 50.0 + c_idx * col_w
+                page.draw_rect(fitz.Rect(cx, ry, cx + col_w, ry + 22.0), color=(0.4, 0.4, 0.4), width=0.6)
+                page.insert_text((cx + 4, ry + 15), cell, fontsize=8.5, fontname="helv")
+        pdf_bytes = pdf.tobytes()
+        pdf.close()
+
+        res = DocumentIngestor().ingest_bytes(pdf_bytes, "table_doc.pdf", enable_visual=False, enable_ocr=False)
+        self.assertTrue(res.success)
+        self.assertEqual(len(res.tables), 1)
+        self.assertEqual(res.tables[0]["rows"][0], ["AV-70 Engine", "Cryogenic Valve Testbed", "LOX / Methane", "2022"])
+        self.assertIn("Hall Thruster Chamber | Xenon Plasma", res.raw_text)
+
+    def test_ocr_confidence_gating_filters_low_confidence_noise(self) -> None:
+        from app.models import DocumentIngestionResult, DocumentSegment
+
+        fake_ing = DocumentIngestionResult(
+            doc_id="noisy_scan.png",
+            filename="noisy_scan.png",
+            file_type=".png",
+            success=True,
+            segments=[
+                DocumentSegment(
+                    segment_id="s1",
+                    doc_id="noisy_scan.png",
+                    text="Orion Lab is located in Pune.",
+                    page_number=1,
+                    paragraph_number=1,
+                    sentence_index=1,
+                    ocr_extracted=True,
+                    ocr_confidence=0.92,
+                    low_confidence_ocr=False,
+                ),
+                DocumentSegment(
+                    segment_id="s2",
+                    doc_id="noisy_scan.png",
+                    text="GarbledX is located in NowhereZ.",
+                    page_number=1,
+                    paragraph_number=2,
+                    sentence_index=1,
+                    ocr_extracted=True,
+                    ocr_confidence=0.35,
+                    low_confidence_ocr=True,
+                ),
+            ],
+        )
+        extractor = RuleBasedExtractor(min_ocr_confidence=0.55)
+        facts = extractor.extract_from_ingestion(fake_ing)
+        self.assertEqual(len(facts), 1)
+        self.assertEqual(facts[0].subject, "Orion Lab")
+        self.assertEqual(extractor.skipped_low_confidence_segments, 1)
+
+    def test_single_segmentation_pass_on_image_ingestion(self) -> None:
+        import app.visual_document_classifier as vdc
+
+        png_bytes = TestVisualResNetOCRAndMultiDoc._render_sample_image_bytes(
+            ["Aster University is located in Bengaluru."]
+        )
+        orig_seg = vdc.segment_page_regions
+        call_count = 0
+
+        def counting_seg(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            return orig_seg(*args, **kwargs)
+
+        vdc.segment_page_regions = counting_seg
+        try:
+            res = DocumentIngestor().ingest_bytes(png_bytes, "single_pass.png", enable_visual=True, enable_ocr=True)
+            self.assertTrue(res.success)
+            self.assertEqual(call_count, 1)
+        finally:
+            vdc.segment_page_regions = orig_seg
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

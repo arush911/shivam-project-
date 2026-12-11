@@ -120,15 +120,118 @@ def get_eval_transform() -> transforms.Compose:
     )
 
 
+def sort_boxes_reading_order(
+    boxes: List[Tuple[int, int, int, int]],
+    page_width: int,
+) -> List[Tuple[int, int, int, int]]:
+    """Order 2D bounding boxes deterministically using recursive X/Y gutter cuts.
+
+    Detects clean vertical column gutters (>= 3.5% of page width with >= 2 boxes on
+    both left and right sides) so multi-column pages read column-by-column rather
+    than interleaving across gutters, and sorts within each column top-to-bottom.
+    """
+    if len(boxes) <= 1:
+        return list(boxes)
+
+    # Search for a vertical gutter that partitions boxes cleanly into left/right sets
+    min_gutter = max(16, int(page_width * 0.035))
+    sorted_x = sorted(boxes, key=lambda b: b[0])
+    best_split_x: Optional[float] = None
+    best_gap = 0
+
+    for i in range(len(sorted_x) - 1):
+        left_group = sorted_x[: i + 1]
+        right_group = sorted_x[i + 1 :]
+        if len(left_group) < 2 or len(right_group) < 2:
+            continue
+        max_left_right_edge = max(b[0] + b[2] for b in left_group)
+        min_right_left_edge = min(b[0] for b in right_group)
+        gap = min_right_left_edge - max_left_right_edge
+        if gap >= min_gutter and gap > best_gap:
+            best_gap = gap
+            best_split_x = (max_left_right_edge + min_right_left_edge) / 2.0
+
+    if best_split_x is not None:
+        left = [b for b in boxes if (b[0] + b[2] / 2.0) < best_split_x]
+        right = [b for b in boxes if (b[0] + b[2] / 2.0) >= best_split_x]
+        if left and right:
+            return sort_boxes_reading_order(left, page_width) + sort_boxes_reading_order(right, page_width)
+
+    # Single column / row strip: cluster by vertical center proximity rather than fixed pixel bins
+    heights = sorted(b[3] for b in boxes)
+    med_h = heights[len(heights) // 2]
+    row_tol = max(18, int(med_h * 0.45))
+
+    y_sorted = sorted(boxes, key=lambda b: (b[1], b[0]))
+    ordered: List[Tuple[int, int, int, int]] = []
+    cur_row: List[Tuple[int, int, int, int]] = [y_sorted[0]]
+    row_ref_y = y_sorted[0][1]
+
+    for b in y_sorted[1:]:
+        if abs(b[1] - row_ref_y) <= row_tol:
+            cur_row.append(b)
+        else:
+            ordered.extend(sorted(cur_row, key=lambda item: item[0]))
+            cur_row = [b]
+            row_ref_y = b[1]
+    if cur_row:
+        ordered.extend(sorted(cur_row, key=lambda item: item[0]))
+    return ordered
+
+
+def _suppress_outer_page_frame(gray_thresh: np.ndarray) -> np.ndarray:
+    """Remove thin outer border rectangles (>=78% span) so internal text/tables segment cleanly."""
+    h, w = gray_thresh.shape[:2]
+    cleaned = gray_thresh.copy()
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(cleaned, connectivity=8)
+    for lbl in range(1, num_labels):
+        bx, by, bw, bh, area = stats[lbl]
+        if bw > 0.78 * w and bh > 0.78 * h and area < 0.12 * (w * h):
+            cleaned[labels == lbl] = 0
+    return cleaned
+
+
+def _merge_vertically_close_boxes(
+    boxes: List[Tuple[int, int, int, int]],
+    y_gap_tol: int = 10,
+) -> List[Tuple[int, int, int, int]]:
+    """Merge overlapping or tightly aligned horizontal text-strip boxes to avoid line slicing."""
+    if len(boxes) <= 1:
+        return list(boxes)
+    merged: List[Tuple[int, int, int, int]] = []
+    for bx, by, bw, bh in sorted(boxes, key=lambda b: (b[1], b[0])):
+        x1, y1, x2, y2 = bx, by, bx + bw, by + bh
+        placed = False
+        for i, (mx, my, mw, mh) in enumerate(merged):
+            mx2, my2 = mx + mw, my + mh
+            # Check substantial horizontal overlap and touching/overlapping vertical bands
+            horiz_overlap = min(x2, mx2) - max(x1, mx)
+            min_w = min(bw, mw)
+            v_gap = max(0, max(y1 - my2, my - y2))
+            if horiz_overlap >= 0.45 * min_w and v_gap <= y_gap_tol:
+                nx1 = min(x1, mx)
+                ny1 = min(y1, my)
+                nx2 = max(x2, mx2)
+                ny2 = max(y2, my2)
+                merged[i] = (nx1, ny1, nx2 - nx1, ny2 - ny1)
+                placed = True
+                break
+        if not placed:
+            merged.append((bx, by, bw, bh))
+    return merged
+
+
 def segment_page_regions(
     pil_image: Image.Image,
     max_regions: int = 12,
     min_area_ratio: float = 0.008,
+    crop_pad: Optional[int] = None,
 ) -> List[Tuple[Tuple[int, int, int, int], Image.Image]]:
     """Deterministically detect layout regions on a document page via OpenCV morphology.
 
-    Uses adaptive thresholding + horizontal/vertical morphological dilation to group
-    text blocks, headings, tables, and figures without any NLP or learned detector.
+    Uses adaptive thresholding, outer-border frame suppression, horizontal/vertical
+    morphological dilation, proportional boundary padding (>= 16 px by default to
+    prevent line/character clipping), and column-aware reading-order sorting.
     """
     rgb = pil_image.convert("RGB")
     w, h = rgb.size
@@ -140,11 +243,14 @@ def segment_page_regions(
     thresh = cv2.adaptiveThreshold(
         gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 25, 12
     )
-    # Dilate proportionally to image size so lines/columns coalesce into coherent blocks
-    kx = max(12, int(w * 0.028))
-    ky = max(6, int(h * 0.012))
+    thresh = _suppress_outer_page_frame(thresh)
+
+    # Dilate gently in 1 iteration so multi-word lines join horizontally into paragraphs
+    # without over-merging distinct separated blocks into a single monolithic box.
+    kx = max(14, int(w * 0.024))
+    ky = max(5, int(h * 0.008))
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (kx, ky))
-    dilated = cv2.dilate(thresh, kernel, iterations=2)
+    dilated = cv2.dilate(thresh, kernel, iterations=1)
 
     contours, _ = cv2.findContours(dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     boxes: List[Tuple[int, int, int, int]] = []
@@ -160,16 +266,18 @@ def segment_page_regions(
             continue
         boxes.append((bx, by, bw, bh))
 
-    # Sort top-to-bottom, left-to-right (reading order)
-    boxes.sort(key=lambda b: (b[1] // 40, b[0]))
+    boxes = _merge_vertically_close_boxes(boxes, y_gap_tol=max(4, int(h * 0.003)))
+    boxes = sort_boxes_reading_order(boxes, page_width=w)
     boxes = boxes[:max_regions]
 
     if not boxes:
         boxes = [(0, 0, w, h)]
 
+    # Phase 3 fix: generous proportional padding (>= 16 px) instead of tight 4 px so
+    # ascenders, descenders, edge characters, and periods are never sliced off.
+    pad = crop_pad if crop_pad is not None else max(16, int(min(w, h) * 0.015))
     regions: List[Tuple[Tuple[int, int, int, int], Image.Image]] = []
     for bx, by, bw, bh in boxes:
-        pad = 4
         x1 = max(0, bx - pad)
         y1 = max(0, by - pad)
         x2 = min(w, bx + bw + pad)
@@ -353,9 +461,15 @@ class VisualDocumentClassifier:
         page_number: int = 1,
         max_regions: int = 10,
         include_previews: bool = True,
-    ) -> Dict[str, Any]:
-        """Segment a page deterministically and run ResNet-18 on each detected region."""
-        regions = segment_page_regions(pil_image, max_regions=max_regions)
+        presegmented_regions: Optional[List[Tuple[Tuple[int, int, int, int], Image.Image]]] = None,
+        return_crops: bool = False,
+    ) -> Any:
+        """Segment a page deterministically (or reuse presegmented crops) and run ResNet-18."""
+        regions = (
+            presegmented_regions
+            if presegmented_regions is not None
+            else segment_page_regions(pil_image, max_regions=max_regions)
+        )
         region_results: List[RegionClassification] = []
         total_ms = 0.0
 
@@ -377,7 +491,7 @@ class VisualDocumentClassifier:
         for r in region_results:
             class_counts[r.predicted_class] = class_counts.get(r.predicted_class, 0) + 1
 
-        return {
+        payload = {
             "doc_id": doc_id,
             "page_number": page_number,
             "region_count": len(region_results),
@@ -388,6 +502,9 @@ class VisualDocumentClassifier:
             "annotated_page_data_url": annotated_preview,
             "regions": [r.to_dict() for r in region_results],
         }
+        if return_crops:
+            return payload, regions
+        return payload
 
     @staticmethod
     def _make_thumbnail_data_url(rgb: Image.Image, max_dim: int = 260) -> str:

@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 from docx import Document as DocxDocument
 from docx.opc.exceptions import PackageNotFoundError
 from PIL import Image, UnidentifiedImageError
@@ -187,24 +188,37 @@ class DocumentIngestor:
 
     def _build_segments_from_blocks(
         self,
-        blocks: List[Tuple[Optional[int], int, str] | Tuple[Optional[int], int, str, Optional[str], Optional[float], bool]],
+        blocks: List[Any],
         doc_id: str,
         warnings: List[str],
     ) -> Tuple[List[DocumentSegment], str]:
+        """Normalize heterogeneous text/table/OCR blocks into provenance-tracked segments."""
         segments: List[DocumentSegment] = []
         raw_parts: List[str] = []
 
         for block in blocks:
-            if len(block) == 3:
+            if isinstance(block, dict):
+                page_num = block.get("page_number")
+                para_num = int(block.get("paragraph_number", 1))
+                para_text = str(block.get("text", ""))
+                v_cls = block.get("visual_region_class")
+                v_conf = block.get("visual_confidence")
+                ocr_flag = bool(block.get("ocr_extracted", False))
+                ocr_conf = block.get("ocr_confidence")
+                low_ocr = bool(block.get("low_confidence_ocr", False))
+                is_table_row = bool(block.get("is_table_row", False))
+            elif len(block) == 3:
                 page_num, para_num, para_text = block
-                v_cls, v_conf, ocr_flag = None, None, False
+                v_cls, v_conf, ocr_flag, ocr_conf, low_ocr, is_table_row = None, None, False, None, False, False
             else:
                 page_num, para_num, para_text, v_cls, v_conf, ocr_flag = block
+                ocr_conf, low_ocr, is_table_row = None, False, False
+
             cleaned_para = para_text.strip()
             if not cleaned_para:
                 continue
             raw_parts.append(cleaned_para)
-            sentences = split_sentences_deterministic(cleaned_para)
+            sentences = [cleaned_para] if is_table_row else split_sentences_deterministic(cleaned_para)
             for idx, sent in enumerate(sentences, start=1):
                 if len(segments) >= self.max_segments:
                     warnings.append(
@@ -223,6 +237,9 @@ class DocumentIngestor:
                         visual_region_class=v_cls,
                         visual_confidence=v_conf,
                         ocr_extracted=ocr_flag,
+                        ocr_confidence=ocr_conf,
+                        low_confidence_ocr=low_ocr,
+                        is_table_row=is_table_row,
                     )
                 )
 
@@ -322,7 +339,8 @@ class DocumentIngestor:
                 error=f"Failed to parse DOCX '{filename}': file may be corrupted or invalid ({exc}).",
             )
 
-        blocks: List[Tuple[Optional[int], int, str]] = []
+        blocks: List[Any] = []
+        tables_out: List[Dict[str, Any]] = []
         para_idx = 0
         for p in doc.paragraphs:
             text = p.text.strip()
@@ -330,13 +348,54 @@ class DocumentIngestor:
                 para_idx += 1
                 blocks.append((None, para_idx, text))
 
-        # Also inspect table cells in case structured document content is inside tables
-        for table in doc.tables:
-            for row in table.rows:
-                row_cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-                if row_cells:
+        # Preserve multi-row table headers and cells while keeping single-row prose tables intact
+        for t_idx, table in enumerate(doc.tables, start=1):
+            parsed_rows = [
+                [cell.text.strip().replace("\n", " ") for cell in row.cells]
+                for row in table.rows
+            ]
+            parsed_rows = [r for r in parsed_rows if any(c for c in r)]
+            if not parsed_rows:
+                continue
+
+            if len(parsed_rows) >= 2 and len(parsed_rows[0]) >= 2:
+                headers = [h if h else f"Col{i+1}" for i, h in enumerate(parsed_rows[0])]
+                data_rows = parsed_rows[1:]
+                tables_out.append(
+                    {
+                        "table_id": f"{doc_id}#table_{t_idx}",
+                        "page_number": None,
+                        "headers": headers,
+                        "rows": data_rows,
+                    }
+                )
+                para_idx += 1
+                blocks.append(
+                    {
+                        "page_number": None,
+                        "paragraph_number": para_idx,
+                        "text": " | ".join(headers),
+                        "visual_region_class": "Table",
+                        "is_table_row": True,
+                    }
+                )
+                for row_vals in data_rows:
                     para_idx += 1
-                    blocks.append((None, para_idx, " ".join(row_cells)))
+                    blocks.append(
+                        {
+                            "page_number": None,
+                            "paragraph_number": para_idx,
+                            "text": " | ".join(row_vals),
+                            "visual_region_class": "Table",
+                            "is_table_row": True,
+                        }
+                    )
+            else:
+                for row_vals in parsed_rows:
+                    non_empty = [c for c in row_vals if c]
+                    if non_empty:
+                        para_idx += 1
+                        blocks.append((None, para_idx, " ".join(non_empty)))
 
         if not blocks:
             return DocumentIngestionResult(
@@ -359,6 +418,7 @@ class DocumentIngestor:
             paragraph_count=len(blocks),
             char_count=len(raw_text),
             warnings=warnings,
+            tables=tables_out,
         )
 
     def _parse_pdf(
@@ -412,25 +472,27 @@ class DocumentIngestor:
             )
 
         fitz_doc = None
-        if enable_visual or enable_ocr:
-            try:
-                import pymupdf as fitz
+        try:
+            import pymupdf as fitz
 
-                fitz_doc = fitz.open(stream=raw_bytes, filetype="pdf")
-            except Exception:
-                fitz_doc = None
+            fitz_doc = fitz.open(stream=raw_bytes, filetype="pdf")
+        except Exception:
+            fitz_doc = None
 
         blocks: List[Any] = []
+        tables_out: List[Dict[str, Any]] = []
         total_paragraphs = 0
         ocr_used = False
         ocr_confs: List[float] = []
         visual_pages: List[Dict[str, Any]] = []
+        preproc_notes: List[Dict[str, Any]] = []
 
         for page_num, page in enumerate(reader.pages, start=1):
+            fitz_page = fitz_doc[page_num - 1] if (fitz_doc is not None and page_num <= len(fitz_doc)) else None
             page_image: Optional[Image.Image] = None
-            if fitz_doc is not None and page_num <= len(fitz_doc) and (enable_visual or enable_ocr):
+            if fitz_page is not None and (enable_visual or enable_ocr):
                 try:
-                    pix = fitz_doc[page_num - 1].get_pixmap(dpi=140)
+                    pix = fitz_page.get_pixmap(dpi=150)
                     page_image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 except Exception:
                     page_image = None
@@ -451,25 +513,65 @@ class DocumentIngestor:
                 except Exception as exc:
                     warnings.append(f"Visual classification skipped on Page {page_num}: {exc}")
 
-            try:
-                page_text = page.extract_text() or ""
-            except Exception as exc:
-                warnings.append(f"Could not extract text from Page {page_num}: {exc}")
-                page_text = ""
+            dominant_cls: Optional[str] = None
+            dominant_conf: Optional[float] = None
+            if page_visual_info and page_visual_info.get("regions"):
+                top_r = max(page_visual_info["regions"], key=lambda r: r.get("confidence", 0.0))
+                dominant_cls = top_r.get("predicted_class")
+                dominant_conf = top_r.get("confidence")
 
-            page_ocr_flag = False
-            if not page_text.strip():
-                if enable_ocr and page_image is not None:
-                    from app.ocr_extractor import get_ocr_extractor
+            # Prefer PyMuPDF layout blocks + tables for reading order & table preservation
+            extracted_page_blocks: List[Dict[str, Any]] = []
+            if fitz_page is not None:
+                extracted_page_blocks, page_tables = self._extract_pdf_page_layout(
+                    fitz_page,
+                    doc_id=doc_id,
+                    page_num=page_num,
+                    table_start_idx=len(tables_out) + 1,
+                    default_vis_cls=dominant_cls,
+                    default_vis_conf=dominant_conf,
+                )
+                tables_out.extend(page_tables)
 
-                    ocr_res = get_ocr_extractor().extract_from_image(page_image)
-                    if ocr_res.success and ocr_res.text.strip():
-                        page_text = ocr_res.text
+            if not extracted_page_blocks:
+                try:
+                    page_text = page.extract_text() or ""
+                except Exception as exc:
+                    warnings.append(f"Could not extract text from Page {page_num}: {exc}")
+                    page_text = ""
+
+                if page_text.strip():
+                    normalized = page_text.replace("\r\n", "\n").replace("\r", "\n")
+                    raw_paras = [p.strip() for p in re.split(r"\n\s*\n", normalized) if p.strip()]
+                    if not raw_paras:
+                        raw_paras = [normalized.strip()]
+                    for para in raw_paras:
+                        merged = re.sub(r"\s*\n\s*", " ", para).strip()
+                        extracted_page_blocks.append(
+                            {
+                                "page_number": page_num,
+                                "text": merged,
+                                "visual_region_class": dominant_cls,
+                                "visual_confidence": dominant_conf,
+                                "ocr_extracted": False,
+                                "is_table_row": False,
+                            }
+                        )
+                elif enable_ocr and page_image is not None:
+                    ocr_blocks, page_confs, pre_meta = self._extract_ocr_blocks_with_visual_context(
+                        page_image,
+                        doc_id=doc_id,
+                        page_num=page_num,
+                        page_visual_info=page_visual_info,
+                        warnings=warnings,
+                    )
+                    if ocr_blocks:
                         ocr_used = True
-                        page_ocr_flag = True
-                        ocr_confs.append(ocr_res.avg_confidence)
+                        ocr_confs.extend(page_confs)
+                        preproc_notes.append({"page": page_num, **pre_meta})
+                        extracted_page_blocks.extend(ocr_blocks)
                         warnings.append(
-                            f"Page {page_num} had no embedded text layer; extracted text via {ocr_res.engine_used}."
+                            f"Page {page_num} had no embedded text layer; extracted text via RapidOCR (ONNX)."
                         )
                     else:
                         warnings.append(f"Page {page_num} yielded no extractable text or OCR output.")
@@ -478,22 +580,10 @@ class DocumentIngestor:
                     warnings.append(f"Page {page_num} yielded no extractable text (possibly scanned image).")
                     continue
 
-            normalized = page_text.replace("\r\n", "\n").replace("\r", "\n")
-            raw_paras = [p.strip() for p in re.split(r"\n\s*\n", normalized) if p.strip()]
-            if not raw_paras:
-                raw_paras = [normalized.strip()]
-
-            dominant_cls: Optional[str] = None
-            dominant_conf: Optional[float] = None
-            if page_visual_info and page_visual_info.get("regions"):
-                top_r = max(page_visual_info["regions"], key=lambda r: r.get("confidence", 0.0))
-                dominant_cls = top_r.get("predicted_class")
-                dominant_conf = top_r.get("confidence")
-
-            for local_p_idx, para in enumerate(raw_paras, start=1):
+            for local_p_idx, blk in enumerate(extracted_page_blocks, start=1):
                 total_paragraphs += 1
-                merged = re.sub(r"\s*\n\s*", " ", para).strip()
-                blocks.append((page_num, local_p_idx, merged, dominant_cls, dominant_conf, page_ocr_flag))
+                blk["paragraph_number"] = local_p_idx
+                blocks.append(blk)
 
         if fitz_doc is not None:
             fitz_doc.close()
@@ -527,7 +617,368 @@ class DocumentIngestor:
             ocr_avg_confidence=round(sum(ocr_confs) / len(ocr_confs), 4) if ocr_confs else None,
             visual_pages=visual_pages,
             visual_summary=self._summarize_visual_pages(visual_pages),
+            tables=tables_out,
+            preprocessing_metadata={"pdf_ocr_pages": preproc_notes} if preproc_notes else {},
         )
+
+    @staticmethod
+    def _extract_pdf_page_layout(
+        fitz_page: Any,
+        doc_id: str,
+        page_num: int,
+        table_start_idx: int,
+        default_vis_cls: Optional[str],
+        default_vis_conf: Optional[float],
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Extract PDF page text blocks and structured tables in reading order via PyMuPDF."""
+        table_rects: List[Tuple[float, float, float, float]] = []
+        layout_items: List[Tuple[float, float, List[Dict[str, Any]]]] = []
+        tables_found: List[Dict[str, Any]] = []
+
+        if hasattr(fitz_page, "find_tables"):
+            try:
+                finder = fitz_page.find_tables()
+                for t_idx, tbl in enumerate(getattr(finder, "tables", []), start=table_start_idx):
+                    rows = tbl.extract() or []
+                    clean_rows = [
+                        [str(cell or "").replace("\n", " ").strip() for cell in r]
+                        for r in rows
+                        if any(str(cell or "").strip() for cell in r)
+                    ]
+                    if len(clean_rows) >= 2 and len(clean_rows[0]) >= 2:
+                        tx0, ty0, tx1, ty1 = tbl.bbox
+                        table_rects.append((tx0, ty0, tx1, ty1))
+
+                        # Word-level table extraction prevents character slicing when text nears cell borders
+                        word_rows = DocumentIngestor._extract_pdf_table_by_words(fitz_page, tbl, clean_rows)
+                        headers = [h if h else f"Col{i+1}" for i, h in enumerate(word_rows[0])]
+                        data_rows = word_rows[1:]
+                        tables_found.append(
+                            {
+                                "table_id": f"{doc_id}#table_{t_idx}",
+                                "page_number": page_num,
+                                "headers": headers,
+                                "rows": data_rows,
+                            }
+                        )
+                        t_blocks = [
+                            {
+                                "page_number": page_num,
+                                "text": " | ".join(headers),
+                                "visual_region_class": "Table",
+                                "visual_confidence": default_vis_conf,
+                                "ocr_extracted": False,
+                                "is_table_row": True,
+                            }
+                        ]
+                        for r_vals in data_rows:
+                            t_blocks.append(
+                                {
+                                    "page_number": page_num,
+                                    "text": " | ".join(r_vals),
+                                    "visual_region_class": "Table",
+                                    "visual_confidence": default_vis_conf,
+                                    "ocr_extracted": False,
+                                    "is_table_row": True,
+                                }
+                            )
+                        layout_items.append((ty0, tx0, t_blocks))
+            except Exception:
+                pass
+
+        try:
+            raw_blocks = fitz_page.get_text("blocks") or []
+        except Exception:
+            raw_blocks = []
+
+        # Group contiguous y-sorted prose lines/blocks not inside already-extracted tables
+        from app.visual_document_classifier import sort_boxes_reading_order
+
+        prose_candidates: List[Tuple[Tuple[int, int, int, int], str]] = []
+        page_w = max(1, int(getattr(fitz_page.rect, "width", 595)))
+        for b in raw_blocks:
+            if len(b) < 7 or b[6] != 0:  # text block only
+                continue
+            bx0, by0, bx1, by1, btext = float(b[0]), float(b[1]), float(b[2]), float(b[3]), str(b[4]).strip()
+            if not btext:
+                continue
+            bcx, bcy = 0.5 * (bx0 + bx1), 0.5 * (by0 + by1)
+            inside_table = any(
+                (tx0 - 4) <= bcx <= (tx1 + 4) and (ty0 - 4) <= bcy <= (ty1 + 4)
+                for tx0, ty0, tx1, ty1 in table_rects
+            )
+            if inside_table:
+                continue
+            cleaned = re.sub(r"\s*\n\s*", " ", btext).strip()
+            prose_candidates.append(
+                ((int(round(bx0)), int(round(by0)), max(1, int(round(bx1 - bx0))), max(1, int(round(by1 - by0)))), cleaned)
+            )
+
+        if prose_candidates:
+            ordered_boxes = sort_boxes_reading_order([item[0] for item in prose_candidates], page_width=page_w)
+            box_to_texts: Dict[Tuple[int, int, int, int], List[str]] = {}
+            for bbox_key, txt in prose_candidates:
+                box_to_texts.setdefault(bbox_key, []).append(txt)
+            for bbox_key in ordered_boxes:
+                txt = box_to_texts[bbox_key].pop(0)
+                layout_items.append(
+                    (
+                        float(bbox_key[1]),
+                        float(bbox_key[0]),
+                        [
+                            {
+                                "page_number": page_num,
+                                "text": txt,
+                                "visual_region_class": default_vis_cls,
+                                "visual_confidence": default_vis_conf,
+                                "ocr_extracted": False,
+                                "is_table_row": False,
+                            }
+                        ],
+                    )
+                )
+
+        layout_items.sort(key=lambda item: (round(item[0] / 12.0), item[1]))
+        ordered_blocks: List[Dict[str, Any]] = []
+        for _, _, blk_list in layout_items:
+            ordered_blocks.extend(blk_list)
+        return ordered_blocks, tables_found
+
+    @staticmethod
+    def _extract_pdf_table_by_words(
+        fitz_page: Any,
+        tbl: Any,
+        fallback_rows: List[List[str]],
+    ) -> List[List[str]]:
+        """Assign intact PyMuPDF spans/segments to column bins without slicing cell text."""
+        try:
+            tx0, ty0, tx1, ty1 = tbl.bbox
+            raw_dict = fitz_page.get_text("rawdict") or {}
+            tsegments: List[Tuple[float, float, str]] = []
+
+            for blk in raw_dict.get("blocks", []):
+                for ln in blk.get("lines", []):
+                    for sp in ln.get("spans", []):
+                        chars = sp.get("chars", [])
+                        if not chars:
+                            continue
+                        sx0, sy0, sx1, sy1 = sp.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                        syc = 0.5 * (sy0 + sy1)
+                        if not ((tx0 - 4.0) <= sx0 <= (tx1 + 4.0) and (ty0 - 2.0) <= syc <= (ty1 + 2.0)):
+                            continue
+
+                        # Split concatenated multi-column spans when character x0 steps backward or resets at cell seam
+                        cur_chars: List[str] = []
+                        cur_start_x: Optional[float] = None
+                        prev_x0: Optional[float] = None
+                        for ch in chars:
+                            cx0 = float(ch["bbox"][0])
+                            c_str = str(ch.get("c", ""))
+                            if cur_start_x is None:
+                                cur_start_x = cx0
+                            elif prev_x0 is not None and cx0 < prev_x0 - 0.1:
+                                part = "".join(cur_chars).strip()
+                                if part:
+                                    tsegments.append((cur_start_x, syc, part))
+                                cur_chars = []
+                                cur_start_x = cx0
+                            cur_chars.append(c_str)
+                            prev_x0 = cx0
+                        part = "".join(cur_chars).strip()
+                        if part and cur_start_x is not None:
+                            tsegments.append((cur_start_x, syc, part))
+
+            if not tsegments or not getattr(tbl, "rows", None):
+                return fallback_rows
+
+            n_cols = len(fallback_rows[0])
+            row0_cells = tbl.rows[0].cells if tbl.rows else []
+            if len(row0_cells) == n_cols and all(c is not None for c in row0_cells):
+                col_starts = [float(c[0]) for c in row0_cells]
+            else:
+                step = (tx1 - tx0) / max(1, n_cols)
+                col_starts = [tx0 + i * step for i in range(n_cols)]
+
+            rebuilt: List[List[str]] = []
+            for row_obj in tbl.rows:
+                ry0, ry1 = float(row_obj.bbox[1]), float(row_obj.bbox[3])
+                rspans = [sp for sp in tsegments if (ry0 - 2.0) <= sp[1] <= (ry1 + 2.0)]
+                rspans.sort(key=lambda sp: sp[0])
+                cols: List[List[str]] = [[] for _ in range(n_cols)]
+                for sx0, _, stxt in rspans:
+                    c_idx = 0
+                    for idx, cs in enumerate(col_starts):
+                        if sx0 >= cs - 4.0:
+                            c_idx = idx
+                    cols[c_idx].append(stxt)
+                row_strs = [" ".join(tokens).strip() for tokens in cols]
+                if any(row_strs):
+                    rebuilt.append(row_strs)
+
+            return rebuilt if len(rebuilt) >= 2 else fallback_rows
+        except Exception:
+            return fallback_rows
+
+    def _extract_ocr_blocks_with_visual_context(
+        self,
+        rgb_img: Image.Image,
+        doc_id: str,
+        page_num: int,
+        page_visual_info: Optional[Dict[str, Any]],
+        warnings: List[str],
+        already_deskewed: bool = False,
+    ) -> Tuple[List[Dict[str, Any]], List[float], Dict[str, Any]]:
+        """Run preprocessed full-page OCR once and map blocks to ResNet visual region labels."""
+        from app.ocr_extractor import get_ocr_extractor
+
+        ocr = get_ocr_extractor()
+        ocr_res = ocr.extract_from_image(rgb_img, already_deskewed=already_deskewed)
+        if not ocr_res.success:
+            warnings.append(ocr_res.error or f"OCR failed on Page {page_num}.")
+            return [], [], ocr_res.preprocessing_applied
+        if not ocr_res.text.strip():
+            return [], [], ocr_res.preprocessing_applied
+
+        regions = (page_visual_info or {}).get("regions", [])
+        figure_bboxes: List[Tuple[List[int], str, float]] = []
+        non_figure_regions: List[Dict[str, Any]] = []
+        for reg in regions:
+            if reg.get("predicted_class") == "Figure / Image" and not reg.get("low_confidence_fallback"):
+                fb = reg.get("bbox", [0, 0, 0, 0])
+                fx, fy, fw, fh = fb
+                # Evidence-aware visual check: if a framed text page/block is misclassified as Figure/Image
+                # but contains >= 2 high-confidence multi-word OCR prose lines, retain those lines cleanly.
+                prose_inside = 0
+                for line_info in ocr_res.lines:
+                    pts = line_info.get("bbox", [])
+                    if len(pts) < 4:
+                        continue
+                    xs = [float(p[0]) for p in pts]
+                    ys = [float(p[1]) for p in pts]
+                    cx, cy = 0.5 * (min(xs) + max(xs)), 0.5 * (min(ys) + max(ys))
+                    if fx <= cx <= fx + fw and fy <= cy <= fy + fh:
+                        if float(line_info.get("confidence", 0.0)) >= 0.78 and len(line_info.get("text", "").split()) >= 3:
+                            prose_inside += 1
+                if prose_inside >= 2:
+                    warnings.append(
+                        f"Region {reg.get('region_id', '')} predicted as 'Figure / Image' "
+                        f"(confidence={float(reg.get('confidence', 0.0)):.2f}) contains {prose_inside} high-confidence "
+                        "OCR prose lines; retained via evidence-aware visual override."
+                    )
+                    non_figure_regions.append(reg)
+                else:
+                    figure_bboxes.append((fb, reg.get("region_id", ""), float(reg.get("confidence", 0.0))))
+            else:
+                non_figure_regions.append(reg)
+
+        if figure_bboxes:
+            for _, rid, fconf in figure_bboxes:
+                warnings.append(
+                    f"Region {rid} classified as 'Figure / Image' (confidence={fconf:.2f}); "
+                    "lines inside Figure bounds excluded from declarative fact extraction."
+                )
+
+        # Keep lines outside Figure / Image bounds, and associate each line with best overlapping visual region
+        kept_items: List[Dict[str, Any]] = []
+        page_w = rgb_img.size[0]
+        raw_boxes_for_filter: List[Dict[str, Any]] = []
+        for line_info in ocr_res.lines:
+            pts = line_info.get("bbox", [])
+            if len(pts) >= 4:
+                xs = [float(p[0]) for p in pts]
+                ys = [float(p[1]) for p in pts]
+                x1, x2, y1, y2 = min(xs), max(xs), min(ys), max(ys)
+                cx, cy = 0.5 * (x1 + x2), 0.5 * (y1 + y2)
+            else:
+                x1, x2, y1, y2, cx, cy = 0.0, 0.0, 0.0, 0.0, -1.0, -1.0
+
+            inside_fig = False
+            if non_figure_regions and cx >= 0:
+                for fb, _, _ in figure_bboxes:
+                    fx, fy, fw, fh = fb
+                    if fx <= cx <= fx + fw and fy <= cy <= fy + fh:
+                        inside_fig = True
+                        break
+            if inside_fig:
+                continue
+
+            matched_cls = None
+            matched_conf = None
+            for reg in non_figure_regions:
+                rx, ry, rw, rh = reg.get("bbox", [0, 0, 0, 0])
+                if rx <= cx <= rx + rw and ry <= cy <= ry + rh:
+                    matched_cls = reg.get("predicted_class")
+                    matched_conf = float(reg.get("confidence", 0.0))
+                    break
+
+            raw_boxes_for_filter.append(
+                {
+                    "text": line_info["text"],
+                    "confidence": float(line_info["confidence"]),
+                    "low_confidence": bool(line_info.get("low_confidence", False)),
+                    "bbox": pts,
+                    "x1": x1,
+                    "x2": x2,
+                    "y1": y1,
+                    "y2": y2,
+                    "yc": cy,
+                    "h": max(1.0, y2 - y1),
+                    "vis_cls": matched_cls,
+                    "vis_conf": matched_conf,
+                }
+            )
+
+        if not raw_boxes_for_filter:
+            return [], [], ocr_res.preprocessing_applied
+
+        from app.ocr_extractor import OCRExtractor
+
+        _, rec_blocks = OCRExtractor._reconstruct_ocr_layout(
+            raw_boxes_for_filter,
+            page_width=page_w,
+            min_conf=ocr.config.min_line_confidence,
+        )
+
+        # Attach dominant visual class per reconstructed paragraph/table block
+        out_blocks: List[Dict[str, Any]] = []
+        confs: List[float] = []
+        default_cls = regions[0].get("predicted_class") if regions else None
+        default_conf = float(regions[0].get("confidence", 0.0)) if regions else None
+
+        low_cnt = 0
+        for b in rec_blocks:
+            b_text = b["text"]
+            matched_v_cls = default_cls
+            matched_v_conf = default_conf
+            for it in raw_boxes_for_filter:
+                if it["text"] in b_text and it.get("vis_cls"):
+                    matched_v_cls = it["vis_cls"]
+                    matched_v_conf = it["vis_conf"]
+                    break
+            b_conf = float(b["confidence"])
+            is_low = bool(b.get("low_confidence", False))
+            if is_low:
+                low_cnt += 1
+            confs.append(b_conf)
+            out_blocks.append(
+                {
+                    "page_number": page_num,
+                    "text": b_text,
+                    "visual_region_class": "Table" if b.get("is_table_row") else matched_v_cls,
+                    "visual_confidence": matched_v_conf,
+                    "ocr_extracted": True,
+                    "ocr_confidence": b_conf,
+                    "low_confidence_ocr": is_low,
+                    "is_table_row": bool(b.get("is_table_row", False)),
+                }
+            )
+
+        if low_cnt > 0:
+            warnings.append(
+                f"Page {page_num}: {low_cnt} OCR segment(s) below confidence threshold "
+                f"({ocr.config.min_line_confidence:.2f}) flagged and excluded from fact extraction."
+            )
+        return out_blocks, confs, ocr_res.preprocessing_applied
 
     def _parse_image(
         self,
@@ -555,59 +1006,70 @@ class DocumentIngestor:
         blocks: List[Any] = []
         ocr_confs: List[float] = []
         ocr_used = False
+        preproc_meta: Dict[str, Any] = {}
 
+        # Step 1: Deterministic page-level deskew once BEFORE segmentation so both
+        # OpenCV morphology boxes and RapidOCR operate on an upright coordinate frame.
+        work_img = rgb_img
+        deskewed_once = False
+        if enable_ocr or enable_visual:
+            try:
+                import cv2 as _cv2
+                from app.ocr_extractor import estimate_skew_angle_deg
+
+                arr = np.array(rgb_img)
+                gray = _cv2.cvtColor(arr, _cv2.COLOR_RGB2GRAY)
+                est_deg = estimate_skew_angle_deg(gray)
+                if abs(est_deg) >= 0.35:
+                    h_i, w_i = arr.shape[:2]
+                    mat = _cv2.getRotationMatrix2D((w_i / 2.0, h_i / 2.0), est_deg, 1.0)
+                    rot = _cv2.warpAffine(
+                        arr,
+                        mat,
+                        (w_i, h_i),
+                        flags=_cv2.INTER_CUBIC,
+                        borderMode=_cv2.BORDER_CONSTANT,
+                        borderValue=(255, 255, 255),
+                    )
+                    work_img = Image.fromarray(rot)
+                    deskewed_once = True
+                    preproc_meta["pre_segmentation_deskew_deg"] = est_deg
+                    warnings.append(f"Detected and corrected page skew ({est_deg:+.2f} deg) prior to layout segmentation.")
+            except Exception as exc:
+                warnings.append(f"Pre-segmentation deskew skipped: {exc}")
+
+        # Step 2: Single segmentation + ResNet-18 classification pass (eliminates duplicate segmentation)
+        page_vis: Optional[Dict[str, Any]] = None
         if enable_visual:
-            from app.visual_document_classifier import get_visual_classifier, segment_page_regions
+            from app.visual_document_classifier import get_visual_classifier
 
             classifier = get_visual_classifier()
-            page_vis = classifier.classify_page_and_regions(
-                rgb_img,
+            page_vis, _single_pass_crops = classifier.classify_page_and_regions(
+                work_img,
                 doc_id=doc_id,
                 page_number=1,
                 max_regions=12,
                 include_previews=True,
+                return_crops=True,
             )
             visual_pages.append(page_vis)
-            detected_crops = segment_page_regions(rgb_img, max_regions=12)
 
-            if enable_ocr:
-                from app.ocr_extractor import get_ocr_extractor
-
-                ocr = get_ocr_extractor()
-                para_num = 0
-                for reg_info, (_, crop_img) in zip(page_vis["regions"], detected_crops):
-                    pred_cls = reg_info["predicted_class"]
-                    conf = reg_info["confidence"]
-                    # Skip non-textual figure regions from fact extraction unless no text regions yield OCR
-                    if pred_cls == "Figure / Image" and not reg_info["low_confidence_fallback"]:
-                        warnings.append(
-                            f"Region {reg_info['region_id']} classified as 'Figure / Image' "
-                            f"(confidence={conf:.2f}); excluded from declarative fact extraction."
-                        )
-                        continue
-
-                    ocr_res = ocr.extract_from_image(crop_img)
-                    if ocr_res.success and ocr_res.text.strip():
-                        ocr_used = True
-                        ocr_confs.append(ocr_res.avg_confidence)
-                        for para in [p.strip() for p in re.split(r"\n\s*\n", ocr_res.text) if p.strip()]:
-                            para_num += 1
-                            blocks.append((1, para_num, para, pred_cls, conf, True))
-
-        # Full-page OCR fallback if visual layout segmentation disabled or crops yielded empty text
-        if enable_ocr and not blocks:
-            from app.ocr_extractor import get_ocr_extractor
-
-            ocr_res = get_ocr_extractor().extract_from_image(rgb_img)
-            if ocr_res.success and ocr_res.text.strip():
+        # Step 3: Single preprocessed full-page OCR pass mapped cleanly to visual regions
+        if enable_ocr:
+            ocr_blocks, ocr_confs, ocr_pre_meta = self._extract_ocr_blocks_with_visual_context(
+                work_img,
+                doc_id=doc_id,
+                page_num=1,
+                page_visual_info=page_vis,
+                warnings=warnings,
+                already_deskewed=deskewed_once,
+            )
+            preproc_meta.update(ocr_pre_meta)
+            if ocr_blocks:
                 ocr_used = True
-                ocr_confs.append(ocr_res.avg_confidence)
-                for p_idx, para in enumerate(
-                    [p.strip() for p in re.split(r"\n\s*\n", ocr_res.text) if p.strip()], start=1
-                ):
-                    blocks.append((1, p_idx, para, None, None, True))
-            elif not ocr_res.success:
-                warnings.append(ocr_res.error or "OCR extraction failed.")
+                for p_idx, blk in enumerate(ocr_blocks, start=1):
+                    blk["paragraph_number"] = p_idx
+                    blocks.append(blk)
 
         if not blocks:
             return DocumentIngestionResult(
@@ -620,6 +1082,7 @@ class DocumentIngestor:
                 ocr_used=ocr_used,
                 visual_pages=visual_pages,
                 visual_summary=self._summarize_visual_pages(visual_pages),
+                preprocessing_metadata=preproc_meta,
                 error=f"No readable text could be extracted via OCR from image '{filename}'.",
             )
 
@@ -639,6 +1102,7 @@ class DocumentIngestor:
             ocr_avg_confidence=round(sum(ocr_confs) / len(ocr_confs), 4) if ocr_confs else None,
             visual_pages=visual_pages,
             visual_summary=self._summarize_visual_pages(visual_pages),
+            preprocessing_metadata=preproc_meta,
         )
 
     @staticmethod

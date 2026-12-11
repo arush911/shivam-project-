@@ -55,8 +55,10 @@ class RuleBasedExtractor:
         "Entity normalization relies on deterministic string cleanup rather than statistical coreference.",
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, min_ocr_confidence: float = 0.55) -> None:
         self._rules: List[ExtractionRule] = []
+        self.min_ocr_confidence = min_ocr_confidence
+        self.skipped_low_confidence_segments: int = 0
         self._register_default_rules()
 
     def _register_default_rules(self) -> None:
@@ -253,6 +255,7 @@ class RuleBasedExtractor:
                         fact_type="extracted",
                         premise_ids=[],
                         explanation=f"Extracted via rule {rule.rule_id} ({rule.predicate}).",
+                        ocr_confidence=segment.ocr_confidence,
                     )
                 )
             # Stop after the highest-priority matching rule for this simple declarative sentence
@@ -261,13 +264,20 @@ class RuleBasedExtractor:
         return extracted
 
     def extract_from_ingestion(self, ingestion: DocumentIngestionResult) -> List[Fact]:
-        """Extract all facts from an ingested document result."""
+        """Extract all facts from an ingested document result with OCR confidence gating."""
         if not ingestion.success:
             return []
 
         all_facts: List[Fact] = []
         next_idx = 1
+        self.skipped_low_confidence_segments = 0
         for segment in ingestion.segments:
+            if segment.ocr_extracted and (
+                segment.low_confidence_ocr
+                or (segment.ocr_confidence is not None and segment.ocr_confidence < self.min_ocr_confidence)
+            ):
+                self.skipped_low_confidence_segments += 1
+                continue
             seg_facts = self.extract_from_segment(segment, fact_counter_start=next_idx)
             all_facts.extend(seg_facts)
             next_idx += len(seg_facts)

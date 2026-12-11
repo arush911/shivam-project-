@@ -1,0 +1,502 @@
+{
+  "phase": "Phase 3 \u2014 OCR and Document Ingestion Improvements",
+  "v1_phase1_reference": {
+    "experiment_a_overall_accuracy": 1.0,
+    "experiment_c_scan_overall_accuracy": 0.55,
+    "experiment_c_scan_multihop_accuracy": 0.0,
+    "experiment_c_scan_extraction_precision": 0.875,
+    "experiment_c_scan_extraction_recall": 0.6364,
+    "experiment_c_scan_extraction_f1": 0.7368,
+    "experiment_c_scan_cer_baseline": 0.2643,
+    "experiment_c_scan_wer_baseline": 0.2817,
+    "experiment_c_scan_ingest_ms_baseline": 26800.0
+  },
+  "v1_phase3_measured": {
+    "experiment_a_metrics": {
+      "total_questions": 20,
+      "correct_answers": 20,
+      "incorrect_answers": 0,
+      "overall_accuracy": 1.0,
+      "answerable_questions": 15,
+      "answerable_accuracy": 1.0,
+      "unsupported_or_ambiguous_questions": 5,
+      "abstention_accuracy": 1.0,
+      "multihop_questions": 3,
+      "multihop_accuracy": 1.0,
+      "evidence_validity": 1.0,
+      "extraction_tp": 22,
+      "extraction_fp": 0,
+      "extraction_fn": 0,
+      "extraction_precision": 1.0,
+      "extraction_recall": 1.0,
+      "extraction_f1": 1.0,
+      "qa_precision": 1.0,
+      "qa_recall": 1.0,
+      "qa_f1": 1.0
+    },
+    "experiment_a_processing_ms": 2.72,
+    "experiment_c_scan_metrics": {
+      "total_questions": 20,
+      "correct_answers": 16,
+      "incorrect_answers": 4,
+      "overall_accuracy": 0.8,
+      "answerable_questions": 15,
+      "answerable_accuracy": 0.7333,
+      "unsupported_or_ambiguous_questions": 5,
+      "abstention_accuracy": 1.0,
+      "multihop_questions": 3,
+      "multihop_accuracy": 0.3333,
+      "evidence_validity": 0.7333,
+      "extraction_tp": 18,
+      "extraction_fp": 1,
+      "extraction_fn": 4,
+      "extraction_precision": 0.9474,
+      "extraction_recall": 0.8182,
+      "extraction_f1": 0.878,
+      "qa_precision": 1.0,
+      "qa_recall": 0.7333,
+      "qa_f1": 0.8462
+    },
+    "experiment_c_scan_processing_ms": 26120.92,
+    "sample_university_scanned_ocr": {
+      "cer": 0.0755,
+      "wer": 0.0753,
+      "ocr_avg_confidence": 0.9171,
+      "ingestion_ms": 11592.99,
+      "preprocessing_metadata": {
+        "deskew_applied": false,
+        "estimated_skew_deg": 0.0,
+        "denoise_applied": false,
+        "contrast_applied": false,
+        "scale_factor": 1.0,
+        "quiet_border_px": 20,
+        "residual_bands_recovered": 3
+      }
+    }
+  },
+  "v2_scanned_ablation": [
+    {
+      "doc_id": "dev_doc_08_scanned_medcore_clean",
+      "split": "dev",
+      "quality_profile": "clean_200dpi",
+      "angle_deg": 0.0,
+      "raw_ocr_baseline": {
+        "cer": 0.1538,
+        "wer": 0.1186,
+        "avg_confidence": 0.9171,
+        "latency_ms": 5725.23
+      },
+      "phase3_integrated": {
+        "cer": 0.0024,
+        "wer": 0.0169,
+        "ocr_avg_confidence": 0.9178,
+        "visual_regions": 8,
+        "extracted_facts": 4,
+        "latency_ms": 8938.42,
+        "preprocessing": {
+          "deskew_applied": false,
+          "estimated_skew_deg": 0.0,
+          "denoise_applied": false,
+          "contrast_applied": false,
+          "scale_factor": 1.0,
+          "quiet_border_px": 20,
+          "residual_bands_recovered": 1
+        },
+        "scanned_qa_total": 11,
+        "scanned_qa_correct": 1,
+        "scanned_qa_accuracy": 0.0909
+      }
+    },
+    {
+      "doc_id": "dev_doc_09_scanned_aerovanguard_degraded",
+      "split": "dev",
+      "quality_profile": "skewed_2.4deg_noisy",
+      "angle_deg": 2.4,
+      "raw_ocr_baseline": {
+        "cer": 0.0,
+        "wer": 0.0,
+        "avg_confidence": 0.9071,
+        "latency_ms": 4334.56
+      },
+      "phase3_integrated": {
+        "cer": 0.0,
+        "wer": 0.0,
+        "ocr_avg_confidence": 0.9185,
+        "visual_regions": 2,
+        "extracted_facts": 3,
+        "latency_ms": 7563.39,
+        "preprocessing": {
+          "pre_segmentation_deskew_deg": -2.4,
+          "deskew_applied": false,
+          "estimated_skew_deg": 0.0,
+          "denoise_applied": true,
+          "contrast_applied": false,
+          "scale_factor": 1.0,
+          "quiet_border_px": 20,
+          "residual_bands_recovered": 1
+        },
+        "scanned_qa_total": 9,
+        "scanned_qa_correct": 0,
+        "scanned_qa_accuracy": 0.0
+      }
+    },
+    {
+      "doc_id": "test_doc_07_scanned_helios_clean",
+      "split": "frozen_test",
+      "quality_profile": "clean_200dpi",
+      "angle_deg": 0.0,
+      "raw_ocr_baseline": {
+        "cer": 0.0,
+        "wer": 0.0,
+        "avg_confidence": 0.9149,
+        "latency_ms": 4205.54
+      },
+      "phase3_integrated": {
+        "cer": 0.0,
+        "wer": 0.0,
+        "ocr_avg_confidence": 0.9138,
+        "visual_regions": 7,
+        "extracted_facts": 4,
+        "latency_ms": 4792.17,
+        "preprocessing": {
+          "deskew_applied": false,
+          "estimated_skew_deg": 0.0,
+          "denoise_applied": false,
+          "contrast_applied": false,
+          "scale_factor": 1.0,
+          "quiet_border_px": 20
+        },
+        "scanned_qa_total": 9,
+        "scanned_qa_correct": 0,
+        "scanned_qa_accuracy": 0.0
+      }
+    },
+    {
+      "doc_id": "test_doc_08_scanned_biophotonics_noisy",
+      "split": "frozen_test",
+      "quality_profile": "skewed_2.0deg_noisy",
+      "angle_deg": -2.0,
+      "raw_ocr_baseline": {
+        "cer": 0.1917,
+        "wer": 0.1957,
+        "avg_confidence": 0.933,
+        "latency_ms": 4003.44
+      },
+      "phase3_integrated": {
+        "cer": 0.1639,
+        "wer": 0.1739,
+        "ocr_avg_confidence": 0.9221,
+        "visual_regions": 12,
+        "extracted_facts": 3,
+        "latency_ms": 6991.53,
+        "preprocessing": {
+          "pre_segmentation_deskew_deg": 2.0,
+          "deskew_applied": false,
+          "estimated_skew_deg": 0.0,
+          "denoise_applied": true,
+          "contrast_applied": false,
+          "scale_factor": 1.0,
+          "quiet_border_px": 20,
+          "residual_bands_recovered": 1
+        },
+        "scanned_qa_total": 9,
+        "scanned_qa_correct": 0,
+        "scanned_qa_accuracy": 0.0
+      }
+    }
+  ],
+  "v2_corpus_ingestion_summary": {
+    "total_documents": 26,
+    "all_succeeded": true,
+    "docx_tables_preserved": 4,
+    "pdf_tables_preserved": 2,
+    "documents": [
+      {
+        "doc_id": "dev_doc_01_medcore_network",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 20,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 3.57
+      },
+      {
+        "doc_id": "dev_doc_02_medcore_equipment",
+        "split": "dev",
+        "format": "docx",
+        "success": true,
+        "segments": 11,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 27.87
+      },
+      {
+        "doc_id": "dev_doc_03_aerovanguard_propulsion",
+        "split": "dev",
+        "format": "pdf",
+        "success": true,
+        "segments": 26,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2622.02
+      },
+      {
+        "doc_id": "dev_doc_04_aerovanguard_suppliers",
+        "split": "dev",
+        "format": "docx",
+        "success": true,
+        "segments": 11,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 133.48
+      },
+      {
+        "doc_id": "dev_doc_05_veritas_fintech",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 17,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 3.01
+      },
+      {
+        "doc_id": "dev_doc_06_medcore_audit_conflict",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 6,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.26
+      },
+      {
+        "doc_id": "dev_doc_07_dev_ambiguous_entities",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 11,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.22
+      },
+      {
+        "doc_id": "dev_doc_08_scanned_medcore_clean",
+        "split": "dev",
+        "format": "png",
+        "success": true,
+        "segments": 6,
+        "tables_preserved": 0,
+        "ocr_used": true,
+        "ocr_avg_confidence": 0.9178,
+        "latency_ms": 6439.95
+      },
+      {
+        "doc_id": "dev_doc_09_scanned_aerovanguard_degraded",
+        "split": "dev",
+        "format": "png",
+        "success": true,
+        "segments": 6,
+        "tables_preserved": 0,
+        "ocr_used": true,
+        "ocr_avg_confidence": 0.9185,
+        "latency_ms": 5440.11
+      },
+      {
+        "doc_id": "dev_doc_10_real_otc_stkaf_2002",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 10,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 58.49
+      },
+      {
+        "doc_id": "dev_doc_11_real_asx_ilf_2011",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 14,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 3.42
+      },
+      {
+        "doc_id": "dev_doc_12_real_amt_handbook",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 10,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.81
+      },
+      {
+        "doc_id": "dev_doc_13_real_perl_api",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 8,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.68
+      },
+      {
+        "doc_id": "dev_doc_14_robotics_lab_extension",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 13,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.53
+      },
+      {
+        "doc_id": "dev_doc_15_real_procurement_tor",
+        "split": "dev",
+        "format": "txt",
+        "success": true,
+        "segments": 8,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.82
+      },
+      {
+        "doc_id": "test_doc_01_helios_grid",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 16,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.59
+      },
+      {
+        "doc_id": "test_doc_02_helios_substations",
+        "split": "frozen_test",
+        "format": "docx",
+        "success": true,
+        "segments": 10,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 72.9
+      },
+      {
+        "doc_id": "test_doc_03_biophotonics_institute",
+        "split": "frozen_test",
+        "format": "pdf",
+        "success": true,
+        "segments": 25,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 868.6
+      },
+      {
+        "doc_id": "test_doc_04_biophotonics_trials",
+        "split": "frozen_test",
+        "format": "docx",
+        "success": true,
+        "segments": 9,
+        "tables_preserved": 1,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 131.51
+      },
+      {
+        "doc_id": "test_doc_05_maritime_logistics",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 14,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 9.6
+      },
+      {
+        "doc_id": "test_doc_06_helios_conflict",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 9,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 2.16
+      },
+      {
+        "doc_id": "test_doc_07_scanned_helios_clean",
+        "split": "frozen_test",
+        "format": "png",
+        "success": true,
+        "segments": 6,
+        "tables_preserved": 0,
+        "ocr_used": true,
+        "ocr_avg_confidence": 0.9138,
+        "latency_ms": 4651.75
+      },
+      {
+        "doc_id": "test_doc_08_scanned_biophotonics_noisy",
+        "split": "frozen_test",
+        "format": "png",
+        "success": true,
+        "segments": 5,
+        "tables_preserved": 0,
+        "ocr_used": true,
+        "ocr_avg_confidence": 0.9221,
+        "latency_ms": 6102.73
+      },
+      {
+        "doc_id": "test_doc_09_real_nasdaq_ffin_2002",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 6,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 1.49
+      },
+      {
+        "doc_id": "test_doc_10_real_kitaev_physics_1001",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 8,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 70.07
+      },
+      {
+        "doc_id": "test_doc_11_real_insurance_code",
+        "split": "frozen_test",
+        "format": "txt",
+        "success": true,
+        "segments": 8,
+        "tables_preserved": 0,
+        "ocr_used": false,
+        "ocr_avg_confidence": null,
+        "latency_ms": 3.33
+      }
+    ]
+  }
+}

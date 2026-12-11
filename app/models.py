@@ -30,6 +30,9 @@ class DocumentSegment:
     visual_region_class: Optional[str] = None
     visual_confidence: Optional[float] = None
     ocr_extracted: bool = False
+    ocr_confidence: Optional[float] = None
+    low_confidence_ocr: bool = False
+    is_table_row: bool = False
 
     @property
     def location_label(self) -> str:
@@ -62,6 +65,8 @@ class DocumentIngestionResult:
     ocr_avg_confidence: Optional[float] = None
     visual_pages: List[Dict[str, Any]] = field(default_factory=list)
     visual_summary: Dict[str, Any] = field(default_factory=dict)
+    tables: List[Dict[str, Any]] = field(default_factory=list)
+    preprocessing_metadata: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -81,6 +86,8 @@ class DocumentIngestionResult:
             "ocr_avg_confidence": self.ocr_avg_confidence,
             "visual_pages": list(self.visual_pages),
             "visual_summary": dict(self.visual_summary),
+            "tables": list(self.tables),
+            "preprocessing_metadata": dict(self.preprocessing_metadata),
         }
 
 
@@ -99,6 +106,7 @@ class Fact:
     fact_type: FactType = "extracted"
     premise_ids: List[str] = field(default_factory=list)
     explanation: str = ""
+    ocr_confidence: Optional[float] = None
 
     def triple_key(self) -> tuple[str, str, str]:
         return (
