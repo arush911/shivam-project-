@@ -1,0 +1,7 @@
+Aster University is a Private Research University. Aster University is located in Bengaluru. Bengaluru is located in India. Aster University was founded in 2012. Aster University has School of Engineering.
+
+School of Engineering is part of Aster University. Robotics Laboratory is part of School of Engineering. Robotics Laboratory is a Specialized Research Facility. Specialized Research Facility is a Research Facility. Research Facility supports Experimental Validation.
+
+Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers. Robotics Laboratory provides Motion Calibration Testing. Industrial Robotic Arm is a type of Articulated Manipulator. Articulated Manipulator is a type of Robotic System. Robotic System uses Kinematic Control Software.
+
+Atlas Control Kernel was created by Dr. Kavita Rao. Atlas Control Kernel is a Deterministic Control Engine. Vision Laboratory is part of Aster University. Vision Laboratory provides High-Speed Optical Inspection. Vision Laboratory supports Surface Defect Detection.

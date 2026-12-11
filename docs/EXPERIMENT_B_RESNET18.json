@@ -1,0 +1,252 @@
+{
+  "experiment": "Experiment B \u2014 ResNet-18 Document Layout Classification (Held-Out Test Split)",
+  "config": {
+    "architecture": "ResNet-18",
+    "pretrained_source": "ImageNet-1K (ResNet18_Weights.DEFAULT)",
+    "dataset": "IBM DocLayNet (pierreguillou/DocLayNet-small, CDLA-Permissive-1.0)",
+    "class_keys": [
+      "Figure_Image",
+      "Heading_Title",
+      "List_Structured",
+      "Paragraph_Text",
+      "Table"
+    ],
+    "class_names": [
+      "Figure / Image",
+      "Heading / Title",
+      "List / Structured Block",
+      "Paragraph / Text",
+      "Table"
+    ],
+    "seed": 42,
+    "stage1_frozen_epochs": 3,
+    "stage2_finetune_epochs": 3,
+    "best_epoch": 5,
+    "best_val_macro_f1": 0.8887,
+    "train_samples": 900,
+    "val_samples": 161,
+    "test_samples": 154,
+    "training_duration_s": 525.64,
+    "device_trained": {
+      "device": "cpu",
+      "cuda_available": false,
+      "device_name": "CPU",
+      "torch_version": "2.15.0+cpu",
+      "cuda_toolkit_version": null
+    },
+    "test_metrics": {
+      "accuracy": 0.8571,
+      "macro_precision": 0.8707,
+      "macro_recall": 0.8859,
+      "macro_f1": 0.8697,
+      "per_class": {
+        "Figure / Image": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 18
+        },
+        "Heading / Title": {
+          "precision": 0.6364,
+          "recall": 0.9545,
+          "f1": 0.7636,
+          "support": 22
+        },
+        "List / Structured Block": {
+          "precision": 0.9062,
+          "recall": 0.725,
+          "f1": 0.8056,
+          "support": 40
+        },
+        "Paragraph / Text": {
+          "precision": 0.8108,
+          "recall": 0.75,
+          "f1": 0.7792,
+          "support": 40
+        },
+        "Table": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 34
+        }
+      },
+      "confusion_matrix": [
+        [
+          18,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          21,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          4,
+          29,
+          7,
+          0
+        ],
+        [
+          0,
+          8,
+          2,
+          30,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          34
+        ]
+      ],
+      "class_labels": [
+        "Figure / Image",
+        "Heading / Title",
+        "List / Structured Block",
+        "Paragraph / Text",
+        "Table"
+      ],
+      "total_samples": 154
+    },
+    "batch_avg_inference_ms": 36.918,
+    "single_image_inference_ms": 43.601
+  },
+  "training_history": [
+    {
+      "epoch": 1,
+      "stage": "1_head_only",
+      "train_loss": 1.3462,
+      "val_accuracy": 0.6025,
+      "val_macro_f1": 0.5968
+    },
+    {
+      "epoch": 2,
+      "stage": "1_head_only",
+      "train_loss": 0.8949,
+      "val_accuracy": 0.677,
+      "val_macro_f1": 0.6968
+    },
+    {
+      "epoch": 3,
+      "stage": "1_head_only",
+      "train_loss": 0.7416,
+      "val_accuracy": 0.7019,
+      "val_macro_f1": 0.7326
+    },
+    {
+      "epoch": 4,
+      "stage": "2_layer4_and_head",
+      "train_loss": 0.5185,
+      "val_accuracy": 0.8075,
+      "val_macro_f1": 0.8248
+    },
+    {
+      "epoch": 5,
+      "stage": "2_layer4_and_head",
+      "train_loss": 0.1784,
+      "val_accuracy": 0.8758,
+      "val_macro_f1": 0.8887
+    },
+    {
+      "epoch": 6,
+      "stage": "2_layer4_and_head",
+      "train_loss": 0.1016,
+      "val_accuracy": 0.8758,
+      "val_macro_f1": 0.8868
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.8571,
+    "macro_precision": 0.8707,
+    "macro_recall": 0.8859,
+    "macro_f1": 0.8697,
+    "per_class": {
+      "Figure / Image": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 18
+      },
+      "Heading / Title": {
+        "precision": 0.6364,
+        "recall": 0.9545,
+        "f1": 0.7636,
+        "support": 22
+      },
+      "List / Structured Block": {
+        "precision": 0.9062,
+        "recall": 0.725,
+        "f1": 0.8056,
+        "support": 40
+      },
+      "Paragraph / Text": {
+        "precision": 0.8108,
+        "recall": 0.75,
+        "f1": 0.7792,
+        "support": 40
+      },
+      "Table": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 34
+      }
+    },
+    "confusion_matrix": [
+      [
+        18,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        21,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        29,
+        7,
+        0
+      ],
+      [
+        0,
+        8,
+        2,
+        30,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        34
+      ]
+    ],
+    "class_labels": [
+      "Figure / Image",
+      "Heading / Title",
+      "List / Structured Block",
+      "Paragraph / Text",
+      "Table"
+    ],
+    "total_samples": 154
+  },
+  "single_image_inference_ms": 43.601,
+  "batch_avg_inference_ms": 36.918
+}

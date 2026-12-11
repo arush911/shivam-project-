@@ -1,0 +1,190 @@
+{
+  "dataset_name": "Aster University Symbolic QA Benchmark v1.0",
+  "document_path": "data/sample_university_profile.txt",
+  "gold_extracted_triples": [
+    {"subject": "Aster University", "predicate": "is_a", "object": "Private Research University"},
+    {"subject": "Aster University", "predicate": "located_in", "object": "Bengaluru"},
+    {"subject": "Bengaluru", "predicate": "located_in", "object": "India"},
+    {"subject": "Aster University", "predicate": "founded_in", "object": "2012"},
+    {"subject": "Aster University", "predicate": "has", "object": "School of Engineering"},
+    {"subject": "School of Engineering", "predicate": "is_part_of", "object": "Aster University"},
+    {"subject": "Robotics Laboratory", "predicate": "is_part_of", "object": "School of Engineering"},
+    {"subject": "Robotics Laboratory", "predicate": "is_a", "object": "Specialized Research Facility"},
+    {"subject": "Specialized Research Facility", "predicate": "is_a", "object": "Research Facility"},
+    {"subject": "Research Facility", "predicate": "supports", "object": "Experimental Validation"},
+    {"subject": "Robotics Laboratory", "predicate": "uses", "object": "Industrial Robotic Arms"},
+    {"subject": "Robotics Laboratory", "predicate": "uses", "object": "Force Torque Sensors"},
+    {"subject": "Robotics Laboratory", "predicate": "uses", "object": "Servo Controllers"},
+    {"subject": "Robotics Laboratory", "predicate": "provides", "object": "Motion Calibration Testing"},
+    {"subject": "Industrial Robotic Arm", "predicate": "is_a", "object": "Articulated Manipulator"},
+    {"subject": "Articulated Manipulator", "predicate": "is_a", "object": "Robotic System"},
+    {"subject": "Robotic System", "predicate": "uses", "object": "Kinematic Control Software"},
+    {"subject": "Atlas Control Kernel", "predicate": "created_by", "object": "Dr. Kavita Rao"},
+    {"subject": "Atlas Control Kernel", "predicate": "is_a", "object": "Deterministic Control Engine"},
+    {"subject": "Vision Laboratory", "predicate": "is_part_of", "object": "Aster University"},
+    {"subject": "Vision Laboratory", "predicate": "provides", "object": "High-Speed Optical Inspection"},
+    {"subject": "Vision Laboratory", "predicate": "supports", "object": "Surface Defect Detection"}
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "category": "direct_factual",
+      "question": "What is Aster University?",
+      "expected_answer_contains": ["Private Research University"],
+      "expected_evidence_contains": ["Aster University is a Private Research University"],
+      "answerable": true
+    },
+    {
+      "id": "Q02",
+      "category": "direct_factual",
+      "question": "Where is Aster University located?",
+      "expected_answer_contains": ["Bengaluru"],
+      "expected_evidence_contains": ["Aster University is located in Bengaluru"],
+      "answerable": true
+    },
+    {
+      "id": "Q03",
+      "category": "direct_factual",
+      "question": "When was Aster University founded?",
+      "expected_answer_contains": ["2012"],
+      "expected_evidence_contains": ["Aster University was founded in 2012"],
+      "answerable": true
+    },
+    {
+      "id": "Q04",
+      "category": "direct_factual",
+      "question": "Who created Atlas Control Kernel?",
+      "expected_answer_contains": ["Dr. Kavita Rao"],
+      "expected_evidence_contains": ["Atlas Control Kernel was created by Dr. Kavita Rao"],
+      "answerable": true
+    },
+    {
+      "id": "Q05",
+      "category": "relational",
+      "question": "What does Aster University have?",
+      "expected_answer_contains": ["School of Engineering"],
+      "expected_evidence_contains": ["Aster University has School of Engineering"],
+      "answerable": true
+    },
+    {
+      "id": "Q06",
+      "category": "relational",
+      "question": "What does Robotics Laboratory use?",
+      "expected_answer_contains": ["Industrial Robotic Arms", "Force Torque Sensors", "Servo Controllers"],
+      "expected_evidence_contains": ["Robotics Laboratory uses Industrial Robotic Arms"],
+      "answerable": true
+    },
+    {
+      "id": "Q07",
+      "category": "relational",
+      "question": "What does Vision Laboratory provide?",
+      "expected_answer_contains": ["High-Speed Optical Inspection"],
+      "expected_evidence_contains": ["Vision Laboratory provides High-Speed Optical Inspection"],
+      "answerable": true
+    },
+    {
+      "id": "Q08",
+      "category": "relational",
+      "question": "What does Vision Laboratory support?",
+      "expected_answer_contains": ["Surface Defect Detection"],
+      "expected_evidence_contains": ["Vision Laboratory supports Surface Defect Detection"],
+      "answerable": true
+    },
+    {
+      "id": "Q09",
+      "category": "inference",
+      "question": "Is Industrial Robotic Arm a type of Robotic System?",
+      "expected_answer_contains": ["Yes", "Robotic System"],
+      "expected_evidence_contains": ["Articulated Manipulator"],
+      "answerable": true
+    },
+    {
+      "id": "Q10",
+      "category": "inference",
+      "question": "Where is Robotics Laboratory located?",
+      "expected_answer_contains": ["Bengaluru"],
+      "expected_evidence_contains": ["Robotics Laboratory is part of School of Engineering", "Aster University is located in Bengaluru"],
+      "answerable": true
+    },
+    {
+      "id": "Q11",
+      "category": "inference",
+      "question": "What does Robotics Laboratory support?",
+      "expected_answer_contains": ["Experimental Validation"],
+      "expected_evidence_contains": ["Research Facility supports Experimental Validation"],
+      "answerable": true
+    },
+    {
+      "id": "Q12",
+      "category": "inference",
+      "question": "What does Industrial Robotic Arm use?",
+      "expected_answer_contains": ["Kinematic Control Software"],
+      "expected_evidence_contains": ["Robotic System uses Kinematic Control Software"],
+      "answerable": true
+    },
+    {
+      "id": "Q13",
+      "category": "multi_hop",
+      "question": "Which equipment is used by the laboratory belonging to Aster University?",
+      "expected_answer_contains": ["Industrial Robotic Arms", "Force Torque Sensors", "Servo Controllers"],
+      "expected_evidence_contains": ["Robotics Laboratory uses Industrial Robotic Arms"],
+      "answerable": true
+    },
+    {
+      "id": "Q14",
+      "category": "multi_hop",
+      "question": "How are Robotics Laboratory and Aster University connected?",
+      "expected_answer_contains": ["Robotics Laboratory", "Aster University"],
+      "expected_evidence_contains": ["School of Engineering"],
+      "answerable": true
+    },
+    {
+      "id": "Q15",
+      "category": "multi_hop",
+      "question": "Where is the laboratory that uses Industrial Robotic Arms located?",
+      "expected_answer_contains": ["Bengaluru"],
+      "expected_evidence_contains": ["Robotics Laboratory uses Industrial Robotic Arms"],
+      "answerable": true
+    },
+    {
+      "id": "Q16",
+      "category": "unanswerable",
+      "question": "Where is Stanford University located?",
+      "expected_answer_contains": ["does not contain sufficient information"],
+      "expected_evidence_contains": [],
+      "answerable": false
+    },
+    {
+      "id": "Q17",
+      "category": "unanswerable",
+      "question": "Who created Robotics Laboratory?",
+      "expected_answer_contains": ["does not contain sufficient information"],
+      "expected_evidence_contains": [],
+      "answerable": false
+    },
+    {
+      "id": "Q18",
+      "category": "unanswerable",
+      "question": "What is the annual tuition fee of Aster University?",
+      "expected_answer_contains": ["does not contain sufficient information"],
+      "expected_evidence_contains": [],
+      "answerable": false
+    },
+    {
+      "id": "Q19",
+      "category": "ambiguous",
+      "question": "Where is Laboratory located?",
+      "expected_answer_contains": ["Ambiguous entity reference"],
+      "expected_evidence_contains": [],
+      "answerable": false
+    },
+    {
+      "id": "Q20",
+      "category": "ambiguous",
+      "question": "What does Laboratory provide?",
+      "expected_answer_contains": ["Ambiguous entity reference"],
+      "expected_evidence_contains": [],
+      "answerable": false
+    }
+  ]
+}

@@ -1,0 +1,1850 @@
+{
+  "dataset_name": "Aster University Symbolic QA Benchmark v1.0",
+  "document": "data/sample_university_profile.txt",
+  "kb_stats": {
+    "total_facts": 36,
+    "extracted_facts": 22,
+    "inferred_facts": 14,
+    "entity_count": 24,
+    "predicate_counts": {
+      "created_by": 1,
+      "founded_in": 1,
+      "has": 1,
+      "is_a": 8,
+      "is_part_of": 4,
+      "located_in": 9,
+      "provides": 2,
+      "supports": 4,
+      "uses": 6
+    },
+    "duplicate_skips": 0,
+    "conflict_count": 0,
+    "documents": [
+      {
+        "doc_id": "sample_university_profile.txt",
+        "filename": "sample_university_profile.txt",
+        "file_type": ".txt",
+        "page_count": 1,
+        "paragraph_count": 4,
+        "sentence_count": 20,
+        "char_count": 1055,
+        "ocr_used": false,
+        "visual_regions": 0
+      }
+    ]
+  },
+  "metrics": {
+    "total_questions": 20,
+    "correct_answers": 20,
+    "incorrect_answers": 0,
+    "overall_accuracy": 1.0,
+    "answerable_questions": 15,
+    "answerable_accuracy": 1.0,
+    "unsupported_or_ambiguous_questions": 5,
+    "abstention_accuracy": 1.0,
+    "multihop_questions": 3,
+    "multihop_accuracy": 1.0,
+    "evidence_validity": 1.0,
+    "extraction_tp": 22,
+    "extraction_fp": 0,
+    "extraction_fn": 0,
+    "extraction_precision": 1.0,
+    "extraction_recall": 1.0,
+    "extraction_f1": 1.0,
+    "qa_precision": 1.0,
+    "qa_recall": 1.0,
+    "qa_f1": 1.0
+  },
+  "category_breakdown": {
+    "direct_factual": {
+      "total": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "relational": {
+      "total": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "inference": {
+      "total": 4,
+      "correct": 4,
+      "accuracy": 1.0
+    },
+    "multi_hop": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "unanswerable": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1.0
+    },
+    "ambiguous": {
+      "total": 2,
+      "correct": 2,
+      "accuracy": 1.0
+    }
+  },
+  "results": [
+    {
+      "id": "Q01",
+      "category": "direct_factual",
+      "question": "What is Aster University?",
+      "expected_answerable": true,
+      "expected_answer": "Private Research University",
+      "expected_evidence": "Aster University is a Private Research University",
+      "actual_answer": "Private Research University.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0001",
+          "subject": "Aster University",
+          "predicate": "is_a",
+          "object": "Private Research University",
+          "source_sentence": "Aster University is a Private Research University.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 1",
+          "rule_id": "EXT_IS_A_2",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_2 (is_a)."
+        }
+      ],
+      "source_sentences": [
+        "Aster University is a Private Research University."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Aster University, is_a, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0001]: (Aster University, is_a, Private Research University).",
+          "rule_id": "EXT_IS_A_2",
+          "fact_ids": [
+            "F0001"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q02",
+      "category": "direct_factual",
+      "question": "Where is Aster University located?",
+      "expected_answerable": true,
+      "expected_answer": "Bengaluru",
+      "expected_evidence": "Aster University is located in Bengaluru",
+      "actual_answer": "Bengaluru, India.",
+      "actual_status": "Inferred",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0002",
+          "subject": "Aster University",
+          "predicate": "located_in",
+          "object": "Bengaluru",
+          "source_sentence": "Aster University is located in Bengaluru.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 2",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        },
+        {
+          "fact_id": "INF0007",
+          "subject": "Aster University",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Inferred from [F0002] 'Aster University is located in Bengaluru.' and [F0003] 'Bengaluru is located in India.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 2; Paragraph 1, Sentence 3",
+          "rule_id": "R4_TRANSITIVE_LOCATED_IN",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0002",
+            "F0003"
+          ],
+          "explanation": "Derived via R4_TRANSITIVE_LOCATED_IN from (Aster University, located_in, Bengaluru) and (Bengaluru, located_in, India)."
+        },
+        {
+          "fact_id": "F0003",
+          "subject": "Bengaluru",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Bengaluru is located in India.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 3",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        }
+      ],
+      "source_sentences": [
+        "Aster University is located in Bengaluru.",
+        "Bengaluru is located in India."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Aster University, located_in, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0002]: (Aster University, located_in, Bengaluru).",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_ids": [
+            "F0002"
+          ]
+        },
+        {
+          "step_number": 3,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0007] derived via R4_TRANSITIVE_LOCATED_IN from premises ['F0002', 'F0003']: (Aster University, located_in, India).",
+          "rule_id": "R4_TRANSITIVE_LOCATED_IN",
+          "fact_ids": [
+            "INF0007",
+            "F0002",
+            "F0003"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q03",
+      "category": "direct_factual",
+      "question": "When was Aster University founded?",
+      "expected_answerable": true,
+      "expected_answer": "2012",
+      "expected_evidence": "Aster University was founded in 2012",
+      "actual_answer": "2012.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0004",
+          "subject": "Aster University",
+          "predicate": "founded_in",
+          "object": "2012",
+          "source_sentence": "Aster University was founded in 2012.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 4",
+          "rule_id": "EXT_FOUNDED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_FOUNDED_IN_1 (founded_in)."
+        }
+      ],
+      "source_sentences": [
+        "Aster University was founded in 2012."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Aster University, founded_in, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0004]: (Aster University, founded_in, 2012).",
+          "rule_id": "EXT_FOUNDED_IN_1",
+          "fact_ids": [
+            "F0004"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q04",
+      "category": "direct_factual",
+      "question": "Who created Atlas Control Kernel?",
+      "expected_answerable": true,
+      "expected_answer": "Dr. Kavita Rao",
+      "expected_evidence": "Atlas Control Kernel was created by Dr. Kavita Rao",
+      "actual_answer": "Dr. Kavita Rao.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0018",
+          "subject": "Atlas Control Kernel",
+          "predicate": "created_by",
+          "object": "Dr. Kavita Rao",
+          "source_sentence": "Atlas Control Kernel was created by Dr. Kavita Rao.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 4, Sentence 1",
+          "rule_id": "EXT_CREATED_BY_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_CREATED_BY_1 (created_by)."
+        }
+      ],
+      "source_sentences": [
+        "Atlas Control Kernel was created by Dr. Kavita Rao."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Atlas Control Kernel, created_by, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0018]: (Atlas Control Kernel, created_by, Dr. Kavita Rao).",
+          "rule_id": "EXT_CREATED_BY_1",
+          "fact_ids": [
+            "F0018"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q05",
+      "category": "relational",
+      "question": "What does Aster University have?",
+      "expected_answerable": true,
+      "expected_answer": "School of Engineering",
+      "expected_evidence": "Aster University has School of Engineering",
+      "actual_answer": "School of Engineering.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0005",
+          "subject": "Aster University",
+          "predicate": "has",
+          "object": "School of Engineering",
+          "source_sentence": "Aster University has School of Engineering.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 5",
+          "rule_id": "EXT_HAS_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_HAS_1 (has)."
+        }
+      ],
+      "source_sentences": [
+        "Aster University has School of Engineering."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Aster University, has, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0005]: (Aster University, has, School of Engineering).",
+          "rule_id": "EXT_HAS_1",
+          "fact_ids": [
+            "F0005"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q06",
+      "category": "relational",
+      "question": "What does Robotics Laboratory use?",
+      "expected_answerable": true,
+      "expected_answer": "Industrial Robotic Arms, Force Torque Sensors, Servo Controllers",
+      "expected_evidence": "Robotics Laboratory uses Industrial Robotic Arms",
+      "actual_answer": "Industrial Robotic Arms, Force Torque Sensors, Servo Controllers.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0011",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Industrial Robotic Arms",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0012",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Force Torque Sensors",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0013",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Servo Controllers",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        }
+      ],
+      "source_sentences": [
+        "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Robotics Laboratory, uses, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0011]: (Robotics Laboratory, uses, Industrial Robotic Arms).",
+          "rule_id": "EXT_USES_1",
+          "fact_ids": [
+            "F0011"
+          ]
+        },
+        {
+          "step_number": 3,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0012]: (Robotics Laboratory, uses, Force Torque Sensors).",
+          "rule_id": "EXT_USES_1",
+          "fact_ids": [
+            "F0012"
+          ]
+        },
+        {
+          "step_number": 4,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0013]: (Robotics Laboratory, uses, Servo Controllers).",
+          "rule_id": "EXT_USES_1",
+          "fact_ids": [
+            "F0013"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q07",
+      "category": "relational",
+      "question": "What does Vision Laboratory provide?",
+      "expected_answerable": true,
+      "expected_answer": "High-Speed Optical Inspection",
+      "expected_evidence": "Vision Laboratory provides High-Speed Optical Inspection",
+      "actual_answer": "High-Speed Optical Inspection.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0021",
+          "subject": "Vision Laboratory",
+          "predicate": "provides",
+          "object": "High-Speed Optical Inspection",
+          "source_sentence": "Vision Laboratory provides High-Speed Optical Inspection.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 4, Sentence 4",
+          "rule_id": "EXT_PROVIDES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PROVIDES_1 (provides)."
+        }
+      ],
+      "source_sentences": [
+        "Vision Laboratory provides High-Speed Optical Inspection."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Vision Laboratory, provides, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0021]: (Vision Laboratory, provides, High-Speed Optical Inspection).",
+          "rule_id": "EXT_PROVIDES_1",
+          "fact_ids": [
+            "F0021"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q08",
+      "category": "relational",
+      "question": "What does Vision Laboratory support?",
+      "expected_answerable": true,
+      "expected_answer": "Surface Defect Detection",
+      "expected_evidence": "Vision Laboratory supports Surface Defect Detection",
+      "actual_answer": "Surface Defect Detection.",
+      "actual_status": "Directly supported",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0022",
+          "subject": "Vision Laboratory",
+          "predicate": "supports",
+          "object": "Surface Defect Detection",
+          "source_sentence": "Vision Laboratory supports Surface Defect Detection.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 4, Sentence 5",
+          "rule_id": "EXT_SUPPORTS_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_SUPPORTS_1 (supports)."
+        }
+      ],
+      "source_sentences": [
+        "Vision Laboratory supports Surface Defect Detection."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Vision Laboratory, supports, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "KB Lookup",
+          "description": "Matched extracted fact [F0022]: (Vision Laboratory, supports, Surface Defect Detection).",
+          "rule_id": "EXT_SUPPORTS_1",
+          "fact_ids": [
+            "F0022"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q09",
+      "category": "inference",
+      "question": "Is Industrial Robotic Arm a type of Robotic System?",
+      "expected_answerable": true,
+      "expected_answer": "Yes, Robotic System",
+      "expected_evidence": "Articulated Manipulator",
+      "actual_answer": "Yes, Industrial Robotic Arm is a Robotic System.",
+      "actual_status": "Inferred",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0002",
+          "subject": "Industrial Robotic Arm",
+          "predicate": "is_a",
+          "object": "Robotic System",
+          "source_sentence": "Inferred from [F0015] 'Industrial Robotic Arm is a type of Articulated Manipulator.' and [F0016] 'Articulated Manipulator is a type of Robotic System.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 3; Paragraph 3, Sentence 4",
+          "rule_id": "R1_TRANSITIVE_IS_A",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0015",
+            "F0016"
+          ],
+          "explanation": "Derived via R1_TRANSITIVE_IS_A from (Industrial Robotic Arm, is_a, Articulated Manipulator) and (Articulated Manipulator, is_a, Robotic System)."
+        },
+        {
+          "fact_id": "F0015",
+          "subject": "Industrial Robotic Arm",
+          "predicate": "is_a",
+          "object": "Articulated Manipulator",
+          "source_sentence": "Industrial Robotic Arm is a type of Articulated Manipulator.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 3",
+          "rule_id": "EXT_IS_A_TYPE_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_TYPE_1 (is_a)."
+        },
+        {
+          "fact_id": "F0016",
+          "subject": "Articulated Manipulator",
+          "predicate": "is_a",
+          "object": "Robotic System",
+          "source_sentence": "Articulated Manipulator is a type of Robotic System.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 4",
+          "rule_id": "EXT_IS_A_TYPE_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_TYPE_1 (is_a)."
+        }
+      ],
+      "source_sentences": [
+        "Industrial Robotic Arm is a type of Articulated Manipulator.",
+        "Articulated Manipulator is a type of Robotic System."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Industrial Robotic Arm, is_a, Robotic System).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0002] derived via R1_TRANSITIVE_IS_A from premises ['F0015', 'F0016']: (Industrial Robotic Arm, is_a, Robotic System).",
+          "rule_id": "R1_TRANSITIVE_IS_A",
+          "fact_ids": [
+            "INF0002",
+            "F0015",
+            "F0016"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q10",
+      "category": "inference",
+      "question": "Where is Robotics Laboratory located?",
+      "expected_answerable": true,
+      "expected_answer": "Bengaluru",
+      "expected_evidence": "Robotics Laboratory is part of School of Engineering, Aster University is located in Bengaluru",
+      "actual_answer": "Bengaluru, India.",
+      "actual_status": "Inferred",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0006",
+          "subject": "Robotics Laboratory",
+          "predicate": "located_in",
+          "object": "Bengaluru",
+          "source_sentence": "Inferred from [INF0003] 'Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'' and [F0002] 'Aster University is located in Bengaluru.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1; Paragraph 1, Sentence 2",
+          "rule_id": "R3_LOCATION_BY_PART",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0003",
+            "F0002"
+          ],
+          "explanation": "Derived via R3_LOCATION_BY_PART from (Robotics Laboratory, is_part_of, Aster University) and (Aster University, located_in, Bengaluru)."
+        },
+        {
+          "fact_id": "INF0010",
+          "subject": "Robotics Laboratory",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Inferred from [INF0006] 'Inferred from [INF0003] 'Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'' and [F0002] 'Aster University is located in Bengaluru.'' and [F0003] 'Bengaluru is located in India.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1; Paragraph 1, Sentence 2; Paragraph 1, Sentence 3",
+          "rule_id": "R4_TRANSITIVE_LOCATED_IN",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0006",
+            "F0003"
+          ],
+          "explanation": "Derived via R4_TRANSITIVE_LOCATED_IN from (Robotics Laboratory, located_in, Bengaluru) and (Bengaluru, located_in, India)."
+        },
+        {
+          "fact_id": "INF0003",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1",
+          "rule_id": "R2_TRANSITIVE_PART_OF",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0007",
+            "F0006"
+          ],
+          "explanation": "Derived via R2_TRANSITIVE_PART_OF from (Robotics Laboratory, is_part_of, School of Engineering) and (School of Engineering, is_part_of, Aster University)."
+        },
+        {
+          "fact_id": "F0002",
+          "subject": "Aster University",
+          "predicate": "located_in",
+          "object": "Bengaluru",
+          "source_sentence": "Aster University is located in Bengaluru.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 2",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        },
+        {
+          "fact_id": "F0003",
+          "subject": "Bengaluru",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Bengaluru is located in India.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 3",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        },
+        {
+          "fact_id": "F0007",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "School of Engineering",
+          "source_sentence": "Robotics Laboratory is part of School of Engineering.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        },
+        {
+          "fact_id": "F0006",
+          "subject": "School of Engineering",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "School of Engineering is part of Aster University.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 1",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        }
+      ],
+      "source_sentences": [
+        "Aster University is located in Bengaluru.",
+        "Bengaluru is located in India.",
+        "Robotics Laboratory is part of School of Engineering.",
+        "School of Engineering is part of Aster University."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Robotics Laboratory, located_in, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0006] derived via R3_LOCATION_BY_PART from premises ['INF0003', 'F0002']: (Robotics Laboratory, located_in, Bengaluru).",
+          "rule_id": "R3_LOCATION_BY_PART",
+          "fact_ids": [
+            "INF0006",
+            "INF0003",
+            "F0002"
+          ]
+        },
+        {
+          "step_number": 3,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0010] derived via R4_TRANSITIVE_LOCATED_IN from premises ['INF0006', 'F0003']: (Robotics Laboratory, located_in, India).",
+          "rule_id": "R4_TRANSITIVE_LOCATED_IN",
+          "fact_ids": [
+            "INF0010",
+            "INF0006",
+            "F0003"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q11",
+      "category": "inference",
+      "question": "What does Robotics Laboratory support?",
+      "expected_answerable": true,
+      "expected_answer": "Experimental Validation",
+      "expected_evidence": "Research Facility supports Experimental Validation",
+      "actual_answer": "Experimental Validation.",
+      "actual_status": "Inferred",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0013",
+          "subject": "Robotics Laboratory",
+          "predicate": "supports",
+          "object": "Experimental Validation",
+          "source_sentence": "Inferred from [INF0001] 'Inferred from [F0008] 'Robotics Laboratory is a Specialized Research Facility.' and [F0009] 'Specialized Research Facility is a Research Facility.'' and [F0010] 'Research Facility supports Experimental Validation.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 3; Paragraph 2, Sentence 4; Paragraph 2, Sentence 5",
+          "rule_id": "R5_TAXONOMIC_INHERITANCE",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0001",
+            "F0010"
+          ],
+          "explanation": "Derived via R5_TAXONOMIC_INHERITANCE from (Robotics Laboratory, is_a, Research Facility) and (Research Facility, supports, Experimental Validation)."
+        },
+        {
+          "fact_id": "INF0001",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_a",
+          "object": "Research Facility",
+          "source_sentence": "Inferred from [F0008] 'Robotics Laboratory is a Specialized Research Facility.' and [F0009] 'Specialized Research Facility is a Research Facility.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 3; Paragraph 2, Sentence 4",
+          "rule_id": "R1_TRANSITIVE_IS_A",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0008",
+            "F0009"
+          ],
+          "explanation": "Derived via R1_TRANSITIVE_IS_A from (Robotics Laboratory, is_a, Specialized Research Facility) and (Specialized Research Facility, is_a, Research Facility)."
+        },
+        {
+          "fact_id": "F0010",
+          "subject": "Research Facility",
+          "predicate": "supports",
+          "object": "Experimental Validation",
+          "source_sentence": "Research Facility supports Experimental Validation.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 5",
+          "rule_id": "EXT_SUPPORTS_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_SUPPORTS_1 (supports)."
+        },
+        {
+          "fact_id": "F0008",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_a",
+          "object": "Specialized Research Facility",
+          "source_sentence": "Robotics Laboratory is a Specialized Research Facility.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 3",
+          "rule_id": "EXT_IS_A_2",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_2 (is_a)."
+        },
+        {
+          "fact_id": "F0009",
+          "subject": "Specialized Research Facility",
+          "predicate": "is_a",
+          "object": "Research Facility",
+          "source_sentence": "Specialized Research Facility is a Research Facility.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 4",
+          "rule_id": "EXT_IS_A_2",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_2 (is_a)."
+        }
+      ],
+      "source_sentences": [
+        "Research Facility supports Experimental Validation.",
+        "Robotics Laboratory is a Specialized Research Facility.",
+        "Specialized Research Facility is a Research Facility."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Robotics Laboratory, supports, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0013] derived via R5_TAXONOMIC_INHERITANCE from premises ['INF0001', 'F0010']: (Robotics Laboratory, supports, Experimental Validation).",
+          "rule_id": "R5_TAXONOMIC_INHERITANCE",
+          "fact_ids": [
+            "INF0013",
+            "INF0001",
+            "F0010"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q12",
+      "category": "inference",
+      "question": "What does Industrial Robotic Arm use?",
+      "expected_answerable": true,
+      "expected_answer": "Kinematic Control Software",
+      "expected_evidence": "Robotic System uses Kinematic Control Software",
+      "actual_answer": "Kinematic Control Software.",
+      "actual_status": "Inferred",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0014",
+          "subject": "Industrial Robotic Arm",
+          "predicate": "uses",
+          "object": "Kinematic Control Software",
+          "source_sentence": "Inferred from [INF0002] 'Inferred from [F0015] 'Industrial Robotic Arm is a type of Articulated Manipulator.' and [F0016] 'Articulated Manipulator is a type of Robotic System.'' and [F0017] 'Robotic System uses Kinematic Control Software.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 3; Paragraph 3, Sentence 4; Paragraph 3, Sentence 5",
+          "rule_id": "R5_TAXONOMIC_INHERITANCE",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0002",
+            "F0017"
+          ],
+          "explanation": "Derived via R5_TAXONOMIC_INHERITANCE from (Industrial Robotic Arm, is_a, Robotic System) and (Robotic System, uses, Kinematic Control Software)."
+        },
+        {
+          "fact_id": "INF0002",
+          "subject": "Industrial Robotic Arm",
+          "predicate": "is_a",
+          "object": "Robotic System",
+          "source_sentence": "Inferred from [F0015] 'Industrial Robotic Arm is a type of Articulated Manipulator.' and [F0016] 'Articulated Manipulator is a type of Robotic System.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 3; Paragraph 3, Sentence 4",
+          "rule_id": "R1_TRANSITIVE_IS_A",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0015",
+            "F0016"
+          ],
+          "explanation": "Derived via R1_TRANSITIVE_IS_A from (Industrial Robotic Arm, is_a, Articulated Manipulator) and (Articulated Manipulator, is_a, Robotic System)."
+        },
+        {
+          "fact_id": "F0017",
+          "subject": "Robotic System",
+          "predicate": "uses",
+          "object": "Kinematic Control Software",
+          "source_sentence": "Robotic System uses Kinematic Control Software.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 5",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0015",
+          "subject": "Industrial Robotic Arm",
+          "predicate": "is_a",
+          "object": "Articulated Manipulator",
+          "source_sentence": "Industrial Robotic Arm is a type of Articulated Manipulator.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 3",
+          "rule_id": "EXT_IS_A_TYPE_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_TYPE_1 (is_a)."
+        },
+        {
+          "fact_id": "F0016",
+          "subject": "Articulated Manipulator",
+          "predicate": "is_a",
+          "object": "Robotic System",
+          "source_sentence": "Articulated Manipulator is a type of Robotic System.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 4",
+          "rule_id": "EXT_IS_A_TYPE_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_IS_A_TYPE_1 (is_a)."
+        }
+      ],
+      "source_sentences": [
+        "Robotic System uses Kinematic Control Software.",
+        "Industrial Robotic Arm is a type of Articulated Manipulator.",
+        "Articulated Manipulator is a type of Robotic System."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Industrial Robotic Arm, uses, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Forward-Chained Fact Match",
+          "description": "Matched inferred fact [INF0014] derived via R5_TAXONOMIC_INHERITANCE from premises ['INF0002', 'F0017']: (Industrial Robotic Arm, uses, Kinematic Control Software).",
+          "rule_id": "R5_TAXONOMIC_INHERITANCE",
+          "fact_ids": [
+            "INF0014",
+            "INF0002",
+            "F0017"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q13",
+      "category": "multi_hop",
+      "question": "Which equipment is used by the laboratory belonging to Aster University?",
+      "expected_answerable": true,
+      "expected_answer": "Industrial Robotic Arms, Force Torque Sensors, Servo Controllers",
+      "expected_evidence": "Robotics Laboratory uses Industrial Robotic Arms",
+      "actual_answer": "Industrial Robotic Arms, Force Torque Sensors, Servo Controllers.",
+      "actual_status": "Multi-hop derived",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0003",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1",
+          "rule_id": "R2_TRANSITIVE_PART_OF",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0007",
+            "F0006"
+          ],
+          "explanation": "Derived via R2_TRANSITIVE_PART_OF from (Robotics Laboratory, is_part_of, School of Engineering) and (School of Engineering, is_part_of, Aster University)."
+        },
+        {
+          "fact_id": "F0011",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Industrial Robotic Arms",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0012",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Force Torque Sensors",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0013",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Servo Controllers",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "F0007",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "School of Engineering",
+          "source_sentence": "Robotics Laboratory is part of School of Engineering.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        },
+        {
+          "fact_id": "F0006",
+          "subject": "School of Engineering",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "School of Engineering is part of Aster University.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 1",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        }
+      ],
+      "source_sentences": [
+        "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+        "Robotics Laboratory is part of School of Engineering.",
+        "School of Engineering is part of Aster University."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Initialized multi-hop traversal at anchor entity 'Aster University'.",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Hop 1 (both over ['has', 'is_part_of'], filter=laboratory) reached: Vision Laboratory, Robotics Laboratory.",
+          "rule_id": null,
+          "fact_ids": [
+            "F0020",
+            "INF0003"
+          ]
+        },
+        {
+          "step_number": 3,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Hop 2 (out over ['uses']) reached: Industrial Robotic Arms, Force Torque Sensors, Servo Controllers.",
+          "rule_id": null,
+          "fact_ids": [
+            "F0011",
+            "F0012",
+            "F0013"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q14",
+      "category": "multi_hop",
+      "question": "How are Robotics Laboratory and Aster University connected?",
+      "expected_answerable": true,
+      "expected_answer": "Robotics Laboratory, Aster University",
+      "expected_evidence": "School of Engineering",
+      "actual_answer": "Connected via: Robotics Laboratory --[is_part_of]--> Aster University",
+      "actual_status": "Multi-hop derived",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "INF0003",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1",
+          "rule_id": "R2_TRANSITIVE_PART_OF",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0007",
+            "F0006"
+          ],
+          "explanation": "Derived via R2_TRANSITIVE_PART_OF from (Robotics Laboratory, is_part_of, School of Engineering) and (School of Engineering, is_part_of, Aster University)."
+        },
+        {
+          "fact_id": "F0007",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "School of Engineering",
+          "source_sentence": "Robotics Laboratory is part of School of Engineering.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        },
+        {
+          "fact_id": "F0006",
+          "subject": "School of Engineering",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "School of Engineering is part of Aster University.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 1",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        }
+      ],
+      "source_sentences": [
+        "Robotics Laboratory is part of School of Engineering.",
+        "School of Engineering is part of Aster University."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Graph Traversal (BFS)",
+          "description": "Path 1 (1 hop(s)): Robotics Laboratory --[is_part_of]--> Aster University",
+          "rule_id": null,
+          "fact_ids": [
+            "INF0003"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q15",
+      "category": "multi_hop",
+      "question": "Where is the laboratory that uses Industrial Robotic Arms located?",
+      "expected_answerable": true,
+      "expected_answer": "Bengaluru",
+      "expected_evidence": "Robotics Laboratory uses Industrial Robotic Arms",
+      "actual_answer": "Bengaluru, India.",
+      "actual_status": "Multi-hop derived",
+      "actual_answerable": true,
+      "correct": true,
+      "supporting_facts": [
+        {
+          "fact_id": "F0011",
+          "subject": "Robotics Laboratory",
+          "predicate": "uses",
+          "object": "Industrial Robotic Arms",
+          "source_sentence": "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 3, Sentence 1",
+          "rule_id": "EXT_USES_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_USES_1 (uses)."
+        },
+        {
+          "fact_id": "INF0006",
+          "subject": "Robotics Laboratory",
+          "predicate": "located_in",
+          "object": "Bengaluru",
+          "source_sentence": "Inferred from [INF0003] 'Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'' and [F0002] 'Aster University is located in Bengaluru.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1; Paragraph 1, Sentence 2",
+          "rule_id": "R3_LOCATION_BY_PART",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0003",
+            "F0002"
+          ],
+          "explanation": "Derived via R3_LOCATION_BY_PART from (Robotics Laboratory, is_part_of, Aster University) and (Aster University, located_in, Bengaluru)."
+        },
+        {
+          "fact_id": "INF0010",
+          "subject": "Robotics Laboratory",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Inferred from [INF0006] 'Inferred from [INF0003] 'Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'' and [F0002] 'Aster University is located in Bengaluru.'' and [F0003] 'Bengaluru is located in India.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1; Paragraph 1, Sentence 2; Paragraph 1, Sentence 3",
+          "rule_id": "R4_TRANSITIVE_LOCATED_IN",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "INF0006",
+            "F0003"
+          ],
+          "explanation": "Derived via R4_TRANSITIVE_LOCATED_IN from (Robotics Laboratory, located_in, Bengaluru) and (Bengaluru, located_in, India)."
+        },
+        {
+          "fact_id": "INF0003",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "Inferred from [F0007] 'Robotics Laboratory is part of School of Engineering.' and [F0006] 'School of Engineering is part of Aster University.'",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2; Paragraph 2, Sentence 1",
+          "rule_id": "R2_TRANSITIVE_PART_OF",
+          "fact_type": "inferred",
+          "premise_ids": [
+            "F0007",
+            "F0006"
+          ],
+          "explanation": "Derived via R2_TRANSITIVE_PART_OF from (Robotics Laboratory, is_part_of, School of Engineering) and (School of Engineering, is_part_of, Aster University)."
+        },
+        {
+          "fact_id": "F0002",
+          "subject": "Aster University",
+          "predicate": "located_in",
+          "object": "Bengaluru",
+          "source_sentence": "Aster University is located in Bengaluru.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 2",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        },
+        {
+          "fact_id": "F0003",
+          "subject": "Bengaluru",
+          "predicate": "located_in",
+          "object": "India",
+          "source_sentence": "Bengaluru is located in India.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 1, Sentence 3",
+          "rule_id": "EXT_LOCATED_IN_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_LOCATED_IN_1 (located_in)."
+        },
+        {
+          "fact_id": "F0007",
+          "subject": "Robotics Laboratory",
+          "predicate": "is_part_of",
+          "object": "School of Engineering",
+          "source_sentence": "Robotics Laboratory is part of School of Engineering.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 2",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        },
+        {
+          "fact_id": "F0006",
+          "subject": "School of Engineering",
+          "predicate": "is_part_of",
+          "object": "Aster University",
+          "source_sentence": "School of Engineering is part of Aster University.",
+          "doc_id": "sample_university_profile.txt",
+          "location": "Paragraph 2, Sentence 1",
+          "rule_id": "EXT_PART_OF_1",
+          "fact_type": "extracted",
+          "premise_ids": [],
+          "explanation": "Extracted via rule EXT_PART_OF_1 (is_part_of)."
+        }
+      ],
+      "source_sentences": [
+        "Robotics Laboratory uses Industrial Robotic Arms, Force Torque Sensors, and Servo Controllers.",
+        "Aster University is located in Bengaluru.",
+        "Bengaluru is located in India.",
+        "Robotics Laboratory is part of School of Engineering.",
+        "School of Engineering is part of Aster University."
+      ],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Initialized multi-hop traversal at anchor entity 'Industrial Robotic Arms'.",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Hop 1 (in over ['uses'], filter=laboratory) reached: Robotics Laboratory.",
+          "rule_id": null,
+          "fact_ids": [
+            "F0011"
+          ]
+        },
+        {
+          "step_number": 3,
+          "mechanism": "Multi-Hop Graph Traversal",
+          "description": "Hop 2 (out over ['located_in']) reached: Bengaluru, India.",
+          "rule_id": null,
+          "fact_ids": [
+            "INF0006",
+            "INF0010"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q16",
+      "category": "unanswerable",
+      "question": "Where is Stanford University located?",
+      "expected_answerable": false,
+      "expected_answer": "does not contain sufficient information",
+      "expected_evidence": "",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "actual_answerable": false,
+      "correct": true,
+      "supporting_facts": [],
+      "source_sentences": [],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Entity 'Stanford University' is not present in the Knowledge Base; goal cannot be satisfied.",
+          "rule_id": null,
+          "fact_ids": []
+        }
+      ]
+    },
+    {
+      "id": "Q17",
+      "category": "unanswerable",
+      "question": "Who created Robotics Laboratory?",
+      "expected_answerable": false,
+      "expected_answer": "does not contain sufficient information",
+      "expected_evidence": "",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "actual_answerable": false,
+      "correct": true,
+      "supporting_facts": [],
+      "source_sentences": [],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Set goal: (Robotics Laboratory, created_by, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        },
+        {
+          "step_number": 2,
+          "mechanism": "Abstention Guard",
+          "description": "No direct facts or backward rule derivations satisfied (Robotics Laboratory, created_by, ?X).",
+          "rule_id": null,
+          "fact_ids": []
+        }
+      ]
+    },
+    {
+      "id": "Q18",
+      "category": "unanswerable",
+      "question": "What is the annual tuition fee of Aster University?",
+      "expected_answerable": false,
+      "expected_answer": "does not contain sufficient information",
+      "expected_evidence": "",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "actual_answerable": false,
+      "correct": true,
+      "supporting_facts": [],
+      "source_sentences": [],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Backward Chaining",
+          "description": "Entity 'annual tuition fee of Aster University' is not present in the Knowledge Base; goal cannot be satisfied.",
+          "rule_id": null,
+          "fact_ids": []
+        }
+      ]
+    },
+    {
+      "id": "Q19",
+      "category": "ambiguous",
+      "question": "Where is Laboratory located?",
+      "expected_answerable": false,
+      "expected_answer": "Ambiguous entity reference",
+      "expected_evidence": "",
+      "actual_answer": "Ambiguous entity reference. Please clarify which entity you mean ('Laboratory' matches multiple KB entities: Robotics Laboratory, Vision Laboratory).",
+      "actual_status": "Ambiguous query",
+      "actual_answerable": false,
+      "correct": true,
+      "supporting_facts": [],
+      "source_sentences": [],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Ambiguity Detection",
+          "description": "Abstained because entity resolution was ambiguous: 'Laboratory' matches multiple KB entities: Robotics Laboratory, Vision Laboratory.",
+          "rule_id": null,
+          "fact_ids": []
+        }
+      ]
+    },
+    {
+      "id": "Q20",
+      "category": "ambiguous",
+      "question": "What does Laboratory provide?",
+      "expected_answerable": false,
+      "expected_answer": "Ambiguous entity reference",
+      "expected_evidence": "",
+      "actual_answer": "Ambiguous entity reference. Please clarify which entity you mean ('Laboratory' matches multiple KB entities: Robotics Laboratory, Vision Laboratory).",
+      "actual_status": "Ambiguous query",
+      "actual_answerable": false,
+      "correct": true,
+      "supporting_facts": [],
+      "source_sentences": [],
+      "reasoning_trace": [
+        {
+          "step_number": 1,
+          "mechanism": "Ambiguity Detection",
+          "description": "Abstained because entity resolution was ambiguous: 'Laboratory' matches multiple KB entities: Robotics Laboratory, Vision Laboratory.",
+          "rule_id": null,
+          "fact_ids": []
+        }
+      ]
+    }
+  ],
+  "experiments": {
+    "experiment_a_baseline": {
+      "name": "Experiment A \u2014 Baseline Symbolic System (No ResNet)",
+      "metrics": {
+        "total_questions": 20,
+        "correct_answers": 20,
+        "incorrect_answers": 0,
+        "overall_accuracy": 1.0,
+        "answerable_questions": 15,
+        "answerable_accuracy": 1.0,
+        "unsupported_or_ambiguous_questions": 5,
+        "abstention_accuracy": 1.0,
+        "multihop_questions": 3,
+        "multihop_accuracy": 1.0,
+        "evidence_validity": 1.0,
+        "extraction_tp": 22,
+        "extraction_fp": 0,
+        "extraction_fn": 0,
+        "extraction_precision": 1.0,
+        "extraction_recall": 1.0,
+        "extraction_f1": 1.0,
+        "qa_precision": 1.0,
+        "qa_recall": 1.0,
+        "qa_f1": 1.0
+      },
+      "processing_ms": 4.41,
+      "qa_batch_ms": 5.95
+    },
+    "experiment_b_resnet18": {
+      "experiment": "Experiment B \u2014 ResNet-18 Document Layout Classification (Held-Out Test Split)",
+      "config": {
+        "architecture": "ResNet-18",
+        "pretrained_source": "ImageNet-1K (ResNet18_Weights.DEFAULT)",
+        "dataset": "IBM DocLayNet (pierreguillou/DocLayNet-small, CDLA-Permissive-1.0)",
+        "class_keys": [
+          "Figure_Image",
+          "Heading_Title",
+          "List_Structured",
+          "Paragraph_Text",
+          "Table"
+        ],
+        "class_names": [
+          "Figure / Image",
+          "Heading / Title",
+          "List / Structured Block",
+          "Paragraph / Text",
+          "Table"
+        ],
+        "seed": 42,
+        "stage1_frozen_epochs": 3,
+        "stage2_finetune_epochs": 3,
+        "best_epoch": 5,
+        "best_val_macro_f1": 0.8887,
+        "train_samples": 900,
+        "val_samples": 161,
+        "test_samples": 154,
+        "training_duration_s": 525.64,
+        "device_trained": {
+          "device": "cpu",
+          "cuda_available": false,
+          "device_name": "CPU",
+          "torch_version": "2.15.0+cpu",
+          "cuda_toolkit_version": null
+        },
+        "test_metrics": {
+          "accuracy": 0.8571,
+          "macro_precision": 0.8707,
+          "macro_recall": 0.8859,
+          "macro_f1": 0.8697,
+          "per_class": {
+            "Figure / Image": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 18
+            },
+            "Heading / Title": {
+              "precision": 0.6364,
+              "recall": 0.9545,
+              "f1": 0.7636,
+              "support": 22
+            },
+            "List / Structured Block": {
+              "precision": 0.9062,
+              "recall": 0.725,
+              "f1": 0.8056,
+              "support": 40
+            },
+            "Paragraph / Text": {
+              "precision": 0.8108,
+              "recall": 0.75,
+              "f1": 0.7792,
+              "support": 40
+            },
+            "Table": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "support": 34
+            }
+          },
+          "confusion_matrix": [
+            [
+              18,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              21,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              4,
+              29,
+              7,
+              0
+            ],
+            [
+              0,
+              8,
+              2,
+              30,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              34
+            ]
+          ],
+          "class_labels": [
+            "Figure / Image",
+            "Heading / Title",
+            "List / Structured Block",
+            "Paragraph / Text",
+            "Table"
+          ],
+          "total_samples": 154
+        },
+        "batch_avg_inference_ms": 36.918,
+        "single_image_inference_ms": 43.601
+      },
+      "training_history": [
+        {
+          "epoch": 1,
+          "stage": "1_head_only",
+          "train_loss": 1.3462,
+          "val_accuracy": 0.6025,
+          "val_macro_f1": 0.5968
+        },
+        {
+          "epoch": 2,
+          "stage": "1_head_only",
+          "train_loss": 0.8949,
+          "val_accuracy": 0.677,
+          "val_macro_f1": 0.6968
+        },
+        {
+          "epoch": 3,
+          "stage": "1_head_only",
+          "train_loss": 0.7416,
+          "val_accuracy": 0.7019,
+          "val_macro_f1": 0.7326
+        },
+        {
+          "epoch": 4,
+          "stage": "2_layer4_and_head",
+          "train_loss": 0.5185,
+          "val_accuracy": 0.8075,
+          "val_macro_f1": 0.8248
+        },
+        {
+          "epoch": 5,
+          "stage": "2_layer4_and_head",
+          "train_loss": 0.1784,
+          "val_accuracy": 0.8758,
+          "val_macro_f1": 0.8887
+        },
+        {
+          "epoch": 6,
+          "stage": "2_layer4_and_head",
+          "train_loss": 0.1016,
+          "val_accuracy": 0.8758,
+          "val_macro_f1": 0.8868
+        }
+      ],
+      "test_metrics": {
+        "accuracy": 0.8571,
+        "macro_precision": 0.8707,
+        "macro_recall": 0.8859,
+        "macro_f1": 0.8697,
+        "per_class": {
+          "Figure / Image": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 18
+          },
+          "Heading / Title": {
+            "precision": 0.6364,
+            "recall": 0.9545,
+            "f1": 0.7636,
+            "support": 22
+          },
+          "List / Structured Block": {
+            "precision": 0.9062,
+            "recall": 0.725,
+            "f1": 0.8056,
+            "support": 40
+          },
+          "Paragraph / Text": {
+            "precision": 0.8108,
+            "recall": 0.75,
+            "f1": 0.7792,
+            "support": 40
+          },
+          "Table": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 34
+          }
+        },
+        "confusion_matrix": [
+          [
+            18,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            21,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            29,
+            7,
+            0
+          ],
+          [
+            0,
+            8,
+            2,
+            30,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            34
+          ]
+        ],
+        "class_labels": [
+          "Figure / Image",
+          "Heading / Title",
+          "List / Structured Block",
+          "Paragraph / Text",
+          "Table"
+        ],
+        "total_samples": 154
+      },
+      "single_image_inference_ms": 43.601,
+      "batch_avg_inference_ms": 36.918,
+      "available": true,
+      "status": "completed"
+    },
+    "experiment_c_integrated": {
+      "name": "Experiment C \u2014 Integrated Visual (ResNet-18) + OCR + Symbolic QA",
+      "text_document_metrics": {
+        "total_questions": 20,
+        "correct_answers": 20,
+        "incorrect_answers": 0,
+        "overall_accuracy": 1.0,
+        "answerable_questions": 15,
+        "answerable_accuracy": 1.0,
+        "unsupported_or_ambiguous_questions": 5,
+        "abstention_accuracy": 1.0,
+        "multihop_questions": 3,
+        "multihop_accuracy": 1.0,
+        "evidence_validity": 1.0,
+        "extraction_tp": 22,
+        "extraction_fp": 0,
+        "extraction_fn": 0,
+        "extraction_precision": 1.0,
+        "extraction_recall": 1.0,
+        "extraction_f1": 1.0,
+        "qa_precision": 1.0,
+        "qa_recall": 1.0,
+        "qa_f1": 1.0
+      },
+      "text_processing_ms": 1.73,
+      "scanned_document_benchmark": {
+        "executed": true,
+        "scanned_image_path": "docs\\sample_university_scanned.png",
+        "baseline_without_ocr_success": false,
+        "baseline_extracted_facts": 0,
+        "integrated_success": true,
+        "integrated_metrics": {
+          "total_questions": 20,
+          "correct_answers": 11,
+          "incorrect_answers": 9,
+          "overall_accuracy": 0.55,
+          "answerable_questions": 15,
+          "answerable_accuracy": 0.4,
+          "unsupported_or_ambiguous_questions": 5,
+          "abstention_accuracy": 1.0,
+          "multihop_questions": 3,
+          "multihop_accuracy": 0.0,
+          "evidence_validity": 0.4,
+          "extraction_tp": 14,
+          "extraction_fp": 2,
+          "extraction_fn": 8,
+          "extraction_precision": 0.875,
+          "extraction_recall": 0.6364,
+          "extraction_f1": 0.7368,
+          "qa_precision": 1.0,
+          "qa_recall": 0.4,
+          "qa_f1": 0.5714
+        },
+        "integrated_visual_summary": {
+          "analyzed_pages": 1,
+          "total_regions": 6,
+          "class_counts": {
+            "Heading / Title": 1,
+            "List / Structured Block": 4,
+            "Figure / Image": 1
+          },
+          "total_inference_ms": 362.453,
+          "device_used": "cpu",
+          "model_status": "trained_transfer_learning"
+        },
+        "integrated_processing_ms": 26816.64,
+        "ocr_used": true
+      },
+      "interpretation": "On plain digital text documents (.txt/.docx), ResNet-18 adds 0 ms overhead and yields identical symbolic QA accuracy (no visual rasterization needed). On scanned image documents (.png), Experiment A fails (0 facts extracted) whereas Experiment C classifies page layout regions via ResNet-18, filters non-textual Figure regions, extracts text via RapidOCR, and enables downstream symbolic QA."
+    }
+  }
+}

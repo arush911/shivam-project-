@@ -1,0 +1,193 @@
+"""Core data structures for the Symbolic Document QA System."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, asdict
+from typing import Any, Dict, List, Literal, Optional
+
+
+FactType = Literal["extracted", "inferred"]
+AnswerStatus = Literal[
+    "Directly supported",
+    "Inferred",
+    "Multi-hop derived",
+    "Conflicting evidence",
+    "Ambiguous query",
+    "Abstained (Insufficient Evidence)",
+]
+
+
+@dataclass
+class DocumentSegment:
+    """Represents a segmented sentence with full structural provenance."""
+
+    segment_id: str
+    doc_id: str
+    text: str
+    page_number: Optional[int]
+    paragraph_number: int
+    sentence_index: int
+    visual_region_class: Optional[str] = None
+    visual_confidence: Optional[float] = None
+    ocr_extracted: bool = False
+
+    @property
+    def location_label(self) -> str:
+        if self.page_number is not None:
+            return f"Page {self.page_number}, Paragraph {self.paragraph_number}, Sentence {self.sentence_index}"
+        return f"Paragraph {self.paragraph_number}, Sentence {self.sentence_index}"
+
+    def to_dict(self) -> Dict[str, Any]:
+        data = asdict(self)
+        data["location_label"] = self.location_label
+        return data
+
+
+@dataclass
+class DocumentIngestionResult:
+    """Result of ingesting a TXT, DOCX, or PDF document."""
+
+    doc_id: str
+    filename: str
+    file_type: str
+    success: bool
+    raw_text: str = ""
+    segments: List[DocumentSegment] = field(default_factory=list)
+    page_count: int = 0
+    paragraph_count: int = 0
+    char_count: int = 0
+    warnings: List[str] = field(default_factory=list)
+    error: Optional[str] = None
+    ocr_used: bool = False
+    ocr_avg_confidence: Optional[float] = None
+    visual_pages: List[Dict[str, Any]] = field(default_factory=list)
+    visual_summary: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "doc_id": self.doc_id,
+            "filename": self.filename,
+            "file_type": self.file_type,
+            "success": self.success,
+            "raw_text": self.raw_text,
+            "segments": [s.to_dict() for s in self.segments],
+            "page_count": self.page_count,
+            "paragraph_count": self.paragraph_count,
+            "char_count": self.char_count,
+            "sentence_count": len(self.segments),
+            "warnings": list(self.warnings),
+            "error": self.error,
+            "ocr_used": self.ocr_used,
+            "ocr_avg_confidence": self.ocr_avg_confidence,
+            "visual_pages": list(self.visual_pages),
+            "visual_summary": dict(self.visual_summary),
+        }
+
+
+@dataclass
+class Fact:
+    """A structured Subject-Predicate-Object triple with provenance."""
+
+    fact_id: str
+    subject: str
+    predicate: str
+    object: str
+    source_sentence: str
+    doc_id: str
+    location: str
+    rule_id: str
+    fact_type: FactType = "extracted"
+    premise_ids: List[str] = field(default_factory=list)
+    explanation: str = ""
+
+    def triple_key(self) -> tuple[str, str, str]:
+        return (
+            self.subject.strip().lower(),
+            self.predicate.strip().lower(),
+            self.object.strip().lower(),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ConflictRecord:
+    """Represents conflicting facts detected for a functional relation."""
+
+    conflict_id: str
+    subject: str
+    predicate: str
+    values: List[str]
+    fact_ids: List[str]
+    description: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class InferenceRule:
+    """Declarative symbolic rule definition with conditions and explanation."""
+
+    rule_id: str
+    name: str
+    conditions: List[str]
+    conclusion: str
+    explanation: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ReasoningStep:
+    """A single auditable step in the symbolic reasoning trace."""
+
+    step_number: int
+    mechanism: str
+    description: str
+    rule_id: Optional[str] = None
+    fact_ids: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ParsedQuestion:
+    """Structured deterministic representation of a user question."""
+
+    raw_question: str
+    question_type: str
+    target_entities: List[str] = field(default_factory=list)
+    goal_predicates: List[str] = field(default_factory=list)
+    secondary_entity: Optional[str] = None
+    relation_chain: List[Dict[str, Any]] = field(default_factory=list)
+    ambiguous_matches: Dict[str, List[str]] = field(default_factory=dict)
+    matched_template: str = ""
+    is_valid: bool = True
+    error_reason: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class AnswerResult:
+    """Complete explainable answer payload returned to the user."""
+
+    question: str
+    direct_answer: str
+    status: AnswerStatus
+    answerable: bool
+    supporting_facts: List[Dict[str, Any]] = field(default_factory=list)
+    source_sentences: List[str] = field(default_factory=list)
+    document_locations: List[str] = field(default_factory=list)
+    reasoning_steps: List[Dict[str, Any]] = field(default_factory=list)
+    fact_origin: str = "none"  # extracted | inferred | mixed | none
+    conflicts: List[Dict[str, Any]] = field(default_factory=list)
+    parsed_question: Optional[Dict[str, Any]] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)

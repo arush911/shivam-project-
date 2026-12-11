@@ -1,0 +1,55 @@
+{
+  "source_dataset": "IBM DocLayNet (pierreguillou/DocLayNet-small)",
+  "license": "CDLA-Permissive-1.0",
+  "classes": {
+    "Paragraph_Text": "Paragraph / Text",
+    "Heading_Title": "Heading / Title",
+    "Table": "Table",
+    "Figure_Image": "Figure / Image",
+    "List_Structured": "List / Structured Block"
+  },
+  "splits": {
+    "test": {
+      "counts": {
+        "Table": 34,
+        "Paragraph_Text": 40,
+        "List_Structured": 40,
+        "Heading_Title": 22,
+        "Figure_Image": 18
+      },
+      "total_crops": 154,
+      "unique_pages": 49,
+      "unique_source_documents": 34
+    },
+    "val": {
+      "counts": {
+        "Heading_Title": 40,
+        "Paragraph_Text": 40,
+        "Figure_Image": 22,
+        "List_Structured": 40,
+        "Table": 19
+      },
+      "total_crops": 161,
+      "unique_pages": 64,
+      "unique_source_documents": 33
+    },
+    "train": {
+      "counts": {
+        "Heading_Title": 180,
+        "Paragraph_Text": 180,
+        "List_Structured": 180,
+        "Table": 180,
+        "Figure_Image": 180
+      },
+      "total_crops": 900,
+      "unique_pages": 691,
+      "unique_source_documents": 444
+    }
+  },
+  "leakage_check": {
+    "train_val_doc_overlap": 0,
+    "train_test_doc_overlap": 0,
+    "val_test_doc_overlap": 0,
+    "leak_free": true
+  }
+}

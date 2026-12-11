@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Symbolic Document Intelligence &amp; Visual QA Platform</title>
+  <link rel="stylesheet" href="/static/styles.css?v=2.1" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand-block">
+        <div class="brand-kicker">DOCUMENT INTELLIGENCE</div>
+        <h1 class="brand-title">Symbolic DQA</h1>
+        <p class="brand-sub">Hybrid Reasoning &amp; ResNet-18 Layout Analysis</p>
+      </div>
+
+      <nav class="nav" id="mainNav" aria-label="Primary Navigation">
+        <button class="nav-item active" data-page="overview">
+          <span class="nav-num">01</span> Overview
+        </button>
+        <button class="nav-item" data-page="documents">
+          <span class="nav-num">02</span> Documents
+        </button>
+        <button class="nav-item" data-page="kb">
+          <span class="nav-num">03</span> Knowledge Base
+        </button>
+        <button class="nav-item" data-page="ask">
+          <span class="nav-num">04</span> Ask Questions
+        </button>
+        <button class="nav-item" data-page="reasoning">
+          <span class="nav-num">05</span> Reasoning Explorer
+        </button>
+        <button class="nav-item" data-page="visual">
+          <span class="nav-num">06</span> Visual Analysis
+        </button>
+        <button class="nav-item" data-page="evaluation">
+          <span class="nav-num">07</span> Evaluation
+        </button>
+        <button class="nav-item" data-page="system">
+          <span class="nav-num">08</span> System Information
+        </button>
+      </nav>
+
+      <div class="sidebar-meta">
+        <div class="meta-row">
+          <span class="meta-label">Compute</span>
+          <span class="meta-val mono" id="sbDevice">—</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">ResNet-18</span>
+          <span class="meta-val" id="sbResnet">—</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">KB Triples</span>
+          <span class="meta-val mono" id="sbTriples">0</span>
+        </div>
+        <div class="compliance-note">No NLP &middot; No RAG &middot; No LLM</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title" id="topbarPageTitle">Overview</span>
+          <span class="topbar-sep">/</span>
+          <span class="topbar-desc" id="topbarPageDesc">System telemetry, model state, and recent operations</span>
+        </div>
+        <div class="topbar-right">
+          <span class="status-chip" id="topDeviceChip">Device: —</span>
+          <span class="status-chip" id="topModelChip">ResNet-18: —</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. OVERVIEW -->
+        <section class="page active" id="page-overview">
+          <div class="page-head">
+            <div>
+              <h2>Hybrid Symbolic Document Question Answering Platform</h2>
+              <p class="lead">
+                Combines ResNet-18 visual layout region classification with deterministic rule-based extraction,
+                Knowledge Graph indexing, forward/backward chaining, and provenance-grounded answer generation.
+              </p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary" id="ovLoadSample">Load Sample University Profile</button>
+              <button class="btn btn-secondary" id="ovLoadScanned">Load Scanned Image Sample</button>
+              <button class="btn btn-secondary" id="ovLoadConflict">Load Conflict Sample</button>
+            </div>
+          </div>
+          <div id="ovActionNotice" class="notice hidden mb-sm"></div>
+
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="metric-label">Ingested Documents</div>
+              <div class="metric-value" id="ovDocs">0</div>
+              <div class="metric-foot" id="ovDocsSub">Active collection</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Knowledge Base Facts</div>
+              <div class="metric-value" id="ovFacts">0</div>
+              <div class="metric-foot" id="ovFactsSub">0 extracted / 0 inferred</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Visual Classifications</div>
+              <div class="metric-value" id="ovVisual">0</div>
+              <div class="metric-foot">ResNet-18 region inferences</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Questions Processed</div>
+              <div class="metric-value" id="ovQuestions">0</div>
+              <div class="metric-foot">Symbolic QA queries</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Subsystem Status</h3>
+              </div>
+              <table class="clean-table">
+                <tbody>
+                  <tr><th>Reasoning Engine</th><td id="ovReasonStatus">—</td></tr>
+                  <tr><th>ResNet-18 Visual Model</th><td id="ovResnetStatus">—</td></tr>
+                  <tr><th>Active Compute Device</th><td class="mono" id="ovDevice">—</td></tr>
+                  <tr><th>Graph Entities / Conflicts</th><td id="ovEntitiesConflicts">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Recent System Operations</h3>
+              </div>
+              <div class="table-scroll sm">
+                <table class="clean-table">
+                  <thead>
+                    <tr><th>Time</th><th>Operation</th><th>Detail</th></tr>
+                  </thead>
+                  <tbody id="ovOpsBody">
+                    <tr><td colspan="3" class="muted">No operations recorded yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. DOCUMENTS -->
+        <section class="page" id="page-documents">
+          <div class="page-head">
+            <div>
+              <h2>Document Ingestion &amp; Registry</h2>
+              <p class="lead">Upload TXT, DOCX, PDF, or scanned image documents (PNG/JPG/BMP/TIFF). Inspect extraction, visual layout analysis, and OCR status.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Upload Document</h3></div>
+            <form id="docUploadForm" class="upload-toolbar">
+              <input type="file" id="docFileInput" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg,.bmp,.tiff" required />
+              <label class="check"><input type="checkbox" id="docAppendCheck" /> Append to existing collection</label>
+              <label class="check"><input type="checkbox" id="docVisualCheck" checked /> Run ResNet-18 layout analysis</label>
+              <label class="check"><input type="checkbox" id="docOcrCheck" checked /> Enable OCR for images/scans</label>
+              <button type="submit" class="btn btn-primary">Ingest Document</button>
+            </form>
+            <div id="docUploadNotice" class="notice hidden"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Ingested Document Collection</h3>
+              <span class="muted" id="docCountLabel">0 document(s)</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>Document ID</th>
+                    <th>Format</th>
+                    <th>Status</th>
+                    <th>Pages</th>
+                    <th>Extracted Facts</th>
+                    <th>Visual Regions</th>
+                    <th>OCR</th>
+                    <th>Time (ms)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="docRegistryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel hidden" id="docInspectorPanel">
+            <div class="panel-head">
+              <h3>Document Inspection: <span id="docInspectorTitle" class="mono"></span></h3>
+              <button class="btn btn-sm btn-secondary" id="docInspectorClose">Close</button>
+            </div>
+            <div id="docInspectorMeta" class="muted mb-sm"></div>
+            <div class="code-box" id="docInspectorText"></div>
+          </div>
+        </section>
+
+        <!-- 3. KNOWLEDGE BASE -->
+        <section class="page" id="page-kb">
+          <div class="page-head">
+            <div>
+              <h2>Knowledge Base Explorer</h2>
+              <p class="lead">Inspect extracted and inferred Subject-Predicate-Object triples with full document provenance and interactive graph visualization.</p>
+            </div>
+            <div class="actions">
+              <div class="segmented" id="kbViewSwitch">
+                <button class="seg-btn active" data-view="table">Table View</button>
+                <button class="seg-btn" data-view="graph">Graph View</button>
+              </div>
+              <a class="btn btn-secondary" href="/api/kb/export" download="knowledge_base.json">Export JSON</a>
+            </div>
+          </div>
+
+          <div id="kbConflictNotice" class="notice notice-warn hidden"></div>
+
+          <div id="kbTableView" class="panel">
+            <div class="filter-toolbar">
+              <input type="text" id="kbFilterText" placeholder="Search entity, predicate, or object..." />
+              <select id="kbFilterType">
+                <option value="all">All Fact Types</option>
+                <option value="extracted">Extracted</option>
+                <option value="inferred">Inferred</option>
+              </select>
+              <select id="kbFilterPred">
+                <option value="">All Predicates</option>
+              </select>
+              <select id="kbFilterDoc">
+                <option value="all">All Documents</option>
+              </select>
+              <button class="btn btn-secondary" id="kbApplyFilter">Apply</button>
+            </div>
+
+            <div class="table-scroll lg">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Fact Type</th>
+                    <th>Subject</th>
+                    <th>Predicate</th>
+                    <th>Object</th>
+                    <th>Rule / Premises</th>
+                    <th>Source &amp; Location</th>
+                  </tr>
+                </thead>
+                <tbody id="kbTriplesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="kbGraphView" class="panel hidden">
+            <div class="panel-head">
+              <div>
+                <h3>Knowledge Graph Visualization</h3>
+                <span class="muted">Solid lines: directly extracted facts &middot; Dashed amber lines: inferred facts &middot; Select a node to inspect neighborhood</span>
+              </div>
+              <button class="btn btn-sm btn-secondary" id="kbResetGraph">Reset Layout</button>
+            </div>
+            <div class="svg-frame">
+              <svg id="kbSvg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+            <div id="kbNodeDetail" class="inspector-strip muted">Click any entity node above to inspect its connected triples.</div>
+          </div>
+        </section>
+
+        <!-- 4. ASK QUESTIONS -->
+        <section class="page" id="page-ask">
+          <div class="page-head">
+            <div>
+              <h2>Symbolic Question Answering Workspace</h2>
+              <p class="lead">Answers are derived deterministically via backward chaining and BFS graph traversal with explicit source provenance and safe abstention.</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <form id="askForm" class="ask-toolbar">
+              <select id="askDocScope" aria-label="Document scope">
+                <option value="all">All Ingested Documents</option>
+              </select>
+              <input
+                type="text"
+                id="askInput"
+                placeholder="Enter a structured question (e.g., Which equipment is used by the laboratory belonging to Aster University?)"
+                required
+              />
+              <button type="submit" class="btn btn-primary">Execute Query</button>
+              <button type="button" class="btn btn-secondary" id="askEvidenceBtn">Inspect Evidence</button>
+            </form>
+
+            <div class="prompt-presets" id="askPresets">
+              <button type="button" class="preset-btn" data-q="Where is Aster University located?">Direct: Where is Aster University located?</button>
+              <button type="button" class="preset-btn" data-q="What does Robotics Laboratory use?">Relational: What does Robotics Laboratory use?</button>
+              <button type="button" class="preset-btn" data-q="Is Industrial Robotic Arm a type of Robotic System?">Inference: Is Industrial Robotic Arm a type of Robotic System?</button>
+              <button type="button" class="preset-btn" data-q="Where is Robotics Laboratory located?">Inferred Location: Where is Robotics Laboratory located?</button>
+              <button type="button" class="preset-btn" data-q="Which equipment is used by the laboratory belonging to Aster University?">Multi-Hop: Equipment used by lab belonging to Aster University</button>
+              <button type="button" class="preset-btn" data-q="How are Robotics Laboratory and Aster University connected?">Graph Path: How are Robotics Laboratory and Aster University connected?</button>
+              <button type="button" class="preset-btn" data-q="Where is Stanford University located?">Unsupported: Where is Stanford University located?</button>
+              <button type="button" class="preset-btn" data-q="Where is Laboratory located?">Ambiguous: Where is Laboratory located?</button>
+            </div>
+          </div>
+
+          <div id="askResultPanel" class="panel hidden">
+            <div class="answer-top">
+              <div>
+                <div class="metric-label">Direct Answer</div>
+                <div class="answer-headline" id="askAnswerText">—</div>
+                <div class="muted" id="askOriginMeta"></div>
+              </div>
+              <span class="tag" id="askStatusTag">—</span>
+            </div>
+
+            <div class="grid-2 mt-md">
+              <div>
+                <h4>Supporting Evidence Triples</h4>
+                <div id="askEvidenceList" class="stack-sm"></div>
+                <h4 class="mt-md">Source Sentences &amp; References</h4>
+                <ul id="askSourceList" class="plain-list"></ul>
+              </div>
+              <div>
+                <details open class="trace-box">
+                  <summary>Symbolic Reasoning Trace (<span id="askTraceCount">0</span> steps)</summary>
+                  <ol id="askTraceList" class="trace-steps"></ol>
+                </details>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. REASONING EXPLORER -->
+        <section class="page" id="page-reasoning">
+          <div class="page-head">
+            <div>
+              <h2>Symbolic Reasoning Explorer</h2>
+              <p class="lead">Inspect forward-chaining derivations from initial facts to inferred conclusions, or trace backward chaining and graph paths step-by-step.</p>
+            </div>
+            <button class="btn btn-secondary" id="reRefreshBtn">Refresh Derivations</button>
+          </div>
+
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="metric-label">Initial Extracted Facts</div>
+              <div class="metric-value" id="reInitCount">0</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Forward-Chained Inferences</div>
+              <div class="metric-value" id="reInfCount">0</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Active Inference Rules</div>
+              <div class="metric-value" id="reRuleCount">0</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h3>Forward-Chaining Rules (R1&ndash;R5)</h3></div>
+              <div id="reRulesList" class="stack-sm"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Interactive Backward-Chaining &amp; BFS Trace</h3></div>
+              <form id="reTraceForm" class="inline-row mb-sm">
+                <input type="text" id="reTraceInput" placeholder="e.g., Where is Robotics Laboratory located?" required />
+                <button type="submit" class="btn btn-primary">Trace Proof</button>
+              </form>
+              <div id="reTraceOutput" class="muted">Submit a query to inspect goal setting, rule decomposition, or BFS traversal hops.</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Materialized Inference Chains (Premises &rarr; Rule &rarr; Conclusion)</h3>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>Derived ID</th>
+                    <th>Initial / Premise Facts</th>
+                    <th>Rule Applied</th>
+                    <th>Derived Conclusion</th>
+                    <th>Provenance</th>
+                  </tr>
+                </thead>
+                <tbody id="reDerivationsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. VISUAL ANALYSIS -->
+        <section class="page" id="page-visual">
+          <div class="page-head">
+            <div>
+              <h2>Visual Document Analysis (ResNet-18)</h2>
+              <p class="lead">
+                Transfers ImageNet-pretrained ResNet-18 features to classify document layout regions
+                (Paragraph/Text, Heading/Title, Table, Figure/Image, List/Structured Block, or Other/Unknown).
+                <strong>Visual classification assists layout organization only; it does not perform NLP or answer questions.</strong>
+              </p>
+            </div>
+          </div>
+
+          <div class="metric-strip">
+            <div class="metric-cell">
+              <div class="metric-label">Model Architecture</div>
+              <div class="metric-value sm" id="visArch">—</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Model Status</div>
+              <div class="metric-value sm" id="visStatus">—</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Active Device</div>
+              <div class="metric-value sm mono" id="visDevice">—</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Confidence Threshold</div>
+              <div class="metric-value sm mono" id="visThresh">0.45</div>
+              <div class="metric-foot">Below threshold &rarr; Other / Unknown</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Run Visual Classification on Image or PDF</h3></div>
+            <form id="visClassifyForm" class="upload-toolbar">
+              <input type="file" id="visFileInput" accept=".png,.jpg,.jpeg,.bmp,.tiff,.pdf" required />
+              <label class="check"><input type="checkbox" id="visSegmentCheck" checked /> Detect &amp; classify OpenCV layout regions</label>
+              <button type="submit" class="btn btn-primary">Classify Document Visuals</button>
+              <button type="button" class="btn btn-secondary" id="visFromIngestedBtn">Load Visual Results from Ingested Docs</button>
+            </form>
+            <div id="visNotice" class="notice hidden"></div>
+          </div>
+
+          <div id="visEmptyState" class="panel muted">
+            No visual page analysis is currently loaded in this view. Upload a document image or PDF above, or click
+            <strong>Load Visual Results from Ingested Docs</strong> to inspect region predictions from an ingested PDF or scan.
+          </div>
+
+          <div id="visResultsContainer" class="hidden">
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Annotated Page &amp; Region Preview</h3>
+                  <span class="muted mono" id="visPageMeta"></span>
+                </div>
+                <div class="preview-frame">
+                  <img id="visAnnotatedImg" alt="Annotated document visual classification preview" />
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Detected Region Classifications (<span id="visRegionCount">0</span>)</h3>
+                </div>
+                <div id="visRegionCards" class="stack-sm region-scroll"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. EVALUATION -->
+        <section class="page" id="page-evaluation">
+          <div class="page-head">
+            <div>
+              <h2>Experimental Evaluation Suite</h2>
+              <p class="lead">Executes Experiment A (Baseline Symbolic), Experiment B (ResNet-18 Held-Out Test Split), and Experiment C (Integrated Visual + OCR + Symbolic Pipeline).</p>
+            </div>
+            <button class="btn btn-primary" id="evRunBtn">Run Full Experiments (A, B, C)</button>
+          </div>
+
+          <div class="grid-3">
+            <div class="panel">
+              <div class="panel-head"><h3>Experiment A: Baseline Symbolic</h3></div>
+              <div id="evExpABody" class="muted">Click "Run Full Experiments" to execute.</div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Experiment B: ResNet-18 Test Set</h3></div>
+              <div id="evExpBBody" class="muted">Loading held-out ResNet-18 evaluation...</div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Experiment C: Integrated Pipeline</h3></div>
+              <div id="evExpCBody" class="muted">Click "Run Full Experiments" to compare text vs. scanned image ingestion.</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h3>ResNet-18 Per-Class Held-Out Metrics (DocLayNet)</h3></div>
+              <div class="table-scroll sm">
+                <table class="clean-table">
+                  <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
+                  <tbody id="evClassBody"><tr><td colspan="5" class="muted">Not loaded.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>ResNet-18 Confusion Matrix (Test Split)</h3></div>
+              <div class="table-scroll sm" id="evConfusionBox">
+                <span class="muted">Not loaded.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Symbolic QA Benchmark Audit (20 Labeled Questions)</h3></div>
+            <div class="table-scroll">
+              <table class="clean-table">
+                <thead>
+                  <tr><th>ID</th><th>Category</th><th>Question</th><th>Expected</th><th>Actual Answer</th><th>Status</th><th>Outcome</th></tr>
+                </thead>
+                <tbody id="evQaBody"><tr><td colspan="7" class="muted">Run evaluation to populate per-question results.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. SYSTEM INFORMATION -->
+        <section class="page" id="page-system">
+          <div class="page-head">
+            <div>
+              <h2>System Information &amp; Technical Transparency</h2>
+              <p class="lead">Hardware device detection, ResNet-18 training configuration, dataset provenance, deterministic rules, and explicit assignment compliance.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-head"><h3>Environment &amp; Compute Diagnostics</h3></div>
+              <table class="clean-table"><tbody id="sysEnvBody"></tbody></table>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Dataset Provenance &amp; Leakage Verification</h3></div>
+              <table class="clean-table"><tbody id="sysDataBody"></tbody></table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Supported Question Templates (15 Deterministic Patterns)</h3></div>
+            <div class="table-scroll sm">
+              <table class="clean-table">
+                <thead><tr><th>Type</th><th>Pattern</th><th>Symbolic Goal</th></tr></thead>
+                <tbody id="sysTemplatesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Rule-Based Extraction Grammar (11 Rules)</h3></div>
+            <div class="table-scroll sm">
+              <table class="clean-table">
+                <thead><tr><th>Rule ID</th><th>Predicate</th><th>Description</th><th>Example</th></tr></thead>
+                <tbody id="sysRulesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Explicit Extraction &amp; Reasoning Limitations</h3></div>
+            <ul id="sysLimitsList" class="plain-list"></ul>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=2.1"></script>
+</body>
+</html>

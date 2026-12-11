@@ -1,0 +1,314 @@
+"""End-to-end Symbolic Document QA Pipeline coordinator."""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from app.answer_generator import AnswerGenerator
+from app.extractor import RuleBasedExtractor
+from app.ingestion import DocumentIngestor
+from app.knowledge_base import KnowledgeBase
+from app.models import AnswerResult, DocumentIngestionResult, Fact
+from app.question_processor import QuestionProcessor
+from app.reasoning import SymbolicReasoningEngine
+
+
+class SymbolicQAPipeline:
+    """Coordinates document ingestion, visual layout analysis, rule extraction, KB construction, and QA."""
+
+    def __init__(self) -> None:
+        self.ingestor = DocumentIngestor()
+        self.extractor = RuleBasedExtractor()
+        self.kb = KnowledgeBase()
+        self.engine = SymbolicReasoningEngine(self.kb)
+        self.question_processor = QuestionProcessor(self.kb)
+        self.answer_generator = AnswerGenerator(self.engine)
+        self.last_ingestion: Optional[DocumentIngestionResult] = None
+
+        # Multi-document & operational telemetry registry
+        self.documents: Dict[str, Dict[str, Any]] = {}
+        self._doc_extracted_facts: Dict[str, List[Fact]] = {}
+        self.questions_processed: int = 0
+        self.visual_classifications_performed: int = 0
+        self.recent_operations: List[Dict[str, Any]] = []
+
+    def _log_op(self, op_type: str, detail: str, status: str = "ok") -> None:
+        self.recent_operations.insert(
+            0,
+            {
+                "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+                "operation": op_type,
+                "detail": detail,
+                "status": status,
+            },
+        )
+        self.recent_operations = self.recent_operations[:25]
+
+    def process_file(
+        self,
+        file_path: str | Path,
+        append: bool = False,
+        enable_visual: bool = True,
+        enable_ocr: bool = True,
+    ) -> Dict[str, Any]:
+        """Ingest a file from disk, extract triples, and run forward chaining."""
+        t0 = time.perf_counter()
+        ingestion = self.ingestor.ingest_file(
+            file_path, enable_visual=enable_visual, enable_ocr=enable_ocr
+        )
+        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+
+    def process_bytes(
+        self,
+        raw_bytes: bytes,
+        filename: str,
+        append: bool = False,
+        enable_visual: bool = True,
+        enable_ocr: bool = True,
+    ) -> Dict[str, Any]:
+        """Ingest uploaded bytes, extract triples, and run forward chaining."""
+        t0 = time.perf_counter()
+        ingestion = self.ingestor.ingest_bytes(
+            raw_bytes, filename=filename, enable_visual=enable_visual, enable_ocr=enable_ocr
+        )
+        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+
+    def _apply_ingestion(
+        self,
+        ingestion: DocumentIngestionResult,
+        append: bool,
+        elapsed_ms: float = 0.0,
+    ) -> Dict[str, Any]:
+        self.last_ingestion = ingestion
+        vis_regions = int(ingestion.visual_summary.get("total_regions", 0)) if ingestion.visual_summary else 0
+        self.visual_classifications_performed += vis_regions
+
+        if not ingestion.success:
+            self.documents[ingestion.doc_id] = {
+                "doc_id": ingestion.doc_id,
+                "filename": ingestion.filename,
+                "file_type": ingestion.file_type,
+                "status": "failed",
+                "error": ingestion.error,
+                "warnings": list(ingestion.warnings),
+                "extracted_facts": 0,
+                "sentence_count": 0,
+                "page_count": ingestion.page_count,
+                "ocr_used": ingestion.ocr_used,
+                "visual_summary": ingestion.visual_summary,
+                "visual_pages": ingestion.visual_pages,
+                "raw_text": "",
+                "processing_ms": round(elapsed_ms, 2),
+                "ingested_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            }
+            self._log_op("Ingestion Failed", f"{ingestion.filename}: {ingestion.error}", status="error")
+            return {
+                "success": False,
+                "ingestion": ingestion.to_dict(),
+                "extracted_count": 0,
+                "inferred_count": 0,
+                "kb_stats": self.kb.get_stats(),
+                "error": ingestion.error,
+            }
+
+        if not append:
+            self.kb.clear()
+            self.documents.clear()
+            self._doc_extracted_facts.clear()
+
+        doc_meta = {
+            "doc_id": ingestion.doc_id,
+            "filename": ingestion.filename,
+            "file_type": ingestion.file_type,
+            "page_count": ingestion.page_count,
+            "paragraph_count": ingestion.paragraph_count,
+            "sentence_count": len(ingestion.segments),
+            "char_count": ingestion.char_count,
+            "ocr_used": ingestion.ocr_used,
+            "visual_regions": vis_regions,
+        }
+        self.kb.register_document_metadata(ingestion.doc_id, doc_meta)
+
+        extracted_facts = self.extractor.extract_from_ingestion(ingestion)
+        self._doc_extracted_facts[ingestion.doc_id] = list(extracted_facts)
+        added_extracted = self.kb.add_facts(extracted_facts)
+        inferred_facts = self.engine.run_forward_chaining()
+
+        self.documents[ingestion.doc_id] = {
+            "doc_id": ingestion.doc_id,
+            "filename": ingestion.filename,
+            "file_type": ingestion.file_type,
+            "status": "ingested",
+            "error": None,
+            "warnings": list(ingestion.warnings),
+            "extracted_facts": added_extracted,
+            "sentence_count": len(ingestion.segments),
+            "paragraph_count": ingestion.paragraph_count,
+            "page_count": ingestion.page_count,
+            "char_count": ingestion.char_count,
+            "ocr_used": ingestion.ocr_used,
+            "ocr_avg_confidence": ingestion.ocr_avg_confidence,
+            "visual_summary": ingestion.visual_summary,
+            "visual_pages": ingestion.visual_pages,
+            "raw_text": ingestion.raw_text,
+            "segments": [s.to_dict() for s in ingestion.segments],
+            "processing_ms": round(elapsed_ms, 2),
+            "ingested_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        }
+        self._log_op(
+            "Document Ingested",
+            f"{ingestion.filename} ({added_extracted} extracted, {len(inferred_facts)} inferred, {vis_regions} visual regions)",
+            status="ok",
+        )
+
+        return {
+            "success": True,
+            "ingestion": ingestion.to_dict(),
+            "extracted_count": added_extracted,
+            "raw_extracted_count": len(extracted_facts),
+            "inferred_count": len(inferred_facts),
+            "kb_stats": self.kb.get_stats(),
+            "warnings": ingestion.warnings,
+            "processing_ms": round(elapsed_ms, 2),
+        }
+
+    def delete_document(self, doc_id: str) -> bool:
+        """Remove a document and deterministically rebuild the KB from remaining documents."""
+        if doc_id not in self.documents:
+            return False
+
+        self.documents.pop(doc_id, None)
+        self._doc_extracted_facts.pop(doc_id, None)
+        self.kb.clear()
+
+        for remaining_id, doc_info in self.documents.items():
+            if doc_info.get("status") != "ingested":
+                continue
+            self.kb.register_document_metadata(
+                remaining_id,
+                {
+                    "doc_id": remaining_id,
+                    "filename": doc_info["filename"],
+                    "file_type": doc_info["file_type"],
+                    "page_count": doc_info["page_count"],
+                    "paragraph_count": doc_info.get("paragraph_count", 0),
+                    "sentence_count": doc_info["sentence_count"],
+                    "char_count": doc_info.get("char_count", 0),
+                    "ocr_used": doc_info.get("ocr_used", False),
+                    "visual_regions": doc_info.get("visual_summary", {}).get("total_regions", 0),
+                },
+            )
+            self.kb.add_facts(self._doc_extracted_facts.get(remaining_id, []))
+
+        if self.kb.facts:
+            self.engine.run_forward_chaining()
+
+        self._log_op("Document Deleted", f"Removed '{doc_id}' and rebuilt Knowledge Base.", status="ok")
+        return True
+
+    def ask(self, question: str, doc_id: Optional[str] = None) -> AnswerResult:
+        """Parse a user question and return an explainable symbolic answer.
+
+        If `doc_id` is supplied (and not 'all'), scopes reasoning strictly to facts
+        extracted from that document plus forward-chained derivations over them.
+        """
+        self.questions_processed += 1
+
+        if doc_id and doc_id != "all" and doc_id in self._doc_extracted_facts:
+            if len(self._doc_extracted_facts) == 1:
+                parsed = self.question_processor.parse(question)
+                ans = self.answer_generator.answer(parsed)
+            else:
+                scoped_kb = KnowledgeBase()
+                scoped_kb.add_facts(self._doc_extracted_facts[doc_id])
+                scoped_engine = SymbolicReasoningEngine(scoped_kb)
+                scoped_engine.run_forward_chaining()
+                scoped_qp = QuestionProcessor(scoped_kb)
+                scoped_ag = AnswerGenerator(scoped_engine)
+                ans = scoped_ag.answer(scoped_qp.parse(question))
+        else:
+            parsed = self.question_processor.parse(question)
+            ans = self.answer_generator.answer(parsed)
+
+        self._log_op("Question Answered", f"'{question}' -> {ans.status}", status="ok" if ans.answerable else "warn")
+        return ans
+
+    def get_reasoning_explorer_data(self) -> Dict[str, Any]:
+        """Return forward-chaining derivations, rules, and initial vs inferred facts."""
+        extracted = self.kb.get_all_facts(fact_type="extracted")
+        inferred = self.kb.get_all_facts(fact_type="inferred")
+        rule_lookup = {r["rule_id"]: r for r in self.engine.get_rule_definitions()}
+
+        derivations: List[Dict[str, Any]] = []
+        for inf in inferred:
+            premises = [self.kb.get_fact(pid).to_dict() for pid in inf.premise_ids if self.kb.get_fact(pid)]
+            rule_meta = rule_lookup.get(inf.rule_id, {})
+            derivations.append(
+                {
+                    "fact_id": inf.fact_id,
+                    "conclusion": f"({inf.subject}, {inf.predicate}, {inf.object})",
+                    "subject": inf.subject,
+                    "predicate": inf.predicate,
+                    "object": inf.object,
+                    "rule_id": inf.rule_id,
+                    "rule_name": rule_meta.get("name", inf.rule_id),
+                    "rule_explanation": rule_meta.get("explanation", inf.explanation),
+                    "premises": premises,
+                    "location": inf.location,
+                }
+            )
+
+        return {
+            "initial_fact_count": len(extracted),
+            "inferred_fact_count": len(inferred),
+            "rules": self.engine.get_rule_definitions(),
+            "initial_facts": [f.to_dict() for f in extracted],
+            "derivations": derivations,
+        }
+
+    def get_transparency_metadata(self) -> Dict[str, Any]:
+        """Return full technical transparency info on rules, templates, and limits."""
+        return {
+            "techniques": [
+                {
+                    "name": "Knowledge Representation",
+                    "description": "Typed Subject-Predicate-Object (SPO) triples with canonical entity indexing and provenance metadata.",
+                },
+                {
+                    "name": "Rule-Based Information Extraction",
+                    "description": "Ordered deterministic regular-expression grammar rules with zero statistical/NLP models.",
+                },
+                {
+                    "name": "Visual Document Understanding (ResNet-18)",
+                    "description": "Transfer-learned ResNet-18 CNN classifying page layout regions (Paragraph/Text, Heading/Title, Table, Figure/Image, List) on CUDA or CPU.",
+                },
+                {
+                    "name": "Knowledge Graph Construction",
+                    "description": "Directed labeled multigraph with outgoing/incoming adjacency lists and conflict detection.",
+                },
+                {
+                    "name": "Forward Chaining",
+                    "description": "Iterative fixpoint rule application deriving transitive class, part-whole, spatial, and inherited facts.",
+                },
+                {
+                    "name": "Backward Chaining",
+                    "description": "Goal-driven recursive proof search with cycle prevention and premise provenance expansion.",
+                },
+                {
+                    "name": "Graph Traversal",
+                    "description": "Breadth-First Search (BFS) shortest-path discovery and multi-hop chain traversal.",
+                },
+                {
+                    "name": "Provenance & Safe Abstention",
+                    "description": "Every answer cites source sentences, document locations, and rule chains; conflicting or unsupported queries abstain.",
+                },
+            ],
+            "extraction_rules": self.extractor.get_rule_definitions(),
+            "inference_rules": self.engine.get_rule_definitions(),
+            "question_templates": self.question_processor.get_supported_patterns(),
+            "extraction_limitations": self.extractor.EXTRACTION_LIMITATIONS,
+            "prohibited_technologies_used": False,
+        }
