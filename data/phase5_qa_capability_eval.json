@@ -1,0 +1,280 @@
+{
+  "metadata": {
+    "name": "Phase 5 Independent Question Parser & Symbolic Reasoning Capability Suite",
+    "version": "1.0",
+    "policy": "Disjoint synthetic benchmark used strictly to verify individual Phase 5 parser and reasoning components alongside DEV (360) and locked frozen_test (240)."
+  },
+  "synthetic_facts": [
+    {"fact_id": "CF01", "subject": "Quantum Optics Center", "predicate": "is_a", "object": "Photonics Laboratory", "doc_id": "cap_doc_1", "location": "Paragraph 1, Sentence 1", "source_sentence": "Quantum Optics Center is a Photonics Laboratory.", "rule_id": "EXT_IS_A_2"},
+    {"fact_id": "CF02", "subject": "Photonics Laboratory", "predicate": "supports", "object": "Entangled Photon Metrology", "doc_id": "cap_doc_1", "location": "Paragraph 1, Sentence 2", "source_sentence": "Photonics Laboratory supports Entangled Photon Metrology.", "rule_id": "EXT_SUPPORTS_1"},
+    {"fact_id": "CF03", "subject": "Quantum Optics Center", "predicate": "located_in", "object": "Pune", "doc_id": "cap_doc_1", "location": "Paragraph 1, Sentence 3", "source_sentence": "Quantum Optics Center is located in Pune.", "rule_id": "EXT_LOCATED_IN_1"},
+    {"fact_id": "CF04", "subject": "Quantum Optics Center", "predicate": "founded_in", "object": "2014", "doc_id": "cap_doc_1", "location": "Paragraph 1, Sentence 4", "source_sentence": "Quantum Optics Center was founded in 2014.", "rule_id": "EXT_FOUNDED_IN_1"},
+    {"fact_id": "CF05", "subject": "Quantum Optics Center", "predicate": "certified_in", "object": "2018", "doc_id": "cap_doc_1", "location": "Paragraph 1, Sentence 5", "source_sentence": "Quantum Optics Center achieved ISO 17025 certification in 2018.", "rule_id": "EXT_TEMPORAL_CERTIFIED"},
+    {"fact_id": "CF06", "subject": "LaserBench Lab", "predicate": "is_part_of", "object": "Quantum Optics Center", "doc_id": "cap_doc_1", "location": "Paragraph 2, Sentence 1", "source_sentence": "LaserBench Lab is part of Quantum Optics Center.", "rule_id": "EXT_PART_OF_1"},
+    {"fact_id": "CF07", "subject": "LaserBench Lab", "predicate": "uses", "object": "Cryo-SNSPD Detector", "doc_id": "cap_doc_1", "location": "Paragraph 2, Sentence 2", "source_sentence": "LaserBench Lab uses Cryo-SNSPD Detector.", "rule_id": "EXT_USES_1"},
+    {"fact_id": "CF08", "subject": "Cryo-SNSPD Detector", "predicate": "created_by", "object": "Dr. Anita Deshmukh", "doc_id": "cap_doc_1", "location": "Paragraph 2, Sentence 3", "source_sentence": "Cryo-SNSPD Detector was created by Dr. Anita Deshmukh.", "rule_id": "EXT_CREATED_BY_1"},
+    {"fact_id": "CF09", "subject": "Cryo-SNSPD Detector", "predicate": "supplied_by", "object": "Photonics Supply Corp", "doc_id": "cap_doc_1", "location": "Paragraph 2, Sentence 4", "source_sentence": "Cryo-SNSPD Detector is supplied by Photonics Supply Corp.", "rule_id": "EXT_MANUFACTURED_BY_1"},
+    {"fact_id": "CF10", "subject": "LaserBench Lab", "predicate": "calibration_interval_days", "object": "120 days", "doc_id": "cap_doc_1", "location": "Table 1, Row 1", "source_sentence": "LaserBench Lab calibration 120 days.", "rule_id": "EXT_QUANT_CAL_INTERVAL"},
+    {"fact_id": "CF11", "subject": "Adaptive Mirror Array", "predicate": "calibration_interval_days", "object": "45 days", "doc_id": "cap_doc_1", "location": "Table 1, Row 2", "source_sentence": "Adaptive Mirror Array calibration 45 days.", "rule_id": "EXT_QUANT_CAL_INTERVAL"},
+    {"fact_id": "CF12", "subject": "Adaptive Mirror Array", "predicate": "power_kw", "object": "12.5", "doc_id": "cap_doc_1", "location": "Table 1, Row 2", "source_sentence": "Adaptive Mirror Array | Power (kW) -> 12.5", "rule_id": "EXT_TABLE_CELL"},
+    {"fact_id": "CF13", "subject": "Cryo-SNSPD Detector", "predicate": "power_kw", "object": "3.4", "doc_id": "cap_doc_1", "location": "Table 1, Row 1", "source_sentence": "Cryo-SNSPD Detector | Power (kW) -> 3.4", "rule_id": "EXT_TABLE_CELL"},
+    {"fact_id": "CF14", "subject": "Quantum Optics Center", "predicate": "inpatient_beds", "object": "0", "doc_id": "cap_doc_1", "location": "Paragraph 3, Sentence 1", "source_sentence": "Quantum Optics Center has 0 inpatient beds.", "rule_id": "EXT_QUANT_INPATIENT_BEDS"},
+    {"fact_id": "CF15", "subject": "Gamma Storage Vault", "predicate": "owned_by", "object": "National Physics Trust", "doc_id": "cap_doc_2", "location": "Paragraph 1, Sentence 1", "source_sentence": "Gamma Storage Vault is owned by National Physics Trust.", "rule_id": "EXT_OWNED_BY"},
+    {"fact_id": "CF16", "subject": "Gamma Storage Vault", "predicate": "managed_by", "object": "Operations Board West", "doc_id": "cap_doc_2", "location": "Paragraph 1, Sentence 2", "source_sentence": "Gamma Storage Vault is managed by Operations Board West.", "rule_id": "EXT_MANAGED_BY"},
+    {"fact_id": "CF17", "subject": "unshielded maintenance", "predicate": "permits", "object": "open beam alignment", "polarity": "negative", "doc_id": "cap_doc_2", "location": "Paragraph 2, Sentence 1", "source_sentence": "Unshielded maintenance is not permitted during open beam alignment.", "rule_id": "EXT_NEG_PERMITTED"},
+    {"fact_id": "CF18", "subject": "Dr. Ravi Kulkarni", "predicate": "appointed_on", "object": "10 January 2012", "valid_from": "10 January 2012", "doc_id": "cap_doc_2", "location": "Paragraph 3, Sentence 1", "source_sentence": "Dr. Ravi Kulkarni served as Director, appointed 10 January 2012 and retired 30 June 2020.", "rule_id": "EXT_TEMPORAL_BOARD_APPT"},
+    {"fact_id": "CF19", "subject": "Dr. Ravi Kulkarni", "predicate": "retired_on", "object": "30 June 2020", "valid_to": "30 June 2020", "doc_id": "cap_doc_2", "location": "Paragraph 3, Sentence 1", "source_sentence": "Dr. Ravi Kulkarni served as Director, appointed 10 January 2012 and retired 30 June 2020.", "rule_id": "EXT_TEMPORAL_BOARD_END"},
+    {"fact_id": "CF20", "subject": "Dr. Sneha Iyer", "predicate": "appointed_on", "object": "15 March 2017", "valid_from": "15 March 2017", "doc_id": "cap_doc_2", "location": "Paragraph 3, Sentence 2", "source_sentence": "Dr. Sneha Iyer served as Chair, appointed 15 March 2017.", "rule_id": "EXT_TEMPORAL_BOARD_APPT"},
+    {"fact_id": "CF21", "subject": "Beacon Node Alpha", "predicate": "located_in", "object": "Jaipur", "doc_id": "cap_doc_2", "location": "Paragraph 4, Sentence 1", "source_sentence": "Beacon Node Alpha is located in Jaipur.", "rule_id": "EXT_LOCATED_IN_1"},
+    {"fact_id": "CF22", "subject": "Beacon Node Alpha", "predicate": "located_in", "object": "Surat", "doc_id": "cap_doc_3", "location": "Paragraph 1, Sentence 1", "source_sentence": "Beacon Node Alpha is located in Surat.", "rule_id": "EXT_LOCATED_IN_1"},
+    {"fact_id": "CF23", "subject": "OpticCore North", "predicate": "city", "object": "Chandigarh", "doc_id": "cap_doc_3", "location": "Table 2, Row 1", "source_sentence": "OpticCore North | City -> Chandigarh", "rule_id": "EXT_TABLE_CELL"},
+    {"fact_id": "CF24", "subject": "OpticCore South", "predicate": "city", "object": "Kochi", "doc_id": "cap_doc_3", "location": "Table 2, Row 2", "source_sentence": "OpticCore South | City -> Kochi", "rule_id": "EXT_TABLE_CELL"},
+    {"fact_id": "CF25", "subject": "Cryo-SNSPD Detector", "predicate": "is_a", "object": "Optical Amplifier", "polarity": "negative", "doc_id": "cap_doc_3", "location": "Paragraph 2, Sentence 1", "source_sentence": "Cryo-SNSPD Detector is not an Optical Amplifier.", "rule_id": "EXT_NEG_COPULA_1"},
+    {"fact_id": "CF26", "subject": "Vault Auxiliary Storage", "predicate": "managed_by", "object": "Operations Board West", "doc_id": "cap_doc_3", "location": "Paragraph 2, Sentence 2", "source_sentence": "Vault Auxiliary Storage is managed by Operations Board West.", "rule_id": "EXT_MANAGED_BY"}
+  ],
+  "cases": [
+    {
+      "id": "CAP-01",
+      "category": "entity_identification",
+      "question": "What is Quantum Optics Center?",
+      "expected_intent": "entity_identification",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["is_a"],
+      "expected_answer_contains": ["Photonics Laboratory"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-02",
+      "category": "attribute_lookup",
+      "question": "Where is OpticCore North located?",
+      "expected_intent": "attribute_lookup",
+      "expected_entities": ["OpticCore North"],
+      "expected_predicates": ["located_in"],
+      "expected_answer_contains": ["Chandigarh"],
+      "expected_answerable": true,
+      "note": "Tests city <-> located_in synonym expansion"
+    },
+    {
+      "id": "CAP-03",
+      "category": "relationship_lookup",
+      "question": "Who created Cryo-SNSPD Detector?",
+      "expected_intent": "relationship_lookup",
+      "expected_entities": ["Cryo-SNSPD Detector"],
+      "expected_predicates": ["created_by"],
+      "expected_answer_contains": ["Dr. Anita Deshmukh"],
+      "expected_answerable": true,
+      "note": "Must return Dr. Anita Deshmukh, NOT Photonics Supply Corp (supplied_by != created_by)"
+    },
+    {
+      "id": "CAP-04",
+      "category": "relationship_lookup",
+      "question": "Which vendor supplies Cryo-SNSPD Detector?",
+      "expected_intent": "relationship_lookup",
+      "expected_entities": ["Cryo-SNSPD Detector"],
+      "expected_predicates": ["supplied_by"],
+      "expected_answer_contains": ["Photonics Supply Corp"],
+      "expected_answerable": true,
+      "note": "Must return Photonics Supply Corp, NOT Dr. Anita Deshmukh"
+    },
+    {
+      "id": "CAP-05",
+      "category": "multi_hop",
+      "question": "What equipment is used by the lab belonging to Quantum Optics Center?",
+      "expected_intent": "multi_hop",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["uses"],
+      "expected_answer_contains": ["Cryo-SNSPD Detector"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-06",
+      "category": "multi_hop",
+      "question": "What does Quantum Optics Center support through its classification?",
+      "expected_intent": "multi_hop",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["supports"],
+      "expected_answer_contains": ["Entangled Photon Metrology"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-07",
+      "category": "multi_hop",
+      "question": "How are Dr. Anita Deshmukh and LaserBench Lab connected?",
+      "expected_intent": "multi_hop",
+      "expected_entities": ["Dr. Anita Deshmukh", "LaserBench Lab"],
+      "expected_predicates": [],
+      "expected_answer_contains": ["Cryo-SNSPD Detector"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-08",
+      "category": "quantitative",
+      "question": "How many inpatient beds does Quantum Optics Center have?",
+      "expected_intent": "quantitative",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["inpatient_beds"],
+      "expected_quant": true,
+      "expected_answer_contains": ["0"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-09",
+      "category": "table",
+      "question": "What is the power consumption of Adaptive Mirror Array?",
+      "expected_intent": "table",
+      "expected_entities": ["Adaptive Mirror Array"],
+      "expected_predicates": ["power_kw"],
+      "expected_answer_contains": ["12.5 kW"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-10",
+      "category": "comparison",
+      "question": "Which equipment model has the highest power rating?",
+      "expected_intent": "comparison",
+      "expected_entities": [],
+      "expected_predicates": ["power_kw"],
+      "expected_answer_contains": ["Adaptive Mirror Array"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-11",
+      "category": "comparison",
+      "question": "What is the difference in calibration interval between LaserBench Lab and Adaptive Mirror Array?",
+      "expected_intent": "comparison",
+      "expected_entities": ["LaserBench Lab", "Adaptive Mirror Array"],
+      "expected_predicates": ["calibration_interval_days"],
+      "expected_quant": true,
+      "expected_answer_contains": ["75"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-12",
+      "category": "temporal",
+      "question": "When was Quantum Optics Center founded?",
+      "expected_intent": "temporal",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["founded_in"],
+      "expected_temporal": true,
+      "expected_answer_contains": ["2014"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-13",
+      "category": "temporal",
+      "question": "Was Quantum Optics Center founded before obtaining ISO 17025 certification?",
+      "expected_intent": "temporal",
+      "expected_entities": ["Quantum Optics Center"],
+      "expected_predicates": ["founded_in", "certified_in"],
+      "expected_temporal": true,
+      "expected_answer_contains": ["Yes"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-14",
+      "category": "temporal",
+      "question": "Which director served the longest tenure: Dr. Ravi Kulkarni or Dr. Sneha Iyer?",
+      "expected_intent": "comparison",
+      "expected_entities": ["Dr. Ravi Kulkarni", "Dr. Sneha Iyer"],
+      "expected_predicates": ["appointed_on", "retired_on", "resigned_on"],
+      "expected_temporal": true,
+      "expected_answer_contains": ["Dr. Ravi Kulkarni"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-15",
+      "category": "negation",
+      "question": "Is Cryo-SNSPD Detector not an Optical Amplifier?",
+      "expected_intent": "negation",
+      "expected_entities": ["Cryo-SNSPD Detector"],
+      "expected_predicates": ["is_a"],
+      "expected_negation": true,
+      "expected_answer_contains": ["Yes"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-16",
+      "category": "negation",
+      "question": "What actions are not permitted during unshielded maintenance?",
+      "expected_intent": "negation",
+      "expected_entities": ["unshielded maintenance"],
+      "expected_predicates": ["permits", "prohibits"],
+      "expected_negation": true,
+      "expected_answer_contains": ["open beam alignment"],
+      "expected_answerable": true
+    },
+    {
+      "id": "CAP-17",
+      "category": "conflict",
+      "question": "Where is Beacon Node Alpha located across all documents?",
+      "expected_intent": "attribute_lookup",
+      "expected_entities": ["Beacon Node Alpha"],
+      "expected_predicates": ["located_in"],
+      "expected_status": "Conflicting evidence",
+      "expected_answerable": false
+    },
+    {
+      "id": "CAP-18",
+      "category": "conflict",
+      "question": "Is there a consistent location for Beacon Node Alpha across documents?",
+      "expected_intent": "conflict",
+      "expected_entities": ["Beacon Node Alpha"],
+      "expected_predicates": ["located_in"],
+      "expected_status": "Conflicting evidence",
+      "expected_answer_contains": ["No"],
+      "expected_answerable": false
+    },
+    {
+      "id": "CAP-19",
+      "category": "ambiguity",
+      "question": "Where is OpticCore located?",
+      "expected_intent": "ambiguous",
+      "expected_entities": [],
+      "expected_predicates": [],
+      "expected_status": "Ambiguous query",
+      "expected_answerable": false
+    },
+    {
+      "id": "CAP-20",
+      "category": "missing_info",
+      "question": "What is the annual operating budget of LaserBench Lab?",
+      "expected_intent": "missing_or_unanswerable",
+      "expected_entities": ["LaserBench Lab"],
+      "expected_predicates": [],
+      "expected_status": "Abstained (Insufficient Evidence)",
+      "expected_answerable": false
+    },
+    {
+      "id": "CAP-21",
+      "category": "unanswerable",
+      "question": "Where is Neptunian Fusion Reactor located?",
+      "expected_intent": "attribute_lookup",
+      "expected_entities": [],
+      "expected_predicates": ["located_in"],
+      "expected_status": "Abstained (Insufficient Evidence)",
+      "expected_answerable": false
+    },
+    {
+      "id": "CAP-22",
+      "category": "missing_info",
+      "question": "Who is the owner of Vault Auxiliary Storage?",
+      "expected_intent": "attribute_lookup",
+      "expected_entities": ["Vault Auxiliary Storage"],
+      "expected_predicates": ["owned_by"],
+      "expected_status": "Abstained (Insufficient Evidence)",
+      "expected_answerable": false,
+      "note": "Boundary test: Vault Auxiliary Storage only has managed_by, so owned_by query MUST abstain."
+    },
+    {
+      "id": "CAP-23",
+      "category": "relationship_lookup",
+      "question": "Who is the manager of Gamma Storage Vault?",
+      "expected_intent": "attribute_lookup",
+      "expected_entities": ["Gamma Storage Vault"],
+      "expected_predicates": ["managed_by"],
+      "expected_answer_contains": ["Operations Board West"],
+      "expected_answerable": true,
+      "note": "Boundary test: managed_by returns Operations Board West, never National Physics Trust."
+    }
+  ]
+}

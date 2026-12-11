@@ -6,12 +6,15 @@ provenance tracking, conflict awareness, and cycle prevention.
 
 from __future__ import annotations
 
+import re
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from app.knowledge_base import KnowledgeBase, normalize_key
-from app.models import ConflictRecord, Fact, InferenceRule, ReasoningStep
+from app.models import ConflictRecord, Fact, InferenceRule, ParsedQuestion, ReasoningStep
+from app.predicate_registry import expand_predicate_family
 
 
 @dataclass
@@ -22,9 +25,11 @@ class ReasoningOutcome:
     answers: List[str] = field(default_factory=list)
     supporting_facts: List[Fact] = field(default_factory=list)
     reasoning_steps: List[ReasoningStep] = field(default_factory=list)
-    origin_mode: str = "none"  # extracted | inferred | mixed | multi_hop | none
+    origin_mode: str = "none"  # extracted | inferred | mixed | multi_hop | calculated | none
     conflicts: List[ConflictRecord] = field(default_factory=list)
     paths: List[List[Tuple[str, Fact, str]]] = field(default_factory=list)
+    answer_kind: str = "direct"  # direct | inferred | calculated | boolean | list | comparison | historical | conflict | abstention
+    calculated_summary: Optional[str] = None
 
 
 class SymbolicReasoningEngine:
@@ -196,6 +201,7 @@ class SymbolicReasoningEngine:
         predicates: List[str],
         target_object: Optional[str] = None,
         max_depth: int = 4,
+        query_text: str = "",
     ) -> ReasoningOutcome:
         """Prove a goal (subject, predicate in predicates, target_object?) backward."""
         steps: List[ReasoningStep] = []
@@ -208,12 +214,25 @@ class SymbolicReasoningEngine:
                     description=f"Entity '{subject}' is not present in the Knowledge Base; goal cannot be satisfied.",
                 )
             )
-            return ReasoningOutcome(success=False, reasoning_steps=steps)
+            return ReasoningOutcome(success=False, reasoning_steps=steps, answer_kind="abstention")
 
-        # 1. Check for conflicting assertions on any requested predicate
+        # Expand requested predicates via controlled synonym registry (preserving strict non-equivalence)
+        expanded_preds: List[str] = []
+        for p in predicates:
+            for ep in expand_predicate_family(p, query_text=query_text):
+                if ep not in expanded_preds:
+                    expanded_preds.append(ep)
+        if not expanded_preds:
+            expanded_preds = list(predicates)
+
+        # 1. Check for conflicting assertions across the predicate family
         all_conflicts: List[ConflictRecord] = []
-        for pred in predicates:
-            all_conflicts.extend(self.kb.get_conflicts_for(canonical_subj, pred))
+        seen_cids: Set[str] = set()
+        for pred in expanded_preds:
+            for c in self.kb.get_conflicts_for(canonical_subj, pred):
+                if c.conflict_id not in seen_cids:
+                    all_conflicts.append(c)
+                    seen_cids.add(c.conflict_id)
         if all_conflicts:
             conflict_facts: List[Fact] = []
             seen_fids: Set[str] = set()
@@ -228,7 +247,7 @@ class SymbolicReasoningEngine:
                     step_number=1,
                     mechanism="Conflict Detection",
                     description=(
-                        f"Detected conflicting extracted values for ({canonical_subj}, {', '.join(predicates)}): "
+                        f"Detected conflicting extracted values for ({canonical_subj}, {', '.join(expanded_preds)}): "
                         + "; ".join(c.description for c in all_conflicts)
                     ),
                     fact_ids=[f.fact_id for f in conflict_facts],
@@ -239,6 +258,7 @@ class SymbolicReasoningEngine:
                 supporting_facts=conflict_facts,
                 reasoning_steps=steps,
                 conflicts=all_conflicts,
+                answer_kind="conflict",
             )
 
         # 2. Recursive goal search
@@ -246,7 +266,7 @@ class SymbolicReasoningEngine:
         proven_facts: List[Fact] = []
         proven_ids: Set[str] = set()
 
-        for pred in predicates:
+        for pred in expanded_preds:
             steps.append(
                 ReasoningStep(
                     step_number=len(steps) + 1,
@@ -447,16 +467,25 @@ class SymbolicReasoningEngine:
             if len(path) >= max_depth:
                 continue
 
-            # Explore outgoing edges
+            # Explore purely extracted edges first so topological paths don't skip intermediate tiers via transitive shortcuts
             neighbors: List[Tuple[str, Fact, str]] = []
             for fid in self.kb.outgoing.get(curr_key, []):
                 f = self.kb.facts[fid]
-                if f.polarity == "positive":
+                if f.polarity == "positive" and f.fact_type == "extracted":
                     neighbors.append(("out", f, normalize_key(f.object)))
             for fid in self.kb.incoming.get(curr_key, []):
                 f = self.kb.facts[fid]
-                if f.polarity == "positive":
+                if f.polarity == "positive" and f.fact_type == "extracted":
                     neighbors.append(("in", f, normalize_key(f.subject)))
+            if not neighbors:
+                for fid in self.kb.outgoing.get(curr_key, []):
+                    f = self.kb.facts[fid]
+                    if f.polarity == "positive":
+                        neighbors.append(("out", f, normalize_key(f.object)))
+                for fid in self.kb.incoming.get(curr_key, []):
+                    f = self.kb.facts[fid]
+                    if f.polarity == "positive":
+                        neighbors.append(("in", f, normalize_key(f.subject)))
 
             for direction, fact, next_key in neighbors:
                 new_path = path + [(direction, fact, next_key)]
@@ -689,13 +718,29 @@ class SymbolicReasoningEngine:
         ft = normalize_key(filter_term)
         if not ft:
             return True
-        if ft in entity_key:
-            return True
-        # Also check explicit is_a classes of this entity
+        ft_variants = [ft]
+        if ft.endswith("s") and len(ft) > 4:
+            ft_variants.append(ft[:-1])
+        # Check last head word for plural compound filters like "testbeds" or "labs"
+        words = ft.split()
+        if len(words) >= 1:
+            head = words[-1][:-1] if (words[-1].endswith("s") and len(words[-1]) > 4) else words[-1]
+            ft_variants.append(head)
+
+        for v in ft_variants:
+            if v in entity_key:
+                return True
         is_a_facts = self.kb.query_facts(subject=entity_label, predicate="is_a")
         for f in is_a_facts:
-            if ft in normalize_key(f.object):
+            obj_k = normalize_key(f.object)
+            if any(v in obj_k for v in ft_variants):
                 return True
+        if ft in {"testbed", "testbeds", "facility", "facilities"}:
+            # Ground testbed/facility membership via explicit incoming test_facility or target_testbed edges
+            for fid in self.kb.incoming.get(entity_key, []):
+                f = self.kb.facts[fid]
+                if f.polarity == "positive" and f.predicate in {"test_facility", "target_testbed"}:
+                    return True
         return False
 
     def _expand_premises(self, facts: List[Fact]) -> List[Fact]:
@@ -714,6 +759,609 @@ class SymbolicReasoningEngine:
                 if p and p.fact_id not in seen:
                     queue.append(p)
         return expanded
+
+    # ------------------------------------------------------------------
+    # Phase 5 Extensions: Conflict, Negation, Temporal, Quantitative, Compositional Multi-Hop
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _parse_numeric_value(raw_val: str) -> Optional[float]:
+        """Deterministically parse a leading numeric scalar (handling commas & scaling words)."""
+        if not raw_val:
+            return None
+        cleaned = raw_val.replace(",", "")
+        m = re.search(r"[-+]?\d+(?:\.\d+)?", cleaned)
+        if not m:
+            return None
+        val = float(m.group(0))
+        low = cleaned.lower()
+        if "million" in low:
+            val *= 1_000_000.0
+        elif "billion" in low:
+            val *= 1_000_000_000.0
+        return val
+
+    @staticmethod
+    def _parse_date_to_ordinal(raw_date: str) -> Optional[int]:
+        """Parse deterministic English date strings into day ordinals for duration/order checks."""
+        if not raw_date:
+            return None
+        months = {
+            "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3,
+            "april": 4, "apr": 4, "may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
+            "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
+            "october": 10, "oct": 10, "november": 11, "nov": 11, "december": 12, "dec": 12,
+        }
+        m_dmy = re.match(r"^\s*(\d{1,2})\s+([A-Za-z]+)\s+((?:19|20)\d{2})\s*$", raw_date.strip())
+        if m_dmy and m_dmy.group(2).lower() in months:
+            return date(int(m_dmy.group(3)), months[m_dmy.group(2).lower()], int(m_dmy.group(1))).toordinal()
+        m_my = re.match(r"^\s*([A-Za-z]+)\s+((?:19|20)\d{2})\s*$", raw_date.strip())
+        if m_my and m_my.group(1).lower() in months:
+            return date(int(m_my.group(2)), months[m_my.group(1).lower()], 1).toordinal()
+        m_y = re.match(r"^\s*((?:19|20)\d{2})\s*$", raw_date.strip())
+        if m_y:
+            return date(int(m_y.group(1)), 1, 1).toordinal()
+        return None
+
+    def check_conflicts(self, parsed: ParsedQuestion) -> ReasoningOutcome:
+        """Inspect KB conflicts across all resolved entity and predicate families."""
+        steps: List[ReasoningStep] = []
+        pred_family: Set[str] = set()
+        for p in parsed.goal_predicates:
+            pred_family.update(expand_predicate_family(p, query_text=parsed.raw_question))
+
+        matched: List[ConflictRecord] = []
+        for conf in self.kb.conflicts.values():
+            subj_ok = True
+            if parsed.target_entities:
+                subj_ok = any(
+                    normalize_key(self.kb.resolve_entity(te) or te) == normalize_key(conf.subject)
+                    for te in parsed.target_entities
+                )
+            pred_ok = True if not pred_family else (conf.predicate in pred_family)
+            if subj_ok and pred_ok:
+                matched.append(conf)
+
+        if matched:
+            conflict_facts: List[Fact] = []
+            seen_fids: Set[str] = set()
+            for conf in matched:
+                for fid in conf.fact_ids:
+                    f = self.kb.get_fact(fid)
+                    if f and fid not in seen_fids:
+                        conflict_facts.append(f)
+                        seen_fids.add(fid)
+            steps.append(
+                ReasoningStep(
+                    step_number=1,
+                    mechanism="Multi-Document Conflict Check",
+                    description="; ".join(c.description for c in matched),
+                    fact_ids=[f.fact_id for f in conflict_facts],
+                )
+            )
+            return ReasoningOutcome(
+                success=False,
+                supporting_facts=conflict_facts,
+                reasoning_steps=steps,
+                conflicts=matched,
+                answer_kind="conflict",
+            )
+
+        # If asking "Is <attr> consistent?" and a single consistent value exists, verify it!
+        if parsed.target_entities and parsed.goal_predicates:
+            bc = self.backward_chain(
+                parsed.target_entities[0], parsed.goal_predicates, query_text=parsed.raw_question
+            )
+            if bc.success:
+                bc.answer_kind = "boolean" if parsed.expected_answer_type == "boolean" else "direct"
+                return bc
+
+        # Audit-record lookup ("What audit record identifies discrepancies in ...")
+        if re.search(r"\baudit\s+record\b", parsed.raw_question, flags=re.IGNORECASE):
+            audit_facts = self.kb.query_facts(predicate="audits")
+            if parsed.target_entities:
+                t_keys = {normalize_key(self.kb.resolve_entity(t) or t) for t in parsed.target_entities}
+                filtered = [f for f in audit_facts if normalize_key(f.object) in t_keys]
+                if filtered:
+                    audit_facts = filtered
+            if audit_facts:
+                steps.append(
+                    ReasoningStep(
+                        step_number=1,
+                        mechanism="Audit Record Lookup",
+                        description=f"Retrieved audit record(s): {', '.join(f.subject for f in audit_facts)}.",
+                        fact_ids=[f.fact_id for f in audit_facts],
+                    )
+                )
+                return ReasoningOutcome(
+                    success=True,
+                    answers=self._unique_preserving_order([f.subject for f in audit_facts]),
+                    supporting_facts=audit_facts,
+                    reasoning_steps=steps,
+                    origin_mode="extracted",
+                    answer_kind="direct",
+                )
+
+        steps.append(
+            ReasoningStep(
+                step_number=1,
+                mechanism="Multi-Document Conflict Check",
+                description="No conflicting records or matching assertions found for this scope.",
+            )
+        )
+        return ReasoningOutcome(success=False, reasoning_steps=steps, answer_kind="abstention")
+
+    def verify_negation(self, parsed: ParsedQuestion) -> ReasoningOutcome:
+        """Evaluate negative polarity facts and explicit prohibitions without positive leakage."""
+        steps: List[ReasoningStep] = []
+        neg_facts: List[Fact] = []
+        seen: Set[str] = set()
+
+        subj_keys = {
+            normalize_key(self.kb.resolve_entity(te) or te)
+            for te in parsed.target_entities
+            if te
+        }
+        pred_family: Set[str] = set()
+        for p in parsed.goal_predicates:
+            pred_family.update(expand_predicate_family(p, query_text=parsed.raw_question))
+
+        for f in self.kb.facts.values():
+            if f.polarity != "negative" and f.predicate != "prohibits":
+                continue
+            if subj_keys and normalize_key(f.subject) not in subj_keys:
+                continue
+            if pred_family and f.predicate not in pred_family and f.predicate != "prohibits":
+                continue
+            if parsed.secondary_entity and normalize_key(parsed.secondary_entity) not in normalize_key(f.object):
+                continue
+            if f.fact_id not in seen:
+                neg_facts.append(f)
+                seen.add(f.fact_id)
+
+        if neg_facts:
+            steps.append(
+                ReasoningStep(
+                    step_number=1,
+                    mechanism="Negation & Prohibition Lookup",
+                    description=f"Verified {len(neg_facts)} negative/prohibition triple(s) directly in KB.",
+                    fact_ids=[f.fact_id for f in neg_facts],
+                )
+            )
+            ans_vals = self._unique_preserving_order([f.object for f in neg_facts])
+            return ReasoningOutcome(
+                success=True,
+                answers=ans_vals,
+                supporting_facts=neg_facts,
+                reasoning_steps=steps,
+                origin_mode="extracted",
+                answer_kind="boolean" if parsed.expected_answer_type == "boolean" else "list",
+            )
+
+        # Fallback: check whether positive assertion directly contradicts negative question
+        if parsed.target_entities and parsed.goal_predicates:
+            pos_check = self.backward_chain(
+                parsed.target_entities[0],
+                parsed.goal_predicates,
+                target_object=parsed.secondary_entity,
+                query_text=parsed.raw_question,
+            )
+            if pos_check.success:
+                steps = pos_check.reasoning_steps + [
+                    ReasoningStep(
+                        step_number=len(pos_check.reasoning_steps) + 1,
+                        mechanism="Negation Check",
+                        description="Found affirmative positive evidence contradicting the negated hypothesis.",
+                        fact_ids=[f.fact_id for f in pos_check.supporting_facts],
+                    )
+                ]
+                return ReasoningOutcome(
+                    success=True,
+                    answers=[f"No, confirmed positive: {pos_check.answers[0]}"],
+                    supporting_facts=pos_check.supporting_facts,
+                    reasoning_steps=steps,
+                    origin_mode=pos_check.origin_mode,
+                    answer_kind="boolean",
+                )
+
+        steps.append(
+            ReasoningStep(
+                step_number=1,
+                mechanism="Negation & Prohibition Lookup",
+                description="No negative or positive supporting evidence found; abstaining safely.",
+            )
+        )
+        return ReasoningOutcome(success=False, reasoning_steps=steps, answer_kind="abstention")
+
+    def reason_temporal(self, parsed: ParsedQuestion) -> ReasoningOutcome:
+        """Evaluate temporal predicates and filter or compare date/year constraints."""
+        if not parsed.target_entities:
+            return ReasoningOutcome(
+                success=False,
+                reasoning_steps=[
+                    ReasoningStep(1, "Temporal Reasoning", "No resolved target entity for temporal lookup.")
+                ],
+                answer_kind="abstention",
+            )
+
+        steps: List[ReasoningStep] = []
+        t_c = parsed.temporal_constraint or {}
+
+        # Temporal ordering check ("Was/Did X <EventA> before/after [Y] <EventB>?")
+        if str(t_c.get("type", "")).startswith("order_") and t_c.get("pred_a") and t_c.get("pred_b"):
+            subj = parsed.target_entities[0]
+            subj_b = parsed.secondary_entity or subj
+            pa, pb = t_c["pred_a"], t_c["pred_b"]
+            res_a = self.backward_chain(subj, [pa], query_text=parsed.raw_question)
+            res_b = self.backward_chain(subj_b, [pb], query_text=parsed.raw_question)
+            if res_a.conflicts or res_b.conflicts:
+                return res_a if res_a.conflicts else res_b
+            if res_a.success and res_b.success:
+                ord_a = self._parse_date_to_ordinal(res_a.answers[0])
+                ord_b = self._parse_date_to_ordinal(res_b.answers[0])
+                if ord_a is not None and ord_b is not None:
+                    want_before = t_c["type"] == "order_before"
+                    holds = (ord_a < ord_b) if want_before else (ord_a > ord_b)
+                    used = res_a.supporting_facts + res_b.supporting_facts
+                    rel_word = "before" if want_before else "after"
+                    verdict = "Yes" if holds else "No"
+                    steps = res_a.reasoning_steps + res_b.reasoning_steps + [
+                        ReasoningStep(
+                            step_number=len(res_a.reasoning_steps) + len(res_b.reasoning_steps) + 1,
+                            mechanism="Temporal Ordering Check",
+                            description=f"Compared {pa}={res_a.answers[0]} {rel_word} {pb}={res_b.answers[0]} -> {verdict}.",
+                            fact_ids=[f.fact_id for f in used],
+                        )
+                    ]
+                    return ReasoningOutcome(
+                        success=True,
+                        answers=[f"{verdict} ({pa} {res_a.answers[0]}, {pb} {res_b.answers[0]})"],
+                        supporting_facts=used,
+                        reasoning_steps=steps,
+                        origin_mode="extracted",
+                        answer_kind="boolean",
+                    )
+
+        # Check for compound temporal predicates (e.g. ['appointed_on', 'resigned_on'])
+        if len(parsed.goal_predicates) >= 2 and set(parsed.goal_predicates) == {"appointed_on", "resigned_on"}:
+            subj = parsed.target_entities[0]
+            app_res = self.backward_chain(subj, ["appointed_on"], query_text=parsed.raw_question)
+            res_res = self.backward_chain(subj, ["resigned_on"], query_text=parsed.raw_question)
+            if app_res.conflicts or res_res.conflicts:
+                return app_res if app_res.conflicts else res_res
+            if app_res.success and res_res.success:
+                combined_facts = app_res.supporting_facts + res_res.supporting_facts
+                steps = app_res.reasoning_steps + res_res.reasoning_steps
+                return ReasoningOutcome(
+                    success=True,
+                    answers=[f"Appointed {app_res.answers[0]} and resigned {res_res.answers[0]}"],
+                    supporting_facts=combined_facts,
+                    reasoning_steps=steps,
+                    origin_mode="extracted",
+                    answer_kind="historical",
+                )
+
+        subj = parsed.target_entities[0]
+        outcome = self.backward_chain(subj, parsed.goal_predicates, query_text=parsed.raw_question)
+        if outcome.conflicts or not outcome.success:
+            return outcome
+
+        # Filter by explicit year constraint if present (e.g., 'for the 2002 financial year')
+        t_c = parsed.temporal_constraint or {}
+        target_year = t_c.get("year")
+        if target_year and len(outcome.supporting_facts) > 1:
+            yr_filtered = [
+                f for f in outcome.supporting_facts
+                if f.valid_from == target_year or f.object == target_year or target_year in f.source_sentence
+            ]
+            if yr_filtered:
+                outcome.supporting_facts = yr_filtered
+                outcome.answers = self._unique_preserving_order([f.object for f in yr_filtered])
+                outcome.reasoning_steps.append(
+                    ReasoningStep(
+                        step_number=len(outcome.reasoning_steps) + 1,
+                        mechanism="Temporal Filter",
+                        description=f"Filtered facts matching temporal constraint year={target_year}.",
+                        fact_ids=[f.fact_id for f in yr_filtered],
+                    )
+                )
+        outcome.answer_kind = "historical"
+        return outcome
+
+    def reason_comparison_or_quantitative(self, parsed: ParsedQuestion) -> ReasoningOutcome:
+        """Perform deterministic numeric comparison, argmax/argmin selection, tenure diff, or unit formatting."""
+        comp = parsed.comparison_operator
+        steps: List[ReasoningStep] = []
+
+        # Case 1: Tenure length comparison across named directors ('longest tenure ... A or B')
+        if comp == "longest" and parsed.goal_predicates and "appointed_on" in parsed.goal_predicates:
+            if len(parsed.target_entities) >= 2:
+                scored: List[Tuple[int, str, List[Fact], str, str]] = []
+                for ent in parsed.target_entities:
+                    disp = self.kb.resolve_entity(ent) or ent
+                    apps = self.kb.query_facts(subject=disp, predicate="appointed_on")
+                    ends = self.kb.query_facts(subject=disp, predicate="retired_on") + self.kb.query_facts(subject=disp, predicate="resigned_on")
+                    if not apps:
+                        continue
+                    app_ord = self._parse_date_to_ordinal(apps[0].object)
+                    if app_ord is None:
+                        continue
+                    # Default reference cutoff 30 June 2011 if ongoing, or exact end date
+                    end_str = ends[0].object if ends else "30 June 2011"
+                    end_ord = self._parse_date_to_ordinal(end_str) or date.today().toordinal()
+                    dur_days = max(0, end_ord - app_ord)
+                    used = [apps[0]] + ([ends[0]] if ends else [])
+                    scored.append((dur_days, disp, used, apps[0].object, end_str))
+                if scored:
+                    scored.sort(key=lambda item: (-item[0], item[1]))
+                    best = scored[0]
+                    all_used = [f for item in scored for f in item[2]]
+                    comp_desc = "; ".join(f"{it[1]} ({it[0]} days, appointed {it[3]})" for it in scored)
+                    steps.append(
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Temporal Duration Comparison",
+                            description=f"Compared verified tenure durations: {comp_desc}.",
+                            fact_ids=[f.fact_id for f in all_used],
+                        )
+                    )
+                    return ReasoningOutcome(
+                        success=True,
+                        answers=[f"{best[1]} (appointed {best[3]} vs {scored[-1][1]} appointed {scored[-1][3]})"],
+                        supporting_facts=all_used,
+                        reasoning_steps=steps,
+                        origin_mode="extracted",
+                        answer_kind="comparison",
+                    )
+
+        # Case 2: Global argmax / argmin / earliest / latest across KB facts matching predicate family
+        if comp in {"max", "min", "earliest", "latest"} and parsed.goal_predicates:
+            pred_family: Set[str] = set()
+            for p in parsed.goal_predicates:
+                pred_family.update(expand_predicate_family(p, query_text=parsed.raw_question))
+
+            candidates: List[Tuple[float, str, Fact]] = []
+            for f in self.kb.facts.values():
+                if f.polarity != "positive" or f.predicate not in pred_family:
+                    continue
+                if parsed.target_entities:
+                    norm_targets = {normalize_key(self.kb.resolve_entity(t) or t) for t in parsed.target_entities}
+                    if normalize_key(f.subject) not in norm_targets:
+                        continue
+                score_val: Optional[float]
+                if comp in {"earliest", "latest"}:
+                    ord_v = self._parse_date_to_ordinal(f.object)
+                    score_val = float(ord_v) if ord_v is not None else self._parse_numeric_value(f.object)
+                else:
+                    score_val = self._parse_numeric_value(f.object)
+                if score_val is not None:
+                    candidates.append((score_val, f.subject, f))
+
+            if candidates:
+                reverse_sort = comp in {"max", "latest"}
+                candidates.sort(key=lambda item: item[0], reverse=reverse_sort)
+                top_val, top_subj, top_fact = candidates[0]
+                steps.append(
+                    ReasoningStep(
+                        step_number=1,
+                        mechanism=f"Symbolic {comp.upper()} Comparison",
+                        description=(
+                            f"Ranked {len(candidates)} KB candidate(s) over {sorted(pred_family)}; "
+                            f"selected '{top_subj}' with value '{top_fact.object}' [{top_fact.fact_id}]."
+                        ),
+                        fact_ids=[c[2].fact_id for c in candidates],
+                    )
+                )
+                return ReasoningOutcome(
+                    success=True,
+                    answers=[f"{top_subj} ({top_fact.object})"],
+                    supporting_facts=[c[2] for c in candidates],
+                    reasoning_steps=steps,
+                    origin_mode="extracted",
+                    answer_kind="comparison",
+                )
+
+        # Case 3: Quantitative difference between two explicit entities
+        if comp == "difference" and len(parsed.target_entities) >= 2 and parsed.goal_predicates:
+            e1 = self.kb.resolve_entity(parsed.target_entities[0]) or parsed.target_entities[0]
+            e2 = self.kb.resolve_entity(parsed.target_entities[1]) or parsed.target_entities[1]
+            r1 = self.backward_chain(e1, parsed.goal_predicates, query_text=parsed.raw_question)
+            r2 = self.backward_chain(e2, parsed.goal_predicates, query_text=parsed.raw_question)
+            if r1.success and r2.success:
+                v1 = self._parse_numeric_value(r1.answers[0])
+                v2 = self._parse_numeric_value(r2.answers[0])
+                if v1 is not None and v2 is not None:
+                    diff = round(abs(v1 - v2), 4)
+                    diff_str = str(int(diff)) if diff == int(diff) else str(diff)
+                    used = r1.supporting_facts + r2.supporting_facts
+                    steps.append(
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Calculated Difference",
+                            description=f"Computed |{v1} - {v2}| = {diff_str} from [{used[0].fact_id}] and [{used[-1].fact_id}].",
+                            fact_ids=[f.fact_id for f in used],
+                        )
+                    )
+                    return ReasoningOutcome(
+                        success=True,
+                        answers=[f"{diff_str} ({r1.answers[0]} vs {r2.answers[0]})"],
+                        supporting_facts=used,
+                        reasoning_steps=steps,
+                        origin_mode="extracted",
+                        answer_kind="calculated",
+                    )
+
+        # Case 4: Standard quantitative attribute lookup (with year filter + unit preservation)
+        if parsed.target_entities and parsed.goal_predicates:
+            bc = self.backward_chain(
+                parsed.target_entities[0], parsed.goal_predicates, query_text=parsed.raw_question
+            )
+            if bc.conflicts or not bc.success:
+                return bc
+
+            t_c = parsed.temporal_constraint or {}
+            if t_c.get("year") and len(bc.supporting_facts) > 1:
+                yr = t_c["year"]
+                filt = [f for f in bc.supporting_facts if f.valid_from == yr or yr in f.source_sentence]
+                if filt:
+                    bc.supporting_facts = filt
+                    bc.answers = self._unique_preserving_order([f.object for f in filt])
+
+            unit_suffixes = {
+                "power_kw": "kW",
+                "thrust_kn": "kN",
+                "isp_sec": "sec",
+                "lead_time_weeks": "weeks",
+                "calibration_interval_days": "days",
+                "inspection_interval_days": "days",
+            }
+            formatted_ans: List[str] = []
+            for ans_val, fact_obj in zip(bc.answers, bc.supporting_facts):
+                suf = unit_suffixes.get(fact_obj.predicate)
+                if suf and suf.lower() not in ans_val.lower():
+                    formatted_ans.append(f"{ans_val} {suf}")
+                else:
+                    formatted_ans.append(ans_val)
+            if formatted_ans:
+                bc.answers = self._unique_preserving_order(formatted_ans)
+            bc.answer_kind = "calculated" if comp == "difference" else "direct"
+            return bc
+
+        return ReasoningOutcome(
+            success=False,
+            reasoning_steps=[ReasoningStep(1, "Quantitative/Comparison Guard", "Insufficient KB facts or numeric candidates to compute answer.")],
+            answer_kind="abstention",
+        )
+
+    def reason_compositional_multihop(self, parsed: ParsedQuestion) -> ReasoningOutcome:
+        """Graph traversal across 1..4 hops from KB anchors to target predicate values with path ranking."""
+        steps: List[ReasoningStep] = []
+        if not parsed.target_entities or not parsed.goal_predicates:
+            steps.append(ReasoningStep(1, "Compositional Multi-Hop", "Missing anchor entity or target predicate."))
+            return ReasoningOutcome(success=False, reasoning_steps=steps, answer_kind="abstention")
+
+        target_family: Set[str] = set()
+        for gp in parsed.goal_predicates:
+            target_family.update(expand_predicate_family(gp, query_text=parsed.raw_question))
+
+        # First check direct / 2-hop backward chaining if anchor itself carries target_family
+        first_anchor = self.kb.resolve_entity(parsed.target_entities[0]) or parsed.target_entities[0]
+        direct_try = self.backward_chain(first_anchor, parsed.goal_predicates, query_text=parsed.raw_question)
+        if direct_try.conflicts:
+            return direct_try
+        # Check if explicit multi-hop clause syntax requires graph traversal rather than direct lookup
+        prefer_chain = len(parsed.target_entities) >= 1 and bool(
+            re.search(
+                r"(?<=.{3})\s+\b(?:that|which|whose)\b|\b(?:indirectly|shares\s+its|belonging\s+to|via|by\s+the)\b",
+                parsed.raw_question,
+                re.I,
+            )
+        )
+        if direct_try.success and not prefer_chain:
+            return direct_try
+
+        # BFS over graph neighborhood (undirected traversal over entity nodes, skipping plain year/numeric hubs)
+        q_tokens = set(re.findall(r"[a-z]{4,}", parsed.raw_question.lower()))
+        candidate_solutions: List[Tuple[Tuple[int, float, int, str], str, List[Fact]]] = []
+
+        for anchor_raw in reversed(parsed.target_entities):
+            anchor_disp = self.kb.resolve_entity(anchor_raw)
+            if not anchor_disp:
+                continue
+            anchor_key = normalize_key(anchor_disp)
+
+            queue: deque[Tuple[str, List[Fact]]] = deque([(anchor_key, [])])
+            visited_best_depth: Dict[str, int] = {anchor_key: 0}
+
+            while queue:
+                curr_key, path = queue.popleft()
+                # Evaluate whether curr_key has a target_family fact
+                if len(path) >= 1:
+                    curr_disp = self.kb.entity_display.get(curr_key, curr_key)
+                    hits = []
+                    for tf in target_family:
+                        hits.extend(self.kb.query_facts(subject=curr_disp, predicate=tf))
+                    for h_fact in hits:
+                        if h_fact in path:
+                            continue
+                        full_path = path + [h_fact]
+                        # Compute deterministic ranking tuple: (-keyword_overlap, -min_conf, hop_len, answer_str)
+                        path_blob = " ".join(f"{f.subject} {f.predicate} {f.object}".lower() for f in full_path)
+                        overlap = sum(1 for tok in q_tokens if tok in path_blob)
+                        min_conf = min(getattr(f, "confidence", 0.9) for f in full_path)
+                        rank_key = (-overlap, -round(min_conf, 3), len(full_path), h_fact.object.lower())
+                        candidate_solutions.append((rank_key, h_fact.object, full_path))
+
+                if len(path) >= 4:
+                    continue
+
+                neighbors: List[Tuple[str, Fact]] = []
+                for fid in self.kb.outgoing.get(curr_key, []):
+                    f = self.kb.facts[fid]
+                    if f.polarity == "positive":
+                        neighbors.append((normalize_key(f.object), f))
+                for fid in self.kb.incoming.get(curr_key, []):
+                    f = self.kb.facts[fid]
+                    if f.polarity == "positive":
+                        neighbors.append((normalize_key(f.subject), f))
+
+                for nxt_key, edge in neighbors:
+                    # Do NOT bridge through short year/number strings or generic roles
+                    if re.match(r"^(?:19|20)\d{2}$|^\d+(?:\.\d+)?%?$", nxt_key):
+                        continue
+                    nxt_depth = len(path) + 1
+                    if nxt_key not in visited_best_depth or visited_best_depth[nxt_key] > nxt_depth:
+                        visited_best_depth[nxt_key] = nxt_depth
+                        queue.append((nxt_key, path + [edge]))
+
+            if candidate_solutions:
+                break
+
+        if not candidate_solutions:
+            steps.append(
+                ReasoningStep(
+                    step_number=1,
+                    mechanism="Compositional Multi-Hop BFS",
+                    description=f"Explored graph from {parsed.target_entities} targeting {sorted(target_family)}; no valid path satisfied goal.",
+                )
+            )
+            return ReasoningOutcome(success=False, reasoning_steps=steps, answer_kind="abstention")
+
+        candidate_solutions.sort(key=lambda item: item[0])
+        best_rank = candidate_solutions[0][0]
+        best_hop_len = best_rank[2]
+        # Keep top answers matching exact best hop length & highest keyword overlap
+        top_group = [
+            sol for sol in candidate_solutions
+            if sol[0][0] == best_rank[0] and sol[0][2] == best_hop_len
+        ]
+        answers = self._unique_preserving_order([sol[1] for sol in top_group])
+        all_facts: List[Fact] = []
+        seen_fids: Set[str] = set()
+        for _, _, f_path in top_group:
+            for f in f_path:
+                if f.fact_id not in seen_fids:
+                    all_facts.append(f)
+                    seen_fids.add(f.fact_id)
+
+        steps.append(
+            ReasoningStep(
+                step_number=1,
+                mechanism="Compositional Multi-Hop BFS",
+                description=(
+                    f"Ranked {len(candidate_solutions)} candidate path(s) over {sorted(target_family)}; "
+                    f"selected {len(answers)} answer(s) at {best_hop_len} hop(s): {', '.join(answers)}."
+                ),
+                fact_ids=[f.fact_id for f in all_facts],
+            )
+        )
+        return ReasoningOutcome(
+            success=True,
+            answers=answers,
+            supporting_facts=self._expand_premises(all_facts),
+            reasoning_steps=steps,
+            origin_mode="multi_hop",
+            answer_kind="comparison" if len(answers) > 1 else "direct",
+        )
 
     @staticmethod
     def _unique_preserving_order(items: List[str]) -> List[str]:

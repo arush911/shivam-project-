@@ -1,0 +1,948 @@
+{
+  "evaluation_timestamp_utc": "2026-12-11 19:03:43 UTC",
+  "phase": "Phase 5 - Question Parser and Symbolic Reasoning Improvements",
+  "baseline_reference": "git tag phase-4-extraction-kg",
+  "phase1_fixed_benchmark": {
+    "total_questions": 20,
+    "correct_answers": 20,
+    "incorrect_answers": 0,
+    "overall_accuracy": 1.0,
+    "answerable_questions": 15,
+    "answerable_accuracy": 1.0,
+    "unsupported_or_ambiguous_questions": 5,
+    "abstention_accuracy": 1.0,
+    "multihop_questions": 3,
+    "multihop_accuracy": 1.0,
+    "evidence_validity": 1.0,
+    "extraction_tp": 22,
+    "extraction_fp": 0,
+    "extraction_fn": 0,
+    "extraction_precision": 1.0,
+    "extraction_recall": 1.0,
+    "extraction_f1": 1.0,
+    "qa_precision": 1.0,
+    "qa_recall": 1.0,
+    "qa_f1": 1.0
+  },
+  "capability_suite": {
+    "total_cases": 23,
+    "intent_classification_accuracy": {
+      "correct": 23,
+      "total": 23,
+      "rate": 1.0
+    },
+    "entity_identification_accuracy": {
+      "correct": 22,
+      "total": 23,
+      "rate": 0.9565
+    },
+    "predicate_identification_accuracy": {
+      "correct": 23,
+      "total": 23,
+      "rate": 1.0
+    },
+    "temporal_constraint_accuracy": {
+      "correct": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "quantitative_constraint_accuracy": {
+      "correct": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "negation_detection_accuracy": {
+      "correct": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "comparison_reasoning_accuracy": {
+      "correct": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "negation_handling_accuracy": {
+      "correct": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "conflict_handling_accuracy": {
+      "correct": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "capability_qa_accuracy": {
+      "correct": 23,
+      "total": 23,
+      "rate": 1.0
+    },
+    "unsupported_answers": 0,
+    "latency_ms": {
+      "mean": 0.6785,
+      "median": 0.7211,
+      "p95": 1.3727
+    },
+    "cases": [
+      {
+        "id": "CAP-01",
+        "category": "entity_identification",
+        "intent_predicted": "entity_identification",
+        "intent_expected": "entity_identification",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-02",
+        "category": "attribute_lookup",
+        "intent_predicted": "attribute_lookup",
+        "intent_expected": "attribute_lookup",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-03",
+        "category": "relationship_lookup",
+        "intent_predicted": "relationship_lookup",
+        "intent_expected": "relationship_lookup",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-04",
+        "category": "relationship_lookup",
+        "intent_predicted": "relationship_lookup",
+        "intent_expected": "relationship_lookup",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-05",
+        "category": "multi_hop",
+        "intent_predicted": "multi_hop",
+        "intent_expected": "multi_hop",
+        "status": "Multi-hop derived",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-06",
+        "category": "multi_hop",
+        "intent_predicted": "multi_hop",
+        "intent_expected": "multi_hop",
+        "status": "Inferred",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-07",
+        "category": "multi_hop",
+        "intent_predicted": "multi_hop",
+        "intent_expected": "multi_hop",
+        "status": "Multi-hop derived",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-08",
+        "category": "quantitative",
+        "intent_predicted": "quantitative",
+        "intent_expected": "quantitative",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-09",
+        "category": "table",
+        "intent_predicted": "table",
+        "intent_expected": "table",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-10",
+        "category": "comparison",
+        "intent_predicted": "comparison",
+        "intent_expected": "comparison",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-11",
+        "category": "comparison",
+        "intent_predicted": "comparison",
+        "intent_expected": "comparison",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-12",
+        "category": "temporal",
+        "intent_predicted": "temporal",
+        "intent_expected": "temporal",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-13",
+        "category": "temporal",
+        "intent_predicted": "temporal",
+        "intent_expected": "temporal",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-14",
+        "category": "temporal",
+        "intent_predicted": "comparison",
+        "intent_expected": "comparison",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-15",
+        "category": "negation",
+        "intent_predicted": "negation",
+        "intent_expected": "negation",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-16",
+        "category": "negation",
+        "intent_predicted": "negation",
+        "intent_expected": "negation",
+        "status": "Directly supported",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-17",
+        "category": "conflict",
+        "intent_predicted": "attribute_lookup",
+        "intent_expected": "attribute_lookup",
+        "status": "Conflicting evidence",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-18",
+        "category": "conflict",
+        "intent_predicted": "conflict",
+        "intent_expected": "conflict",
+        "status": "Conflicting evidence",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-19",
+        "category": "ambiguity",
+        "intent_predicted": "ambiguous",
+        "intent_expected": "ambiguous",
+        "status": "Ambiguous query",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-20",
+        "category": "missing_info",
+        "intent_predicted": "missing_or_unanswerable",
+        "intent_expected": "missing_or_unanswerable",
+        "status": "Abstained (Insufficient Evidence)",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-21",
+        "category": "unanswerable",
+        "intent_predicted": "attribute_lookup",
+        "intent_expected": "attribute_lookup",
+        "status": "Abstained (Insufficient Evidence)",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-22",
+        "category": "missing_info",
+        "intent_predicted": "attribute_lookup",
+        "intent_expected": "attribute_lookup",
+        "status": "Abstained (Insufficient Evidence)",
+        "qa_passed": true
+      },
+      {
+        "id": "CAP-23",
+        "category": "relationship_lookup",
+        "intent_predicted": "attribute_lookup",
+        "intent_expected": "attribute_lookup",
+        "status": "Directly supported",
+        "qa_passed": true
+      }
+    ]
+  },
+  "dev_corpus_360": {
+    "phase4_baseline_scoped": {
+      "total_questions": 360,
+      "correct_answers": 94,
+      "qa_accuracy": 0.2611,
+      "exact_match_count": 37,
+      "exact_match_accuracy": 0.1028,
+      "single_hop_accuracy": {
+        "correct": 38,
+        "total": 207,
+        "rate": 0.1836
+      },
+      "multi_hop_accuracy": {
+        "correct": 12,
+        "total": 54,
+        "rate": 0.2222
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 4,
+        "total": 36,
+        "rate": 0.1111
+      },
+      "comparison_accuracy": {
+        "correct": 0,
+        "total": 0,
+        "rate": 0.0
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 5,
+        "total": 28,
+        "rate": 0.1786
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 57,
+        "answerable_responses": 57,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 0,
+        "fn": 240,
+        "tn": 57,
+        "precision": 1.0,
+        "recall": 0.2079
+      },
+      "latency_ms": {
+        "mean": 0.1451,
+        "median": 0.0667,
+        "p95": 0.318
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 5,
+          "total": 17,
+          "accuracy": 0.2941
+        },
+        "conflict": {
+          "correct": 0,
+          "total": 11,
+          "accuracy": 0.0
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 0,
+          "total": 19,
+          "accuracy": 0.0
+        },
+        "multi_hop": {
+          "correct": 12,
+          "total": 35,
+          "accuracy": 0.3429
+        },
+        "quantitative": {
+          "correct": 0,
+          "total": 33,
+          "accuracy": 0.0
+        },
+        "scanned": {
+          "correct": 1,
+          "total": 20,
+          "accuracy": 0.05
+        },
+        "single_hop": {
+          "correct": 37,
+          "total": 113,
+          "accuracy": 0.3274
+        },
+        "table": {
+          "correct": 0,
+          "total": 41,
+          "accuracy": 0.0
+        },
+        "temporal": {
+          "correct": 4,
+          "total": 36,
+          "accuracy": 0.1111
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_upgraded_scoped": {
+      "total_questions": 360,
+      "correct_answers": 291,
+      "qa_accuracy": 0.8083,
+      "exact_match_count": 172,
+      "exact_match_accuracy": 0.4778,
+      "single_hop_accuracy": {
+        "correct": 171,
+        "total": 207,
+        "rate": 0.8261
+      },
+      "multi_hop_accuracy": {
+        "correct": 28,
+        "total": 54,
+        "rate": 0.5185
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 34,
+        "total": 36,
+        "rate": 0.9444
+      },
+      "comparison_accuracy": {
+        "correct": 7,
+        "total": 12,
+        "rate": 0.5833
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 23,
+        "total": 28,
+        "rate": 0.8214
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 243,
+        "answerable_responses": 243,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 0,
+        "fn": 54,
+        "tn": 243,
+        "precision": 1.0,
+        "recall": 0.5385
+      },
+      "latency_ms": {
+        "mean": 1.7324,
+        "median": 0.8878,
+        "p95": 5.9212
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 13,
+          "total": 17,
+          "accuracy": 0.7647
+        },
+        "conflict": {
+          "correct": 10,
+          "total": 11,
+          "accuracy": 0.9091
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 6,
+          "total": 19,
+          "accuracy": 0.3158
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 21,
+          "total": 33,
+          "accuracy": 0.6364
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 97,
+          "total": 113,
+          "accuracy": 0.8584
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 34,
+          "total": 36,
+          "accuracy": 0.9444
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_upgraded_global": {
+      "total_questions": 360,
+      "correct_answers": 284,
+      "qa_accuracy": 0.7889,
+      "exact_match_count": 164,
+      "exact_match_accuracy": 0.4556,
+      "single_hop_accuracy": {
+        "correct": 167,
+        "total": 207,
+        "rate": 0.8068
+      },
+      "multi_hop_accuracy": {
+        "correct": 28,
+        "total": 54,
+        "rate": 0.5185
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 31,
+        "total": 36,
+        "rate": 0.8611
+      },
+      "comparison_accuracy": {
+        "correct": 6,
+        "total": 12,
+        "rate": 0.5
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 23,
+        "total": 28,
+        "rate": 0.8214
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 238,
+        "answerable_responses": 238,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 0,
+        "fn": 59,
+        "tn": 238,
+        "precision": 1.0,
+        "recall": 0.5164
+      },
+      "latency_ms": {
+        "mean": 1.868,
+        "median": 1.7244,
+        "p95": 4.3444
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 13,
+          "total": 17,
+          "accuracy": 0.7647
+        },
+        "conflict": {
+          "correct": 10,
+          "total": 11,
+          "accuracy": 0.9091
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 6,
+          "total": 19,
+          "accuracy": 0.3158
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 20,
+          "total": 33,
+          "accuracy": 0.6061
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 94,
+          "total": 113,
+          "accuracy": 0.8319
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 31,
+          "total": 36,
+          "accuracy": 0.8611
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      }
+    }
+  },
+  "frozen_test_corpus_locked_240": {
+    "phase4_baseline_scoped": {
+      "total_questions": 240,
+      "correct_answers": 56,
+      "qa_accuracy": 0.2333,
+      "exact_match_count": 26,
+      "exact_match_accuracy": 0.1083,
+      "single_hop_accuracy": {
+        "correct": 26,
+        "total": 153,
+        "rate": 0.1699
+      },
+      "multi_hop_accuracy": {
+        "correct": 6,
+        "total": 40,
+        "rate": 0.15
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 3,
+        "total": 14,
+        "rate": 0.2143
+      },
+      "comparison_accuracy": {
+        "correct": 0,
+        "total": 0,
+        "rate": 0.0
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 3,
+        "total": 15,
+        "rate": 0.2
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 36,
+        "answerable_responses": 36,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 171,
+        "tn": 36,
+        "precision": 1.0,
+        "recall": 0.1618
+      },
+      "latency_ms": {
+        "mean": 0.2681,
+        "median": 0.0616,
+        "p95": 0.3076
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 3,
+          "total": 9,
+          "accuracy": 0.3333
+        },
+        "conflict": {
+          "correct": 0,
+          "total": 6,
+          "accuracy": 0.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 0,
+          "total": 19,
+          "accuracy": 0.0
+        },
+        "multi_hop": {
+          "correct": 6,
+          "total": 21,
+          "accuracy": 0.2857
+        },
+        "quantitative": {
+          "correct": 0,
+          "total": 19,
+          "accuracy": 0.0
+        },
+        "scanned": {
+          "correct": 0,
+          "total": 18,
+          "accuracy": 0.0
+        },
+        "single_hop": {
+          "correct": 26,
+          "total": 76,
+          "accuracy": 0.3421
+        },
+        "table": {
+          "correct": 0,
+          "total": 40,
+          "accuracy": 0.0
+        },
+        "temporal": {
+          "correct": 3,
+          "total": 14,
+          "accuracy": 0.2143
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_upgraded_scoped": {
+      "total_questions": 240,
+      "correct_answers": 118,
+      "qa_accuracy": 0.4917,
+      "exact_match_count": 69,
+      "exact_match_accuracy": 0.2875,
+      "single_hop_accuracy": {
+        "correct": 63,
+        "total": 153,
+        "rate": 0.4118
+      },
+      "multi_hop_accuracy": {
+        "correct": 17,
+        "total": 40,
+        "rate": 0.425
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 9,
+        "total": 14,
+        "rate": 0.6429
+      },
+      "comparison_accuracy": {
+        "correct": 1,
+        "total": 10,
+        "rate": 0.1
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 11,
+        "total": 15,
+        "rate": 0.7333
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 102,
+        "answerable_responses": 102,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 105,
+        "tn": 102,
+        "precision": 1.0,
+        "recall": 0.2391
+      },
+      "latency_ms": {
+        "mean": 2.6187,
+        "median": 1.5716,
+        "p95": 3.7732
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 5,
+          "total": 9,
+          "accuracy": 0.5556
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 4,
+          "total": 19,
+          "accuracy": 0.2105
+        },
+        "multi_hop": {
+          "correct": 13,
+          "total": 21,
+          "accuracy": 0.619
+        },
+        "quantitative": {
+          "correct": 3,
+          "total": 19,
+          "accuracy": 0.1579
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 51,
+          "total": 76,
+          "accuracy": 0.6711
+        },
+        "table": {
+          "correct": 1,
+          "total": 40,
+          "accuracy": 0.025
+        },
+        "temporal": {
+          "correct": 9,
+          "total": 14,
+          "accuracy": 0.6429
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_upgraded_global": {
+      "total_questions": 240,
+      "correct_answers": 114,
+      "qa_accuracy": 0.475,
+      "exact_match_count": 59,
+      "exact_match_accuracy": 0.2458,
+      "single_hop_accuracy": {
+        "correct": 61,
+        "total": 153,
+        "rate": 0.3987
+      },
+      "multi_hop_accuracy": {
+        "correct": 17,
+        "total": 40,
+        "rate": 0.425
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 7,
+        "total": 14,
+        "rate": 0.5
+      },
+      "comparison_accuracy": {
+        "correct": 1,
+        "total": 10,
+        "rate": 0.1
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 11,
+        "total": 15,
+        "rate": 0.7333
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 97,
+        "answerable_responses": 97,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 0,
+        "fn": 110,
+        "tn": 97,
+        "precision": 1.0,
+        "recall": 0.2308
+      },
+      "latency_ms": {
+        "mean": 1.3303,
+        "median": 1.3485,
+        "p95": 2.4667
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 5,
+          "total": 9,
+          "accuracy": 0.5556
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 4,
+          "total": 19,
+          "accuracy": 0.2105
+        },
+        "multi_hop": {
+          "correct": 13,
+          "total": 21,
+          "accuracy": 0.619
+        },
+        "quantitative": {
+          "correct": 1,
+          "total": 19,
+          "accuracy": 0.0526
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 51,
+          "total": 76,
+          "accuracy": 0.6711
+        },
+        "table": {
+          "correct": 1,
+          "total": 40,
+          "accuracy": 0.025
+        },
+        "temporal": {
+          "correct": 7,
+          "total": 14,
+          "accuracy": 0.5
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    }
+  }
+}

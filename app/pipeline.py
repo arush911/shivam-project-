@@ -12,6 +12,7 @@ from app.extractor import RuleBasedExtractor
 from app.ingestion import DocumentIngestor
 from app.knowledge_base import KnowledgeBase
 from app.models import AnswerResult, DocumentIngestionResult, Fact
+from app.predicate_registry import get_registry_summary
 from app.question_processor import QuestionProcessor
 from app.reasoning import SymbolicReasoningEngine
 
@@ -291,6 +292,7 @@ class SymbolicQAPipeline:
             ],
             "extraction_rules": self.extractor.get_rule_definitions(),
             "inference_rules": self.engine.get_rule_definitions(),
+            "predicate_registry": get_registry_summary(),
             "question_templates": self.question_processor.get_supported_patterns(),
             "extraction_limitations": self.extractor.EXTRACTION_LIMITATIONS,
             "prohibited_technologies_used": False,

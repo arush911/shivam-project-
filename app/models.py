@@ -185,7 +185,7 @@ class ReasoningStep:
 
 @dataclass
 class ParsedQuestion:
-    """Structured deterministic representation of a user question."""
+    """Structured deterministic representation of a user question (Phase 5 extended)."""
 
     raw_question: str
     question_type: str
@@ -197,6 +197,31 @@ class ParsedQuestion:
     matched_template: str = ""
     is_valid: bool = True
     error_reason: Optional[str] = None
+
+    # Phase 5 structured intent & symbolic constraints
+    intent: str = "entity_identification"
+    subject_entities: List[str] = field(default_factory=list)
+    requested_attribute: Optional[str] = None
+    canonical_predicates: List[str] = field(default_factory=list)
+    temporal_constraint: Optional[Dict[str, Any]] = None
+    quantitative_constraint: Optional[Dict[str, Any]] = None
+    comparison_operator: Optional[str] = None
+    negation: bool = False
+    expected_answer_type: str = "entity"
+    reasoning_type: str = "single_hop"
+    parser_confidence: float = 0.0
+    unresolved_constraints: List[str] = field(default_factory=list)
+    source_scope: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if not self.subject_entities and self.target_entities:
+            self.subject_entities = list(self.target_entities)
+        elif not self.target_entities and self.subject_entities:
+            self.target_entities = list(self.subject_entities)
+        if not self.canonical_predicates and self.goal_predicates:
+            self.canonical_predicates = list(self.goal_predicates)
+        elif not self.goal_predicates and self.canonical_predicates:
+            self.goal_predicates = list(self.canonical_predicates)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

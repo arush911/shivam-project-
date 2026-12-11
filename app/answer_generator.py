@@ -114,7 +114,7 @@ class AnswerGenerator:
                 parsed_question=parsed.to_dict(),
             )
 
-        # 3. Dispatch to Symbolic Reasoning Engine
+        # 3. Dispatch to Symbolic Reasoning Engine (Phase 5 extended routing)
         outcome: ReasoningOutcome
         if parsed.question_type == "connection":
             src = parsed.target_entities[0]
@@ -124,25 +124,51 @@ class AnswerGenerator:
             outcome = self.engine.get_related_entities(parsed.target_entities[0])
         elif parsed.question_type == "multihop_chain":
             outcome = self.engine.traverse_multihop_chain(parsed.target_entities[0], parsed.relation_chain)
+        elif parsed.question_type == "compositional_multihop":
+            outcome = self.engine.reason_compositional_multihop(parsed)
+        elif parsed.reasoning_type == "conflict_check":
+            outcome = self.engine.check_conflicts(parsed)
+        elif parsed.reasoning_type == "negation_check":
+            outcome = self.engine.verify_negation(parsed)
+        elif parsed.reasoning_type in {"comparison", "quantitative"}:
+            outcome = self.engine.reason_comparison_or_quantitative(parsed)
+        elif parsed.reasoning_type == "temporal":
+            outcome = self.engine.reason_temporal(parsed)
         elif parsed.question_type == "type_check":
             outcome = self.engine.backward_chain(
                 subject=parsed.target_entities[0],
-                predicates=["is_a"],
+                predicates=parsed.goal_predicates or ["is_a"],
                 target_object=parsed.secondary_entity,
+                query_text=q_text,
+            )
+        elif not parsed.target_entities or not parsed.goal_predicates or parsed.reasoning_type == "abstention":
+            reason_note = "; ".join(parsed.unresolved_constraints) if parsed.unresolved_constraints else "No matching facts in Knowledge Base."
+            outcome = ReasoningOutcome(
+                success=False,
+                reasoning_steps=[
+                    ReasoningStep(
+                        step_number=1,
+                        mechanism="Evidence Guard",
+                        description=f"Abstained safely prior to inference ({reason_note}).",
+                    )
+                ],
+                answer_kind="abstention",
             )
         else:
             outcome = self.engine.backward_chain(
                 subject=parsed.target_entities[0],
                 predicates=parsed.goal_predicates,
+                query_text=q_text,
             )
 
         # 4. Handle conflict detection
         if outcome.conflicts:
             conflict_desc = "; ".join(c.description for c in outcome.conflicts)
+            prefix = "No — conflicting " if parsed.expected_answer_type == "boolean" else "Conflicting "
             result = AnswerResult(
                 question=q_text,
                 direct_answer=(
-                    f"Conflicting facts found in the Knowledge Base: {conflict_desc}. "
+                    f"{prefix}facts found in the Knowledge Base: {conflict_desc}. "
                     "The system will not arbitrarily choose one value."
                 ),
                 status="Conflicting evidence",
@@ -158,12 +184,18 @@ class AnswerGenerator:
             self._last_answer = result
             return result
 
-        # 5. Handle abstention when evidence is missing
-        if not outcome.success or not outcome.answers:
+        # 5. Handle abstention when evidence is missing (never mark ungrounded answer as answerable)
+        is_self_connection = parsed.question_type == "connection" and outcome.success
+        if not outcome.success or not outcome.answers or (not outcome.supporting_facts and not is_self_connection):
             if parsed.question_type == "type_check":
                 msg = (
                     f"Cannot verify from the document whether '{parsed.target_entities[0]}' "
-                    f"is a type of '{parsed.secondary_entity}'."
+                    f"is associated with '{parsed.secondary_entity}'."
+                )
+            elif parsed.unresolved_constraints:
+                msg = (
+                    "The provided document does not contain sufficient information in the "
+                    f"Knowledge Base to answer this question (unresolved: {', '.join(parsed.unresolved_constraints)})."
                 )
             else:
                 msg = (
@@ -185,18 +217,43 @@ class AnswerGenerator:
             self._last_answer = result
             return result
 
-        # 6. Format grounded answer deterministically
+        # 6. Format grounded answer deterministically (Direct, Inferred, Calculated, Boolean, List, Comparison, Historical)
         if parsed.question_type == "type_check":
-            direct_answer = f"Yes, {parsed.target_entities[0]} is a {parsed.secondary_entity}."
+            if parsed.goal_predicates == ["is_part_of"]:
+                direct_answer = f"Yes, {parsed.target_entities[0]} is part of {parsed.secondary_entity}."
+            else:
+                direct_answer = f"Yes, {parsed.target_entities[0]} is a {parsed.secondary_entity}."
         elif parsed.question_type == "connection":
             direct_answer = f"Connected via: {outcome.answers[0]}"
+        elif parsed.reasoning_type == "conflict_check" and parsed.expected_answer_type == "boolean":
+            direct_answer = f"Yes, consistent across sources: {outcome.answers[0]}."
+        elif parsed.reasoning_type == "negation_check" and parsed.expected_answer_type == "boolean":
+            ans0 = outcome.answers[0]
+            if ans0.startswith(("Yes", "No")):
+                direct_answer = ans0 if ans0.endswith(".") else f"{ans0}."
+            else:
+                direct_answer = f"Yes (negation/prohibition verified): {ans0}."
         elif len(outcome.answers) == 1:
-            direct_answer = f"{outcome.answers[0]}."
+            ans0 = outcome.answers[0]
+            if outcome.supporting_facts:
+                pred0 = outcome.supporting_facts[0].get("predicate", "") if isinstance(outcome.supporting_facts[0], dict) else getattr(outcome.supporting_facts[0], "predicate", "")
+                unit_map = {
+                    "power_kw": "kW",
+                    "thrust_kn": "kN",
+                    "isp_sec": "sec",
+                    "lead_time_weeks": "weeks",
+                    "calibration_interval_days": "days",
+                    "inspection_interval_days": "days",
+                }
+                suf = unit_map.get(pred0)
+                if suf and suf.lower() not in ans0.lower() and not parsed.comparison_operator:
+                    ans0 = f"{ans0} {suf}"
+            direct_answer = ans0 if ans0.endswith(".") else f"{ans0}."
         else:
             direct_answer = ", ".join(outcome.answers) + "."
 
-        # Determine human-readable status
-        if parsed.question_type in {"multihop_chain", "connection"}:
+        # Determine human-readable status (preserving exact AnswerStatus contract)
+        if parsed.question_type in {"multihop_chain", "connection", "compositional_multihop"} or outcome.origin_mode == "multi_hop":
             status = "Multi-hop derived"
         elif outcome.origin_mode in {"inferred", "mixed"}:
             status = "Inferred"

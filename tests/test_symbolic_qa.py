@@ -865,5 +865,151 @@ class TestPhase4ExtractionAndKGUpgrades(unittest.TestCase):
         self.assertEqual(blocks[2]["text"], "Oncology Imaging Lab is part of St. Jude Center.")
 
 
+class TestPhase5QuestionParserAndReasoning(unittest.TestCase):
+    """Phase 5 unit and integration tests for structured QuestionParser, PredicateRegistry, and Reasoning."""
+
+    def _build_demo_kb(self) -> tuple[KnowledgeBase, SymbolicReasoningEngine, QuestionProcessor, AnswerGenerator]:
+        kb = KnowledgeBase()
+        kb.add_facts(
+            [
+                Fact("F1", "Quantum Optics Center", "located_in", "Pune", "QOC is located in Pune.", "d1", "P1", "EXT_LOCATED_IN_1"),
+                Fact("F2", "OpticCore North", "city", "Chandigarh", "OpticCore North | City -> Chandigarh", "d1", "T1", "EXT_TABLE_CELL"),
+                Fact("F3", "Cryo-SNSPD Detector", "created_by", "Dr. Anita Deshmukh", "Created by Dr. Anita Deshmukh.", "d1", "P2", "EXT_CREATED_BY_1"),
+                Fact("F4", "Cryo-SNSPD Detector", "supplied_by", "Photonics Supply Corp", "Supplied by Photonics Supply Corp.", "d1", "P2", "EXT_MANUFACTURED_BY_1"),
+                Fact("F5", "Gamma Vault", "managed_by", "Operations West", "Gamma Vault is managed by Operations West.", "d1", "P3", "EXT_MANAGED_BY"),
+                Fact("F6", "Quantum Optics Center", "inpatient_beds", "120", "Quantum Optics Center has 120 inpatient beds.", "d1", "P3", "EXT_QUANT_INPATIENT_BEDS"),
+                Fact("F7", "Adaptive Mirror Array", "power_kw", "12.5", "AMA | Power -> 12.5", "d1", "T1", "EXT_TABLE_CELL"),
+                Fact("F8", "Cryo-SNSPD Detector", "power_kw", "3.4", "SNSPD | Power -> 3.4", "d1", "T1", "EXT_TABLE_CELL"),
+                Fact("F9", "LaserBench Lab", "calibration_interval_days", "120 days", "LBL cal 120 days.", "d1", "T2", "EXT_QUANT_CAL_INTERVAL"),
+                Fact("F10", "Adaptive Mirror Array", "calibration_interval_days", "45 days", "AMA cal 45 days.", "d1", "T2", "EXT_QUANT_CAL_INTERVAL"),
+                Fact("F11", "Quantum Optics Center", "founded_in", "2014", "QOC founded in 2014.", "d1", "P4", "EXT_FOUNDED_IN_1"),
+                Fact("F12", "Quantum Optics Center", "certified_in", "2018", "QOC certified in 2018.", "d1", "P4", "EXT_TEMPORAL_CERTIFIED"),
+                Fact("F13", "unshielded maintenance", "permits", "open beam alignment", "Unshielded maintenance is not permitted during open beam alignment.", "d1", "P5", "EXT_NEG_PERMITTED", polarity="negative"),
+                Fact("F14", "Cryo-SNSPD Detector", "is_a", "Optical Amplifier", "Cryo-SNSPD Detector is not an Optical Amplifier.", "d1", "P5", "EXT_NEG_COPULA_1", polarity="negative"),
+                Fact("F15", "LaserBench Lab", "is_part_of", "Quantum Optics Center", "LaserBench Lab is part of Quantum Optics Center.", "d1", "P6", "EXT_PART_OF_1"),
+                Fact("F16", "LaserBench Lab", "uses", "Cryo-SNSPD Detector", "LaserBench Lab uses Cryo-SNSPD Detector.", "d1", "P6", "EXT_USES_1"),
+                Fact("F17", "Dr. Ravi Kulkarni", "role", "Director of Optics", "Dr. Ravi Kulkarni serves as Director of Optics.", "d1", "P7", "EXT_SERVES_AS_1"),
+            ]
+        )
+        engine = SymbolicReasoningEngine(kb)
+        engine.run_forward_chaining()
+        qp = QuestionProcessor(kb)
+        ag = AnswerGenerator(engine)
+        return kb, engine, qp, ag
+
+    def test_structured_parsed_question_schema_and_backward_compat(self) -> None:
+        from app.models import ParsedQuestion
+
+        # Legacy positional/keyword construction continues mirroring into subject_entities & canonical_predicates
+        legacy = ParsedQuestion(
+            raw_question="Where is Aster located?",
+            question_type="location",
+            target_entities=["Aster"],
+            goal_predicates=["located_in"],
+        )
+        self.assertEqual(legacy.subject_entities, ["Aster"])
+        self.assertEqual(legacy.canonical_predicates, ["located_in"])
+
+        _, _, qp, _ = self._build_demo_kb()
+        parsed = qp.parse("How many inpatient beds does Quantum Optics Center have?")
+        self.assertEqual(parsed.intent, "quantitative")
+        self.assertIn("Quantum Optics Center", parsed.subject_entities)
+        self.assertIn("inpatient_beds", parsed.canonical_predicates)
+        self.assertIsNotNone(parsed.quantitative_constraint)
+        self.assertGreater(parsed.parser_confidence, 0.5)
+
+    def test_predicate_registry_synonyms_and_strict_boundaries(self) -> None:
+        from app.predicate_registry import are_predicates_compatible
+
+        self.assertTrue(are_predicates_compatible("city", "located_in"))
+        self.assertTrue(are_predicates_compatible("role", "serves_as"))
+        self.assertTrue(are_predicates_compatible("has_quantity", "inpatient_beds", "how many inpatient beds"))
+        self.assertFalse(are_predicates_compatible("has_quantity", "inpatient_beds", "how many staff"))
+        self.assertFalse(are_predicates_compatible("created_by", "supplied_by"))
+        self.assertFalse(are_predicates_compatible("owned_by", "managed_by"))
+
+        _, _, qp, ag = self._build_demo_kb()
+        # city <-> located_in works transparently
+        ans_city = ag.answer(qp.parse("Where is OpticCore North located?"))
+        self.assertTrue(ans_city.answerable)
+        self.assertIn("Chandigarh", ans_city.direct_answer)
+
+        # role <-> serves_as works cleanly without losing director answer
+        ans_role = ag.answer(qp.parse("What is the role of Dr. Ravi Kulkarni?"))
+        self.assertTrue(ans_role.answerable)
+        self.assertIn("Director of Optics", ans_role.direct_answer)
+
+        # created_by NEVER leaks supplier; owned_by NEVER leaks managed_by
+        ans_creator = ag.answer(qp.parse("Who created Cryo-SNSPD Detector?"))
+        self.assertIn("Dr. Anita Deshmukh", ans_creator.direct_answer)
+        self.assertNotIn("Photonics Supply Corp", ans_creator.direct_answer)
+
+        ans_owner = ag.answer(qp.parse("Who is the owner of Gamma Vault?"))
+        self.assertFalse(ans_owner.answerable)
+        self.assertEqual(ans_owner.status, "Abstained (Insufficient Evidence)")
+
+    def test_temporal_filtering_and_ordering_reasoning(self) -> None:
+        _, _, qp, ag = self._build_demo_kb()
+        ans_ord = ag.answer(qp.parse("Was Quantum Optics Center founded before obtaining ISO 17025 certification?"))
+        self.assertTrue(ans_ord.answerable)
+        self.assertIn("Yes", ans_ord.direct_answer)
+        self.assertEqual(len(ans_ord.supporting_facts), 2)
+
+    def test_quantitative_comparison_argmax_and_difference(self) -> None:
+        _, _, qp, ag = self._build_demo_kb()
+        ans_max = ag.answer(qp.parse("Which equipment model has the highest power rating?"))
+        self.assertTrue(ans_max.answerable)
+        self.assertIn("Adaptive Mirror Array", ans_max.direct_answer)
+
+        ans_diff = ag.answer(qp.parse("What is the difference in calibration interval between LaserBench Lab and Adaptive Mirror Array?"))
+        self.assertTrue(ans_diff.answerable)
+        self.assertIn("75", ans_diff.direct_answer)
+
+    def test_compositional_multihop_and_list_aggregation(self) -> None:
+        _, _, qp, ag = self._build_demo_kb()
+        ans_mh = ag.answer(qp.parse("Which vendor supplies the detector used by LaserBench Lab?"))
+        self.assertTrue(ans_mh.answerable)
+        self.assertIn("Photonics Supply Corp", ans_mh.direct_answer)
+
+    def test_negation_verification_without_positive_leakage(self) -> None:
+        _, _, qp, ag = self._build_demo_kb()
+        ans_neg_type = ag.answer(qp.parse("Is Cryo-SNSPD Detector not an Optical Amplifier?"))
+        self.assertTrue(ans_neg_type.answerable)
+        self.assertIn("Yes", ans_neg_type.direct_answer)
+
+        ans_neg_act = ag.answer(qp.parse("What actions are not permitted during unshielded maintenance?"))
+        self.assertTrue(ans_neg_act.answerable)
+        self.assertIn("open beam alignment", ans_neg_act.direct_answer)
+
+    def test_conflict_explanation_and_ambiguity_clarification(self) -> None:
+        kb, engine, qp, ag = self._build_demo_kb()
+        kb.add_fact(Fact("C1", "Beacon Node", "located_in", "Jaipur", "Beacon Node is in Jaipur.", "d2", "P1", "EXT_LOCATED_IN_1"))
+        kb.add_fact(Fact("C2", "Beacon Node", "located_in", "Surat", "Beacon Node is in Surat.", "d3", "P1", "EXT_LOCATED_IN_1"))
+        kb.add_fact(Fact("A1", "OpticCore South", "city", "Kochi", "OpticCore South | City -> Kochi", "d3", "T2", "EXT_TABLE_CELL"))
+
+        ans_conf = ag.answer(qp.parse("Where is Beacon Node located across all documents?"))
+        self.assertFalse(ans_conf.answerable)
+        self.assertEqual(ans_conf.status, "Conflicting evidence")
+
+        ans_amb = ag.answer(qp.parse("Where is OpticCore located?"))
+        self.assertFalse(ans_amb.answerable)
+        self.assertEqual(ans_amb.status, "Ambiguous query")
+
+    def test_unanswerable_abstention_and_transparency_registry(self) -> None:
+        client = TestClient(app)
+        resp_t = client.get("/api/transparency")
+        self.assertEqual(resp_t.status_code, 200)
+        payload = resp_t.json()
+        self.assertIn("predicate_registry", payload)
+        self.assertGreater(len(payload["predicate_registry"]), 30)
+
+        _, _, qp, ag = self._build_demo_kb()
+        parsed_un = qp.parse("What is the annual operating budget of LaserBench Lab?")
+        ans_un = ag.answer(parsed_un)
+        self.assertFalse(ans_un.answerable)
+        self.assertEqual(ans_un.status, "Abstained (Insufficient Evidence)")
+        self.assertEqual(ans_un.supporting_facts, [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
