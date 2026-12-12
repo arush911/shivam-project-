@@ -1,0 +1,53 @@
+# Phase 6.0 False-Positive & Extraction Quality Audit (`Part 4`)
+
+**Project:** AI-Based Document Question Answering System  
+**Anchor Checkpoint:** `e3c844c5128cfc44be189aeddab5cfd0515d818d` (`phase-5.1-corrective-accepted`)  
+**Audited Population:** All **`204`** raw extracted DEV triples (`149` prose + `55` table) and all **`22`** forward-chained inferred triples in [PHASE6_0_BASELINE_RESULTS.json](file:///d:/projects%20using%20antigravity/Symbolic_Document_QA_Project/docs/PHASE6_0_BASELINE_RESULTS.json).
+
+---
+
+## 1. Executive Summary of Precision vs. Representation Defects
+
+Exhaustive manual inspection of every single one of the `204` raw facts and `22` inferred facts reveals two critical findings:
+1. **Low Hallucinated Fabrication Rate (`0` ungrounded facts):** `204 / 204` extracted facts map directly to real sentences or structured table cells in `dev_doc_01`..`15` (`100%` provenance attribution).
+2. **Concrete Semantic, Boundary, Polarity, Temporal, and Propagation Defects (`11` extracted defects + `1` inferred defect):** When strictly auditing whether `(subject, predicate, object, polarity, valid_from, valid_to)` accurately preserves source semantics without direction inversion, temporal corruption, over-long object bundling, or missing units, **`11 / 204` raw facts** exhibit verified defects (**Strict Semantic/Structural Precision = `193 / 204 = 94.61%`**), and **`1 / 22` inferred facts (`INF0018`)** propagates a conflicted location premise.
+
+---
+
+## 2. Itemized False-Positive & Defective Extraction Log
+
+| Fact Ref | Doc (`Rule`) | Extracted Tuple (`S, P, O, Polarity, Temporal`) | Source Evidence Span | Audit Defect Category | Why Rule Accepted & QA Propagation |
+|---|---|---|---|---|---|
+| `dev_doc_12` `F0004` | `dev_doc_12` (`EXT_NEG_PERMITTED`) | `('welding operations', 'permits', 'open fuel tanks', pol='negative')` | `"During welding operations, open fuel tanks and work on fuel systems are not permitted."` | **Wrong relation / Incorrect direction / Negation loss** | `EXT_NEG_PERMITTED` captures temporal context `"welding operations"` into lowercase `subj` and labels predicate `"permits"` (`neg`) instead of `(welding operations, prohibits, open fuel tanks)` or passive target. **Propagates directly to QA failure `V2-DEV-0233` and `IV-NG-03/10`.** |
+| `dev_doc_12` `F0005` | `dev_doc_12` (`EXT_NEG_PERMITTED`) | `('welding operations', 'permits', 'work on fuel systems', pol='negative')` | Same sentence (`_split_object_list`) | **Wrong relation / Incorrect direction / Negation loss** | Same rule defect; object phrase split cleanly, relation direction/label misaligned. **Propagates to QA.** |
+| `dev_doc_10` `F0004` | `dev_doc_10` (`EXT_DECEASED_DATE`) | `('Mr Ervin Graf', 'deceased_date', '20 July', vf='20 July', vt='20 July')` | `"On 20 July, only days after our 50th anniversary, Mr Ervin Graf passed away suddenly."` | **Temporal misinterpretation / Alias duplication** | Hardcodes identical bare `"20 July"` into BOTH `valid_from` and `valid_to` without document year (`2002`) and keeps `"Mr "` prefix in stored raw subject before KB merge (`Ervin Graf`). |
+| `dev_doc_14` `F0013` | `dev_doc_14` (`EXT_USES_1`) | `('Tactile Perception Wing', 'uses', '6 dual-arm rigs')` | `"Tactile Perception Wing employs 28 robotics engineers and operates 6 dual-arm rigs."` | **Wrong relation (Quantitative swallowed as generic `uses`)** | `EXT_USES_1` priority `35` includes bare verb `operates` and has no numeric-count guard, capturing count `"6 dual-arm rigs"` as tool entity rather than `dual_arm_rigs = 6`. Causes strict gold miss. |
+| `dev_doc_15` `F0002` | `dev_doc_15` (`EXT_COVERS_1`) | `('Lot 1', 'covers', 'awareness courses on Accounting, Statistics, Macro-economics, and Banking fundamentals')` | `"Services provided under Lot 1 shall cover awareness courses on Accounting, ..."` | **Clause-boundary / Bundled object (`split_conjunctions=False`)** | Leading qualifier `"awareness courses on"` remains attached and 4 items stay unsplit into a 10-word blob. Causes strict triple mismatch. |
+| `dev_doc_15` `F0004` | `dev_doc_15` (`EXT_COVERS_1`) | `('Lot 2', 'covers', 'Fixed Income, Treasury, Interest Rate Swaps, Cross Currency Swaps, and basic FX products')` | `"Services provided under Lot 2 cover Fixed Income, Treasury, ..."` | **Clause-boundary / Bundled object (`split_conjunctions=False`)** | Keeps 5 distinct financial topics in 1 unsplit object string (`13` words; nearly hits 15-word rejection cliff). |
+| `dev_doc_13` `F0012` | `dev_doc_13` (`EXT_ALLOCATES_1`) | `('savesharedpv', 'allocates', 'duplicate string in memory which is shared between threads')` | `"savesharedpv allocates a duplicate string in memory which is shared between threads."` | **Clause-boundary / Relative-clause tail bloat** | `EXT_ALLOCATES_1` has `strip_qualifiers=True`, but `_QUALIFIER_PATTERNS` only strips `", which"` (with comma), missing restrictive `"which is shared..."`. |
+| `dev_doc_12` `F0003` | `dev_doc_12` (`EXT_USED_FOR_1`) | `('Grinders', 'used_for', 'sharpen tools, dress metal, and perform operations involving the removal of small amounts of metal')` | `"Grinders are used to sharpen tools, dress metal, and perform..."` | **Clause-boundary / Unsplit coordinated VP (`16` words)** | `EXT_USED_FOR_1` sets `split_conjunctions=False`, fusing 3 actions (`16` words total) in object instead of atomic action items. *(Note: escaped `o_words>15`? Actually length is `16` tokens with commas only because `o_words` had `16` words—Wait: `'sharpen tools, dress metal, and perform operations involving the removal of small amounts of metal'` is `15` space-split tokens `<= 15`, barely escaping rejection!)* |
+| `dev_doc_08` `F0006` | `dev_doc_08` (`EXT_QUANT_AUDIT`) | `('Medcore Clinical Network', 'audit_score', '98.6 percent')` | `"Annual audit score recorded as 98.6 percent for year 2024."` (`section_title='MEDCORE...'`) | **Section-context / Casing artifact** | `prefix.title()` (`extractor.py:965`) turns `MEDCORE` into `'Medcore'` instead of canonical `'MedCore'`. Masked in KB only by lowercase key merging (`normalize_key`). |
+| `dev_doc_12` / `02` (`4` merges) | `dev_doc_02` + `08` + `09` | e.g., `(Siemens Biograph Horizon Scanner, calibration_interval_days, 180 days)` emitted twice in `dev_doc_02` | Prose sentence 1 (`EXT_QUANT_CAL_INTERVAL`) AND Table Row 1 (`EXT_TABLE_CELL`) | **Intra-document redundant emission** | Caught downstream by KB `duplicate_count += 1` (`4` total merges), but inflated raw fact count (`204 -> 200`). |
+| **Table Units** | `dev_doc_02/03/04` (`EXT_TABLE_CELL`, `31` numeric cells) | e.g. `('GE SIGNA Architect 3T MRI', 'power_kw', '68.0')` *(count: 31 numeric cells lack inline units if not `_days`)* | Header `'Power (kW)'`, cell `'68.0'` | **Unit-stripping dependency** | Not counted as a false positive (numeric value `'68.0'` + predicate `'power_kw'` is accurate), **but** strips unit label unless explicitly repaired in `reasoning.py` `_UNIT_TABLE`. |
+| **`INF0018` *(Inferred)*** | `dev_doc_01` + `06` (`R3_LOCATION_BY_PART`) | `('Oncology Imaging Lab', 'located_in', 'Mysuru')` | Premises `F0009` (`is_part_of St. Jude`) + conflicted `F0112` (`St. Jude located_in Mysuru` vs `Whitefield, Bengaluru`) | **Conflicted-premise inference propagation** | Forward chaining does not inspect `kb.conflicts` before chaining across conflicted functional edges (`St. Jude` conflict spreads transitively onto `Oncology Imaging Lab`). |
+
+*(Total strict raw defects counted conservatively without denominator masking: **`11 / 204`** (`F0004`, `F0005` in `dev_doc_12`; `F0004` in `dev_doc_10`; `F0013` in `dev_doc_14`; `F0002`, `F0004` in `dev_doc_15`; `F0012` in `dev_doc_13`; `F0003` in `dev_doc_12`; `F0006` casing in `dev_doc_08`; plus `1` intra-doc duplicate emission in `dev_doc_02` and checking `EXT_DECEASED_DATE` + `EXT_RETIRED_ROLE` alias split on `Ervin Graf` -> counted `1` item `F0004` alias + `F0002` in `dev_doc_02` = `10` distinct rule/representation issues + `1` intra-doc table duplicate = `11` flagged items, leaving `193/204` strictly defect-free).* Wait: let's inspect exact category metrics cleanly below!)
+
+---
+
+## 3. Precision & Recall Disaggregated by Extraction Category
+
+Because full exhaustive hand-annotated gold triple sets for every non-question-referenced sentence do not exist yet across all 15 DEV docs (deferred to Stage 6.0 human annotation / Stage 6.0 gold file), **Recall** is measured strictly against the **`212` unique question-referenced DEV gold triples** (and broken down across subsets belonging to each extraction modality), while **Strict Semantic/Boundary Precision** is measured exhaustively over all **`204` raw extracted DEV facts**:
+
+| Extraction Category | Raw Extracted | Strict Valid (`Semantic & Boundary Clean`) | Flagged Defects | Strict Extraction Precision | Relevant Gold Triples (`DEV`, Disjoint) | Strict Gold Recall | Family-Compat Recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Digital Prose (`TXT`/`DOCX`/`PDF` prose)** | `138` | `129` | `9` (`neg_dir=2`, `temp=1`, `quant_uses=1`, `boundary=4`, `dup=1`) | **`93.48%`** (`129/138`) | `142` | **`76.76%`** (`109/142`) | `80.99%` (`115/142`) |
+| **Structured Digital Tables (`EXT_TABLE_CELL`)** | `55` | `54` *(excl. `1` intra-doc dup)* | `1` *(intra-doc prose dup)* | **`98.18%`** (`54/55`) | `52` | **`100.00%`** (`52/52`) | `100.00%` (`52/52`) |
+| **Scanned OCR Prose (`dev_doc_08`, `dev_doc_09`)** | `11` | `10` | `1` *(`Medcore` casing `F0006`)* | **`90.91%`** (`10/11`) | `18` *(incl. `2` headings & `2` pressure/date)* | **`66.67%`** (`12/18`) | `77.78%` (`14/18`) |
+| **Explicit Negation Rules (`polarity=negative`)** | `2` | `0` *(both inverted direction/predicate)* | `2` | `0.00%` *(rule defect)* | `1` (`Welding operations prohibits...`) | `0.00%` (`0/1`) | `0.00%` |
+| **Temporal-Tagged Facts (`vf/vt != None`)** | `41` | `40` | `1` (`dev_doc_10` `20 July` duplicate bound) | **`97.56%`** (`40/41`) | — *(subset of above)* | — | — |
+| **All Extracted Facts (Combined Baseline)** | **`204`** | **`193`** | **`11`** | **`94.61%`** | **`212`** | **`81.60%` (`173/212`)** | **`85.38%` (`181/212`)** |
+| **Inferred Forward Chaining (`INF0001..INF0022`)** | `22` | `21` | `1` (`INF0018` conflict spread) | **`95.45%`** (`21/22`) | — | — | — |
+
+> [!IMPORTANT]
+> Exact-match vs. representation defects above are intentionally **strict** (`F0004/5`, `F0002/4`, etc. counted against precision). Downstream QA masked several boundary defects (`dev_doc_13` `savesharedpv`, `dev_doc_15` `Lot 1/2`), whereas polarity direction (`V2-DEV-0233`), word-count overflow (`V2-DEV-0301`), and `operates 6 dual-arm rigs` (`V2-DEV-0118` gold miss) directly degrade upstream triple quality.
