@@ -43,6 +43,7 @@ class AnswerGenerator:
                 parsed_question=parsed.to_dict(),
                 abstention_reason="unsupported_operation",
                 answer_state="insufficient_evidence",
+                confidence=0.0,
             )
             self._last_answer = result
             return result
@@ -70,6 +71,7 @@ class AnswerGenerator:
                 parsed_question=parsed.to_dict(),
                 abstention_reason="ambiguous_entity",
                 answer_state="ambiguous",
+                confidence=0.0,
             )
             self._last_answer = result
             return result
@@ -164,6 +166,17 @@ class AnswerGenerator:
                 predicates=parsed.goal_predicates,
                 query_text=q_text,
             )
+            if (
+                not outcome.conflicts
+                and parsed.expected_answer_type == "boolean"
+                and parsed.secondary_entity
+                and not parsed.negation
+            ):
+                neg_out = self.engine.verify_negation(parsed)
+                if neg_out.success and neg_out.supporting_facts:
+                    neg_out.answers = [f"No — {neg_out.supporting_facts[0].source_sentence}"]
+                    neg_out.answer_kind = "boolean"
+                    outcome = neg_out
 
         # 4. Handle conflict detection
         if outcome.conflicts:
@@ -186,11 +199,28 @@ class AnswerGenerator:
                 parsed_question=parsed.to_dict(),
                 abstention_reason="conflicting_evidence",
                 answer_state="conflicting",
+                confidence=0.0,
             )
             self._last_answer = result
             return result
 
-        # 5. Handle abstention when evidence is missing (never mark ungrounded answer as answerable)
+        # 5. Defensive D6 filter: reject uncertain or invalid-provenance supporting facts before positive formatting
+        if outcome.supporting_facts:
+            verified_facts = [
+                f for f in outcome.supporting_facts
+                if getattr(f, "uncertainty_status", "certain") == "certain"
+                and getattr(f, "provenance_valid", True)
+            ]
+            if not verified_facts:
+                outcome.supporting_facts = []
+                outcome.answers = []
+                outcome.success = False
+                if not getattr(outcome, "reason_code", None):
+                    outcome.reason_code = "insufficient_evidence"
+            elif len(verified_facts) < len(outcome.supporting_facts):
+                outcome.supporting_facts = verified_facts
+
+        # 6. Handle abstention when evidence is missing (never mark ungrounded answer as answerable)
         is_self_connection = parsed.question_type == "connection" and outcome.success
         if not outcome.success or not outcome.answers or (not outcome.supporting_facts and not is_self_connection):
             if parsed.question_type == "type_check":
@@ -241,6 +271,7 @@ class AnswerGenerator:
                 parsed_question=parsed.to_dict(),
                 abstention_reason=abs_reason,
                 answer_state="insufficient_evidence",
+                confidence=0.0,
             )
             self._last_answer = result
             return result
@@ -295,12 +326,17 @@ class AnswerGenerator:
         extracted_premises = [f for f in outcome.supporting_facts if f.fact_type == "extracted"]
         sentence_pool = extracted_premises if extracted_premises else outcome.supporting_facts
 
+        # Heuristic answer-level certainty bound: minimum over supporting facts (never exceeds weaker premise)
+        supp_dicts = [f.to_dict() for f in outcome.supporting_facts]
+        supp_confs = [float(f.get("confidence", 0.90)) for f in supp_dicts if f.get("confidence") is not None]
+        ans_conf = round(min(supp_confs), 4) if supp_confs else (0.95 if is_self_connection else 0.0)
+
         result = AnswerResult(
             question=q_text,
             direct_answer=direct_answer,
             status=status,
             answerable=True,
-            supporting_facts=[f.to_dict() for f in outcome.supporting_facts],
+            supporting_facts=supp_dicts,
             source_sentences=self._unique([f.source_sentence for f in sentence_pool]),
             document_locations=self._unique([f.location for f in sentence_pool]),
             reasoning_steps=[s.to_dict() for s in outcome.reasoning_steps],
@@ -308,6 +344,7 @@ class AnswerGenerator:
             parsed_question=parsed.to_dict(),
             abstention_reason=None,
             answer_state=getattr(outcome, "answer_state", None) or "fully_answerable",
+            confidence=ans_conf,
         )
         self._last_answer = result
         return result

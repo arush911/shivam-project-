@@ -451,25 +451,37 @@ async function submitQuery(q) {
 function renderAnswerCard(ans) {
   document.getElementById("askResultPanel").classList.remove("hidden");
   document.getElementById("askAnswerText").textContent = ans.direct_answer;
+  const confLabel = ans.confidence != null ? `${(Number(ans.confidence) * 100).toFixed(0)}% (heuristic)` : "—";
+  const reasonPart = ans.abstention_reason ? ` | Reason: ${ans.abstention_reason}` : "";
   document.getElementById("askOriginMeta").textContent =
-    `Fact Origin: ${ans.fact_origin} | Answerable: ${ans.answerable ? "Yes" : "No (Abstained / Clarify)"}`;
+    `Fact Origin: ${ans.fact_origin} | State: ${ans.answer_state || "—"} | Confidence: ${confLabel}${reasonPart}`;
 
   const tag = document.getElementById("askStatusTag");
   tag.outerHTML = `<span id="askStatusTag" class="${statusTagClass(ans.status)}">${esc(ans.status)}</span>`;
 
+  const conflictHtml = (ans.conflicts || []).length
+    ? ans.conflicts
+        .map((c) => `<div class="notice notice-warn mb-sm"><strong>Conflict Detected:</strong> ${esc(c.description)}</div>`)
+        .join("")
+    : "";
+
   const evList = document.getElementById("askEvidenceList");
-  evList.innerHTML = (ans.supporting_facts || []).length
+  const factsHtml = (ans.supporting_facts || []).length
     ? ans.supporting_facts
-        .map(
-          (f) => `<div class="ev-card">
+        .map((f) => {
+          const fConf = f.confidence != null ? `Conf ${(Number(f.confidence) * 100).toFixed(0)}%` : "Conf —";
+          const ocrPart = f.ocr_confidence != null ? ` &middot; OCR ${(Number(f.ocr_confidence) * 100).toFixed(0)}%` : "";
+          const secPart = f.section_context ? ` &middot; Sec: ${esc(f.section_context)}` : "";
+          return `<div class="ev-card">
             <span class="tag ${f.fact_type === "inferred" ? "tag-inf" : "tag-ok"}">${esc(f.fact_type)}</span>
             <code class="mono">[${esc(f.fact_id)}]</code>
             <strong>(${esc(f.subject)}, ${esc(f.predicate)}, ${esc(f.object)})</strong>
-            <div class="muted">Rule: ${esc(f.rule_id)} &middot; ${esc(f.doc_id)} &middot; ${esc(f.location)}</div>
-          </div>`
-        )
+            <div class="muted">Rule: ${esc(f.rule_id)} &middot; ${fConf}${ocrPart}${secPart} &middot; ${esc(f.doc_id)} &middot; ${esc(f.location)}</div>
+          </div>`;
+        })
         .join("")
     : `<div class="muted">No supporting triples found for this query.</div>`;
+  evList.innerHTML = conflictHtml + factsHtml;
 
   const srcList = document.getElementById("askSourceList");
   srcList.innerHTML = (ans.source_sentences || []).length

@@ -196,6 +196,8 @@ class DocumentIngestor:
         cleaned = text.strip()
         if not cleaned or len(cleaned) > 120:
             return False
+        if cleaned.startswith(("-", "*", "•", "–")):
+            return False
         if style_name.lower().startswith("heading"):
             return True
         if (
@@ -207,11 +209,14 @@ class DocumentIngestor:
         if re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z][A-Za-z0-9\s\-&/:,()]+$", cleaned) and not cleaned.endswith("."):
             return True
         words = cleaned.split()
+        _heading_stop = {"of", "and", "in", "on", "for", "to", "with", "at", "by", "from", "the", "a", "an", "&", "-", "/"}
         if (
             1 <= len(words) <= 10
+            and cleaned[0].isupper()
             and not cleaned.endswith((".", "!", "?", ";"))
             and " | " not in cleaned
             and not re.search(r"\b(?:is|are|was|were|has|have|uses|supports|provides|covers|requires|operates)\b", cleaned.lower())
+            and not any(w.islower() and w not in _heading_stop for w in words[:2])
         ):
             return True
         return False
@@ -252,10 +257,16 @@ class DocumentIngestor:
             cleaned_para = para_text.strip()
             if not cleaned_para:
                 continue
-            if explicit_sec:
+            if is_table_row:
+                seg_section: Optional[str] = explicit_sec or "Structured Data Table"
+            elif explicit_sec:
                 current_section = str(explicit_sec)
-            elif not is_table_row and self._is_heading_line(cleaned_para, visual_cls=v_cls, style_name=style_name):
+                seg_section = current_section
+            elif self._is_heading_line(cleaned_para, visual_cls=v_cls, style_name=style_name):
                 current_section = cleaned_para.rstrip(".")
+                seg_section = current_section
+            else:
+                seg_section = current_section
 
             raw_parts.append(cleaned_para)
             sentences = [cleaned_para] if is_table_row else split_sentences_deterministic(cleaned_para)
@@ -280,7 +291,7 @@ class DocumentIngestor:
                         ocr_confidence=ocr_conf,
                         low_confidence_ocr=low_ocr,
                         is_table_row=is_table_row,
-                        section_title=current_section,
+                        section_title=seg_section,
                     )
                 )
 
@@ -409,7 +420,11 @@ class DocumentIngestor:
 
             if len(parsed_rows) >= 2 and len(parsed_rows[0]) >= 2:
                 headers = [h if h else f"Col{i+1}" for i, h in enumerate(parsed_rows[0])]
-                data_rows = parsed_rows[1:]
+                hdr_sig = [h.strip().lower() for h in headers]
+                data_rows = [
+                    r for r in parsed_rows[1:]
+                    if [c.strip().lower() for c in r[: len(headers)]] != hdr_sig
+                ]
                 tables_out.append(
                     {
                         "table_id": f"{doc_id}#table_{t_idx}",
@@ -426,6 +441,7 @@ class DocumentIngestor:
                         "text": " | ".join(headers),
                         "visual_region_class": "Table",
                         "is_table_row": True,
+                        "section_title": "Structured Data Table",
                     }
                 )
                 for row_vals in data_rows:
@@ -437,6 +453,7 @@ class DocumentIngestor:
                             "text": " | ".join(row_vals),
                             "visual_region_class": "Table",
                             "is_table_row": True,
+                            "section_title": "Structured Data Table",
                         }
                     )
             else:
@@ -618,6 +635,10 @@ class DocumentIngestor:
                         ocr_used = True
                         ocr_confs.extend(page_confs)
                         preproc_notes.append({"page": page_num, **pre_meta})
+                        ocr_tbls = self._extract_tables_from_ocr_blocks(
+                            ocr_blocks, doc_id=doc_id, page_num=page_num, table_start_idx=len(tables_out) + 1
+                        )
+                        tables_out.extend(ocr_tbls)
                         extracted_page_blocks.extend(ocr_blocks)
                         warnings.append(
                             f"Page {page_num} had no embedded text layer; extracted text via RapidOCR (ONNX)."
@@ -701,7 +722,11 @@ class DocumentIngestor:
                         # Word-level table extraction prevents character slicing when text nears cell borders
                         word_rows = DocumentIngestor._extract_pdf_table_by_words(fitz_page, tbl, clean_rows)
                         headers = [h if h else f"Col{i+1}" for i, h in enumerate(word_rows[0])]
-                        data_rows = word_rows[1:]
+                        hdr_sig = [h.strip().lower() for h in headers]
+                        data_rows = [
+                            r for r in word_rows[1:]
+                            if [c.strip().lower() for c in r[: len(headers)]] != hdr_sig
+                        ]
                         tables_found.append(
                             {
                                 "table_id": f"{doc_id}#table_{t_idx}",
@@ -718,6 +743,7 @@ class DocumentIngestor:
                                 "visual_confidence": default_vis_conf,
                                 "ocr_extracted": False,
                                 "is_table_row": True,
+                                "section_title": "Structured Data Table",
                             }
                         ]
                         for r_vals in data_rows:
@@ -729,6 +755,7 @@ class DocumentIngestor:
                                     "visual_confidence": default_vis_conf,
                                     "ocr_extracted": False,
                                     "is_table_row": True,
+                                    "section_title": "Structured Data Table",
                                 }
                             )
                         layout_items.append((ty0, tx0, t_blocks))
@@ -1019,6 +1046,7 @@ class DocumentIngestor:
                     "ocr_confidence": b_conf,
                     "low_confidence_ocr": is_low,
                     "is_table_row": bool(b.get("is_table_row", False)),
+                    "section_title": "Structured Data Table" if b.get("is_table_row") else None,
                 }
             )
 
@@ -1028,6 +1056,64 @@ class DocumentIngestor:
                 f"({ocr.config.min_line_confidence:.2f}) flagged and excluded from fact extraction."
             )
         return out_blocks, confs, ocr_res.preprocessing_applied
+
+    @staticmethod
+    def _extract_tables_from_ocr_blocks(
+        ocr_blocks: List[Dict[str, Any]],
+        doc_id: str,
+        page_num: int,
+        table_start_idx: int = 1,
+    ) -> List[Dict[str, Any]]:
+        """Group contiguous OCR multi-column blocks into structured tables and unwrap isolated false gaps."""
+        tables_found: List[Dict[str, Any]] = []
+        t_idx = table_start_idx
+        i = 0
+        n = len(ocr_blocks)
+        while i < n:
+            if not ocr_blocks[i].get("is_table_row"):
+                i += 1
+                continue
+            j = i
+            while j < n and ocr_blocks[j].get("is_table_row"):
+                j += 1
+            group = ocr_blocks[i:j]
+            parsed_rows = [[c.strip() for c in str(b.get("text", "")).split(" | ")] for b in group]
+            if len(group) >= 2 and len(parsed_rows[0]) >= 2:
+                col_n = len(parsed_rows[0])
+                headers = [h if h else f"Col{k+1}" for k, h in enumerate(parsed_rows[0])]
+                hdr_sig = [h.lower() for h in headers]
+                data_rows: List[List[str]] = []
+                for r in parsed_rows[1:]:
+                    if len(r) < 2:
+                        continue
+                    padded = (r + [""] * col_n)[:col_n] if len(r) < col_n else r[:col_n]
+                    if [c.lower() for c in padded] != hdr_sig:
+                        data_rows.append(padded)
+                if data_rows:
+                    confs = [float(b.get("ocr_confidence", 0.0)) for b in group if b.get("ocr_confidence") is not None]
+                    avg_tbl_conf = round(sum(confs) / len(confs), 4) if confs else None
+                    tables_found.append(
+                        {
+                            "table_id": f"{doc_id}#table_{t_idx}",
+                            "page_number": page_num,
+                            "headers": headers,
+                            "rows": data_rows,
+                            "ocr_extracted": True,
+                            "ocr_confidence": avg_tbl_conf,
+                        }
+                    )
+                    t_idx += 1
+                else:
+                    for b in group:
+                        b["is_table_row"] = False
+                        b["section_title"] = None
+            else:
+                for b in group:
+                    b["is_table_row"] = False
+                    b["text"] = str(b.get("text", "")).replace(" | ", " ")
+                    b["section_title"] = None
+            i = j
+        return tables_found
 
     def _parse_image(
         self,
@@ -1104,6 +1190,7 @@ class DocumentIngestor:
             visual_pages.append(page_vis)
 
         # Step 3: Single preprocessed full-page OCR pass mapped cleanly to visual regions
+        tables_out: List[Dict[str, Any]] = []
         if enable_ocr:
             ocr_blocks, ocr_confs, ocr_pre_meta = self._extract_ocr_blocks_with_visual_context(
                 work_img,
@@ -1116,6 +1203,9 @@ class DocumentIngestor:
             preproc_meta.update(ocr_pre_meta)
             if ocr_blocks:
                 ocr_used = True
+                tables_out = self._extract_tables_from_ocr_blocks(
+                    ocr_blocks, doc_id=doc_id, page_num=1, table_start_idx=1
+                )
                 for p_idx, blk in enumerate(ocr_blocks, start=1):
                     blk["paragraph_number"] = p_idx
                     blocks.append(blk)
@@ -1151,6 +1241,7 @@ class DocumentIngestor:
             ocr_avg_confidence=round(sum(ocr_confs) / len(ocr_confs), 4) if ocr_confs else None,
             visual_pages=visual_pages,
             visual_summary=self._summarize_visual_pages(visual_pages),
+            tables=tables_out,
             preprocessing_metadata=preproc_meta,
         )
 

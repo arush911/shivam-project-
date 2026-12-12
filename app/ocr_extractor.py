@@ -627,7 +627,21 @@ class OCRExtractor:
             left = [r for r in items if 0.5 * (r["x1"] + r["x2"]) < best_split_x]
             right = [r for r in items if 0.5 * (r["x1"] + r["x2"]) >= best_split_x]
             if left and right:
-                return cls._sort_column_aware(left, page_width) + cls._sort_column_aware(right, page_width)
+                heights = sorted(r["h"] for r in items)
+                med_h = heights[len(heights) // 2]
+                row_tol = max(8.0, med_h * 0.55)
+                right_cell_like = len(right) >= 2 and all(
+                    len(str(r.get("text", "")).split()) <= 4
+                    and not str(r.get("text", "")).endswith((".", "!", "?"))
+                    and any(abs(r["yc"] - l["yc"]) <= row_tol for l in left)
+                    for r in right
+                )
+                multi_col_left = sum(
+                    1 for r in right if sum(1 for l in left if abs(l["yc"] - r["yc"]) <= row_tol) >= 2
+                ) >= 2
+                has_numeric_col = any(any(ch.isdigit() for ch in str(r.get("text", ""))) for r in right)
+                if not (right_cell_like and (multi_col_left or has_numeric_col)):
+                    return cls._sort_column_aware(left, page_width) + cls._sort_column_aware(right, page_width)
 
         heights = sorted(r["h"] for r in items)
         med_h = heights[len(heights) // 2]

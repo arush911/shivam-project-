@@ -1092,12 +1092,13 @@ class QuestionProcessor:
 
         # Standard & Extended WH single-patterns
         single_patterns: List[Tuple[str, str, List[str], str, str, str]] = [
+            (r"^(?:what|which\s+equipment)\s+(?:is|are|must|should)\s+(?:the\s+)?(.+?)\s+(?:be\s+)?equipped\s+with$", "usage", ["equipped_with"], "What is X equipped with?", "relationship_lookup", "list"),
+            (r"^(?:what|who)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:created|developed|designed|built|authored)\s+by$", "creator", ["created_by"], "What was X created by?", "relationship_lookup", "entity"),
+            (r"^what\s+(?:is|are)\s+(?:the\s+)?(.+?)\s+(?:a\s+)?part\s+of$", "membership", ["is_part_of"], "What is X part of?", "relationship_lookup", "entity"),
             (r"^(?:what|who)\s+(?:is|are)\s+(?:the\s+)?(.+)$", "definition", ["is_a"], "What/Who is X?", "entity_identification", "entity"),
             (r"^where\s+(?:is|are)\s+(?:the\s+)?(.+?)(?:\s+(?:located|situated|based|headquartered))?$", "location", ["located_in", "city"], "Where is X located?", "attribute_lookup", "location"),
             (r"^(?:when|where)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:founded|established|chartered)$", "founded", ["founded_in"], "When/Where was X founded?", "temporal", "year"),
             (r"^who\s+(?:created|developed|designed|built|authored|founded)\s+(?:the\s+)?(.+)$", "creator", ["created_by"], "Who created X?", "relationship_lookup", "entity"),
-            (r"^(?:what|who)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:created|developed|designed|built|authored)\s+by$", "creator", ["created_by"], "What was X created by?", "relationship_lookup", "entity"),
-            (r"^what\s+(?:is|are)\s+(?:the\s+)?(.+?)\s+(?:a\s+)?part\s+of$", "membership", ["is_part_of"], "What is X part of?", "relationship_lookup", "entity"),
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:belong\s+to)$", "membership", ["is_part_of"], "What does X belong to?", "relationship_lookup", "entity"),
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:have|contain|include|comprise|possess)$", "possession", ["has"], "What does X have?", "relationship_lookup", "list"),
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:use|utilize|employ|operate|rely\s+on)$", "usage", ["uses"], "What does X use?", "relationship_lookup", "list"),

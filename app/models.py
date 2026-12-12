@@ -284,6 +284,8 @@ class AnswerResult:
     parsed_question: Optional[Dict[str, Any]] = None
     abstention_reason: Optional[str] = None
     answer_state: str = "insufficient_evidence"
+    confidence: Optional[float] = None
+    confidence_note: str = "Heuristic symbolic score (uncalibrated; bounded <= min supporting premise confidence)."
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

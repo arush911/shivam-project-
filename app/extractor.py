@@ -2522,6 +2522,20 @@ class RuleBasedExtractor:
             rows = tbl.get("rows", [])
             page_num = tbl.get("page_number")
             tbl_id = tbl.get("table_id", f"{doc_id}#table")
+            tbl_ocr_conf = tbl.get("ocr_confidence")
+            if tbl_ocr_conf is not None and float(tbl_ocr_conf) < self.min_ocr_confidence:
+                self.skipped_low_confidence_segments += max(1, len(rows))
+                self.audit_log.append(
+                    {
+                        "segment_id": tbl_id,
+                        "status": "quarantined_low_ocr_table",
+                        "outcome": "REJECTED_LOW_CONFIDENCE",
+                        "ocr_confidence": float(tbl_ocr_conf),
+                    }
+                )
+                continue
+            ocr_mult = float(tbl_ocr_conf) if tbl_ocr_conf is not None else 1.0
+            tbl_conf = round(min(1.0, max(0.0, 0.96 * ocr_mult)), 4)
             if len(headers) < 2:
                 continue
             key_hdr = headers[0]
@@ -2558,8 +2572,9 @@ class RuleBasedExtractor:
                             fact_type="extracted",
                             premise_ids=[],
                             explanation=f"Extracted structured table cell ({subj}, {pred}, {norm_val}) from column '{hdr}'.",
+                            ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
                             polarity="positive",
-                            confidence=0.96,
+                            confidence=tbl_conf,
                             section_context="Structured Data Table",
                             valid_from=v_from,
                             surface_subject=subj,

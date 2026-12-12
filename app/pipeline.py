@@ -207,11 +207,15 @@ class SymbolicQAPipeline:
                 ans = self.answer_generator.answer(parsed)
             else:
                 scoped_kb = KnowledgeBase()
+                scoped_kb.enable_entity_resolution_v2 = self.kb.enable_entity_resolution_v2
+                scoped_kb.enable_conflict_safe_inference = self.kb.enable_conflict_safe_inference
                 scoped_kb.add_facts(self._doc_extracted_facts[doc_id])
                 for alias, canonical in self.kb.alias_to_canonical.items():
                     if normalize_key(canonical) in scoped_kb.entity_display:
-                        scoped_kb.register_alias(alias, scoped_kb.entity_display[normalize_key(canonical)])
-                scoped_engine = SymbolicReasoningEngine(scoped_kb)
+                        scoped_kb.register_alias(alias, scoped_kb.entity_display[normalize_key(canonical)], doc_id=doc_id)
+                scoped_engine = SymbolicReasoningEngine(
+                    scoped_kb, enable_conflict_safe_inference=self.engine.enable_conflict_safe_inference
+                )
                 scoped_engine.run_forward_chaining()
                 scoped_qp = QuestionProcessor(scoped_kb)
                 scoped_ag = AnswerGenerator(scoped_engine)

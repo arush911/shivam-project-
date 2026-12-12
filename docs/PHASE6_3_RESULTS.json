@@ -1,0 +1,969 @@
+{
+  "evaluation_timestamp_utc": "2026-12-12 13:00:20 UTC",
+  "phase": "Phase 6.3 - Integrated System Completion Evaluation",
+  "code_head_during_eval": "4d7a5c96e2228b54f068095da276bf2cbd16a270",
+  "verified_historical_tags": {
+    "phase-1-baseline": "d2f91f8679ee380d5875547d64be3754844d6597",
+    "phase-2-datasets": "723ef5eeb0e09ec85cbfc7221582b308b0349400",
+    "phase-3-ocr-ingestion": "408212114e4cd15b48d9beaf8d4cc58259859ff1",
+    "phase-4-extraction-kg": "2e2acd825fbcfad318cb590f2386ffe286702020",
+    "phase-5-question-reasoning": "937c6830f9c398f4945e800a5afa6d1cf68ee9a9",
+    "phase-5.1-corrective-accepted": "e3c844c5128cfc44be189aeddab5cfd0515d818d",
+    "phase-6.0-audit": "c1760450acf36b8e3fc0761e25d356318db49dc4",
+    "phase-6.1-clause-understanding": "188a3be952fd8eea97ffdf9e34caecd4de65b665",
+    "phase-6.2-accepted": "4d7a5c96e2228b54f068095da276bf2cbd16a270"
+  },
+  "app_sha256": {
+    "app/__init__.py": "7be91cc4ad9730991efae24543fd1a344da602ff502330c41e61be4c350492bb",
+    "app/answer_generator.py": "6cd5e6afd17c933bd1876cb473415a8e1b2830cfd092c405d08c8a8ea4c0d6c1",
+    "app/cli.py": "8f75548a1b47c57a2377a3b15a914d5f50c8e744510d66454189cc4fcd577dbf",
+    "app/evaluation.py": "55b7ab7e098b990ee7b9da71460ffb3905a65b1c5bbbcd8d3ca44e21a0f70efd",
+    "app/extractor.py": "a79126757f90350d18a0caff443fff4e1dafa2df0e612deb308e0bf397897261",
+    "app/ingestion.py": "25ea4ce4ea0980463e20c3624d90b7a09389c683695db4ae784ca923359ca7d6",
+    "app/knowledge_base.py": "077c7c71ef271aab7f4fe862d26a81d3d185a19c2cb26e10824d029a4e6d6f14",
+    "app/main.py": "7c47d2b42083347acfa2df62064db2fb6343550726be90617c350adb9740f4bd",
+    "app/models.py": "e2d313508c6fddc05a48518d8487db3b3cf3ed6edadfaee8fb01c1b604014a0f",
+    "app/ocr_extractor.py": "b3fe80dbc5e304c51f11cb94f24cfbe19b741f724f360e30f28798c9b0164847",
+    "app/pipeline.py": "2ede4d17c993d4006c39d94f49077c6ae965fff35c24d891a719e05bda15c009",
+    "app/predicate_registry.py": "a1b14adc5f8eb1a379b0a039a957c8e748b8679a8ee0ebc619b1d90d4844566f",
+    "app/question_processor.py": "02cffec02f39de41811b22005114f9477c00d9185783d33c8aecae41193bce5f",
+    "app/reasoning.py": "20e69e4e9d7c5d81f78f3f159f5237658dd21774f928d6b090d6f1dbffaf5e8c",
+    "app/visual_document_classifier.py": "d20fff72d62e8751307aaa3bc9b126eb4ebee0ec5d39d1c421f832e4acf460d3"
+  },
+  "compute_environment": {
+    "device": "cpu",
+    "cuda_available": false,
+    "device_name": "CPU",
+    "torch_version": "2.15.0+cpu",
+    "cuda_toolkit_version": null,
+    "ocr_available": true,
+    "cuda_status": "UNTESTED (CPU-only execution)"
+  },
+  "performance_ms": {
+    "dev_15docs_ingestion_and_ocr_ms": 15128.94,
+    "dev_scanned_docs_individual_ms": [
+      7157.44,
+      6484.08
+    ],
+    "dev_extract_and_kb_ms": 107.46,
+    "dev_qa_scoped_latency_ms": {
+      "mean": 3.3824,
+      "median": 0.9754,
+      "p95": 21.4381
+    },
+    "dev_qa_global_latency_ms": {
+      "mean": 14.6322,
+      "median": 18.9213,
+      "p95": 26.8955
+    },
+    "frozen_ingestion_and_kb_ms": 10896.66,
+    "frozen_qa_scoped_latency_ms": {
+      "mean": 2.6648,
+      "median": 1.5305,
+      "p95": 4.125
+    },
+    "total_eval_runtime_ms": 52416.59
+  },
+  "integration_scenarios": {
+    "total_scenarios": 4,
+    "passed_scenarios": 4,
+    "scenarios": [
+      {
+        "scenario": "TXT_MultiSection_Temporal",
+        "format": ".txt",
+        "ingestion_and_kb_ms": 1.28,
+        "qa_ms": 8.0891,
+        "extracted_count": 3,
+        "question": "What does North Wing Lab use?",
+        "direct_answer": "Cryo Pumps.",
+        "answer_state": "fully_answerable",
+        "confidence": 0.93,
+        "section_context": "1. North Wing Operations",
+        "evidence_count": 1,
+        "passed": true
+      },
+      {
+        "scenario": "DOCX_RepeatedHeader_TableQA",
+        "format": ".docx",
+        "ingestion_and_kb_ms": 28.24,
+        "qa_ms": 4.5465,
+        "tables_detected": 1,
+        "table_rows_retained": 2,
+        "question": "What is the power of VX-40 Pump?",
+        "direct_answer": "28.5 kW.",
+        "answer_state": "fully_answerable",
+        "confidence": 0.96,
+        "evidence_count": 1,
+        "passed": true
+      },
+      {
+        "scenario": "PDF_MultiPage_MultiHop_Negation_Conflict_Deletion",
+        "format": ".pdf+.txt",
+        "ingestion_and_kb_ms": 2985.72,
+        "extracted_count": 6,
+        "multihop_before_conflict": {
+          "answer": "Pune.",
+          "confidence": 0.855,
+          "state": "fully_answerable"
+        },
+        "negation_refutation": {
+          "answer": "No \u2014 Nexus Sensor Wing does not use halogen lamps.",
+          "answerable": true,
+          "evidence_count": 1
+        },
+        "multihop_under_conflict": {
+          "answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+          "answerable": false,
+          "state": "insufficient_evidence",
+          "confidence": 0.0
+        },
+        "multihop_after_deletion": {
+          "answer": "Pune.",
+          "answerable": true,
+          "confidence": 0.855
+        },
+        "passed": true
+      },
+      {
+        "scenario": "ScannedImage_ResNet18_OCR_Table_And_MultiHop",
+        "format": ".png",
+        "ingestion_and_kb_ms": 4759.56,
+        "ocr_avg_confidence": 0.8641,
+        "tables_detected": 1,
+        "visual_regions": 3,
+        "multihop_answer": {
+          "answer": "Chennai.",
+          "confidence": 0.7871,
+          "ocr_prop": 0.9206
+        },
+        "ocr_table_answer": {
+          "answer": "19.5 kW.",
+          "confidence": 0.7754,
+          "answerable": true
+        },
+        "passed": true
+      }
+    ]
+  },
+  "determinism": {
+    "extracted_facts_exact": true,
+    "kb_entities_exact": true,
+    "entity_ids_exact": true,
+    "aliases_exact": true,
+    "inferred_facts_exact": true,
+    "conflicts_exact": true,
+    "dev_360_scoped_answers_exact": true,
+    "dev_360_global_answers_exact": true,
+    "dev_360_evidence_state_confidence_exact": true,
+    "capability_122_exact": true,
+    "all_exact": true
+  },
+  "phase62_vs_phase63_comparison": {
+    "phase62_dev_scoped_qa": 298,
+    "phase63_dev_scoped_qa": 298,
+    "phase62_dev_global_qa": 294,
+    "phase63_dev_global_qa": 294,
+    "phase62_dev_gold_strict": 169,
+    "phase63_dev_gold_strict": 169,
+    "phase62_frozen_scoped_qa": 152,
+    "phase63_frozen_scoped_qa": 152
+  },
+  "phase1_fixed_20": {
+    "total_questions": 20,
+    "correct_answers": 20,
+    "incorrect_answers": 0,
+    "overall_accuracy": 1.0,
+    "answerable_questions": 15,
+    "answerable_accuracy": 1.0,
+    "unsupported_or_ambiguous_questions": 5,
+    "abstention_accuracy": 1.0,
+    "multihop_questions": 3,
+    "multihop_accuracy": 1.0,
+    "evidence_validity": 1.0,
+    "extraction_tp": 22,
+    "extraction_fp": 0,
+    "extraction_fn": 0,
+    "extraction_precision": 1.0,
+    "extraction_recall": 1.0,
+    "extraction_f1": 1.0,
+    "qa_precision": 1.0,
+    "qa_recall": 1.0,
+    "qa_f1": 1.0
+  },
+  "capability_122_suite": {
+    "total_cases": 122,
+    "correct": 122,
+    "qa_accuracy": 1.0,
+    "intent_accuracy": {
+      "correct": 110,
+      "total": 122,
+      "rate": 0.9016
+    },
+    "entity_identification_accuracy": {
+      "correct": 108,
+      "total": 108,
+      "rate": 1.0
+    },
+    "predicate_identification_accuracy": {
+      "correct": 106,
+      "total": 106,
+      "rate": 1.0
+    },
+    "evidence_grounded_answer_rate": {
+      "grounded": 82,
+      "answerable_responses": 82,
+      "rate": 1.0
+    },
+    "unsupported_answers": {
+      "count": 0,
+      "total": 122,
+      "rate": 0.0
+    },
+    "abstention_metrics": {
+      "tp": 40,
+      "fp": 0,
+      "fn": 0,
+      "tn": 82,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0,
+      "f1": 1.0,
+      "legacy_p5_swapped_precision": 1.0,
+      "legacy_p5_swapped_recall": 1.0
+    },
+    "latency_ms": {
+      "mean": 0.9756,
+      "median": 1.0488,
+      "p95": 1.547
+    },
+    "category_breakdown": {
+      "comparison": {
+        "correct": 22,
+        "total": 22,
+        "accuracy": 1.0
+      },
+      "conflict_ambiguity": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "missing_insufficient": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "multi_hop": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "negation_polarity": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "quantitative": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "single_hop": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "temporal": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "dev_evaluation": {
+    "extract_and_kb_ms": 107.46,
+    "kb_summary": {
+      "raw_extracted_facts": 231,
+      "kb_extracted_facts": 227,
+      "kb_inferred_facts": 20,
+      "kb_total_facts": 247,
+      "entities": 246,
+      "aliases": 14,
+      "direct_conflicts": 4,
+      "suppressed_conflict_inferences": 2
+    },
+    "confidence_bound_check": {
+      "inferred_checked": 20,
+      "violations": [],
+      "all_inferred_bounded_below_premises": true
+    },
+    "kb_immutable_during_qa": true,
+    "gold_recovery": {
+      "gold_triples_total": 212,
+      "direct_extracted_strict": {
+        "count": 169,
+        "total": 212,
+        "rate": 0.7972
+      },
+      "direct_extracted_predicate_family": {
+        "count": 173,
+        "total": 212,
+        "rate": 0.816
+      },
+      "inferred_only_strict_additional": {
+        "count": 0,
+        "total": 212,
+        "rate": 0.0
+      },
+      "inferred_only_family_additional": {
+        "count": 0,
+        "total": 212,
+        "rate": 0.0
+      },
+      "reasoning_qa_supported": {
+        "count": 182,
+        "total": 212,
+        "rate": 0.8585
+      },
+      "legacy_substring_matcher_strict_for_comparison": {
+        "count": 179,
+        "total": 212,
+        "rate": 0.8443,
+        "inflated_cases": [
+          {
+            "triple": [
+              "Siemens Biograph Horizon Scanner",
+              "calibration_interval_days",
+              "180"
+            ],
+            "linked_qids": [
+              "V2-DEV-0015",
+              "V2-DEV-0044",
+              "V2-DEV-0251",
+              "V2-DEV-0308",
+              "V2-DEV-0327"
+            ]
+          },
+          {
+            "triple": [
+              "GE SIGNA Architect 3T MRI",
+              "calibration_interval_days",
+              "120"
+            ],
+            "linked_qids": [
+              "V2-DEV-0034",
+              "V2-DEV-0325"
+            ]
+          },
+          {
+            "triple": [
+              "Siemens Biograph Horizon Scanner",
+              "calibration_interval_days",
+              "90"
+            ],
+            "linked_qids": [
+              "V2-DEV-0044",
+              "V2-DEV-0251",
+              "V2-DEV-0308",
+              "V2-DEV-0327"
+            ]
+          },
+          {
+            "triple": [
+              "Milling machines",
+              "used_for",
+              "cut gear teeth, slots, or key ways"
+            ],
+            "linked_qids": [
+              "V2-DEV-0141"
+            ]
+          },
+          {
+            "triple": [
+              "Lot 3",
+              "covers",
+              "Derivatives, Treasury, Portfolio Management, Collateral Management, ALM and Pricing courses"
+            ],
+            "linked_qids": [
+              "V2-DEV-0154",
+              "V2-DEV-0301"
+            ]
+          },
+          {
+            "triple": [
+              "Lot 3",
+              "covers",
+              "Liquidity Risk including ILAAP, ALMM, Intraday Liquidity Risk"
+            ],
+            "linked_qids": [
+              "V2-DEV-0156"
+            ]
+          },
+          {
+            "triple": [
+              "Philips Ingenia Ambition CT",
+              "calibration_interval_days",
+              "90"
+            ],
+            "linked_qids": [
+              "V2-DEV-0175"
+            ]
+          },
+          {
+            "triple": [
+              "Hologic 3Dimensions Mammography",
+              "calibration_interval_days",
+              "60"
+            ],
+            "linked_qids": [
+              "V2-DEV-0176",
+              "V2-DEV-0281"
+            ]
+          },
+          {
+            "triple": [
+              "Welding shop",
+              "equipped_with",
+              "proper tables, ventilation, tool storage, and fire prevention and extinguishing equipment"
+            ],
+            "linked_qids": [
+              "V2-DEV-0232"
+            ]
+          },
+          {
+            "triple": [
+              "Welding operations",
+              "prohibits",
+              "open fuel tanks and work on fuel systems"
+            ],
+            "linked_qids": [
+              "V2-DEV-0233"
+            ]
+          }
+        ]
+      }
+    },
+    "dev_qa_scoped": {
+      "total_questions": 360,
+      "correct_answers": 298,
+      "qa_accuracy": 0.8278,
+      "exact_match_count": 175,
+      "exact_match_accuracy": 0.4861,
+      "canonical_comparison_accuracy": {
+        "correct": 9,
+        "total": 10,
+        "rate": 0.9
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 9,
+        "total": 12,
+        "rate": 0.75
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 9,
+        "total": 10,
+        "rate": 0.9
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 250,
+        "answerable_responses": 250,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 1,
+        "total": 360,
+        "rate": 0.0028
+      },
+      "abstention_metrics": {
+        "tp": 62,
+        "fp": 48,
+        "fn": 1,
+        "tn": 249,
+        "precision": 0.5636,
+        "recall": 0.9841,
+        "specificity": 0.8384,
+        "f1": 0.7168,
+        "coverage": 0.6944,
+        "covered_questions": 250,
+        "covered_correct": 236,
+        "covered_accuracy": 0.944
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 14,
+        "conflicting_evidence": 11,
+        "incomplete_reasoning_path": 6,
+        "insufficient_evidence": 24,
+        "missing_entity": 29,
+        "missing_predicate": 20,
+        "unresolved_temporal_constraint": 1,
+        "unsupported_operation": 5
+      },
+      "answer_state_distribution": {
+        "ambiguous": 14,
+        "conflicting": 11,
+        "fully_answerable": 250,
+        "insufficient_evidence": 85
+      },
+      "latency_ms": {
+        "mean": 3.3824,
+        "median": 0.9754,
+        "p95": 21.4381
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 10,
+          "total": 11,
+          "accuracy": 0.9091
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 8,
+          "total": 19,
+          "accuracy": 0.4211
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 24,
+          "total": 33,
+          "accuracy": 0.7273
+        },
+        "scanned": {
+          "correct": 10,
+          "total": 20,
+          "accuracy": 0.5
+        },
+        "single_hop": {
+          "correct": 99,
+          "total": 113,
+          "accuracy": 0.8761
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 32,
+          "total": 36,
+          "accuracy": 0.8889
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      },
+      "failures_count": 62,
+      "failures_reason_summary": {
+        "missing_predicate": 11,
+        "missing_entity": 13,
+        "insufficient_evidence": 14,
+        "null": 14,
+        "unsupported_operation": 3,
+        "incomplete_reasoning_path": 6,
+        "conflicting_evidence": 1
+      }
+    },
+    "dev_qa_global": {
+      "total_questions": 360,
+      "correct_answers": 294,
+      "qa_accuracy": 0.8167,
+      "exact_match_count": 169,
+      "exact_match_accuracy": 0.4694,
+      "canonical_comparison_accuracy": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 8,
+        "total": 12,
+        "rate": 0.6667
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 245,
+        "answerable_responses": 245,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 1,
+        "total": 360,
+        "rate": 0.0028
+      },
+      "abstention_metrics": {
+        "tp": 62,
+        "fp": 53,
+        "fn": 1,
+        "tn": 244,
+        "precision": 0.5391,
+        "recall": 0.9841,
+        "specificity": 0.8215,
+        "f1": 0.6966,
+        "coverage": 0.6806,
+        "covered_questions": 245,
+        "covered_correct": 232,
+        "covered_accuracy": 0.9469
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 15,
+        "conflicting_evidence": 18,
+        "incomplete_reasoning_path": 4,
+        "insufficient_evidence": 22,
+        "missing_entity": 29,
+        "missing_predicate": 20,
+        "unresolved_temporal_constraint": 2,
+        "unsupported_operation": 5
+      },
+      "answer_state_distribution": {
+        "ambiguous": 15,
+        "conflicting": 18,
+        "fully_answerable": 245,
+        "insufficient_evidence": 82
+      },
+      "latency_ms": {
+        "mean": 14.6322,
+        "median": 18.9213,
+        "p95": 26.8955
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 10,
+          "total": 11,
+          "accuracy": 0.9091
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 8,
+          "total": 19,
+          "accuracy": 0.4211
+        },
+        "multi_hop": {
+          "correct": 23,
+          "total": 35,
+          "accuracy": 0.6571
+        },
+        "quantitative": {
+          "correct": 22,
+          "total": 33,
+          "accuracy": 0.6667
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 96,
+          "total": 113,
+          "accuracy": 0.8496
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 30,
+          "total": 36,
+          "accuracy": 0.8333
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      },
+      "failures_count": 66,
+      "failures_reason_summary": {
+        "conflicting_evidence": 8,
+        "missing_predicate": 11,
+        "missing_entity": 13,
+        "insufficient_evidence": 12,
+        "null": 13,
+        "unsupported_operation": 3,
+        "incomplete_reasoning_path": 4,
+        "ambiguous_entity": 1,
+        "unresolved_temporal_constraint": 1
+      }
+    }
+  },
+  "frozen_test_240_longitudinal_aggregate_only": {
+    "disclosure": "Historical holdout run ONCE post-implementation lock for longitudinal aggregate regression verification; zero tuning conducted on frozen examples.",
+    "scoped": {
+      "total_questions": 240,
+      "correct_answers": 152,
+      "qa_accuracy": 0.6333,
+      "exact_match_count": 90,
+      "exact_match_accuracy": 0.375,
+      "canonical_comparison_accuracy": {
+        "correct": 3,
+        "total": 10,
+        "rate": 0.3
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 130,
+        "answerable_responses": 130,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 77,
+        "fn": 0,
+        "tn": 130,
+        "precision": 0.3,
+        "recall": 1.0,
+        "specificity": 0.628,
+        "f1": 0.4615,
+        "coverage": 0.5417,
+        "covered_questions": 130,
+        "covered_correct": 119,
+        "covered_accuracy": 0.9154
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 5,
+        "conflicting_evidence": 6,
+        "incomplete_reasoning_path": 7,
+        "insufficient_evidence": 17,
+        "missing_entity": 22,
+        "missing_predicate": 31,
+        "unresolved_comparison_scope": 5,
+        "unresolved_temporal_constraint": 2,
+        "unsupported_operation": 15
+      },
+      "answer_state_distribution": {
+        "ambiguous": 5,
+        "conflicting": 6,
+        "fully_answerable": 130,
+        "insufficient_evidence": 99
+      },
+      "latency_ms": {
+        "mean": 2.6648,
+        "median": 1.5305,
+        "p95": 4.125
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 15,
+          "total": 21,
+          "accuracy": 0.7143
+        },
+        "quantitative": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 9,
+          "total": 14,
+          "accuracy": 0.6429
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "global": {
+      "total_questions": 240,
+      "correct_answers": 147,
+      "qa_accuracy": 0.6125,
+      "exact_match_count": 80,
+      "exact_match_accuracy": 0.3333,
+      "canonical_comparison_accuracy": {
+        "correct": 3,
+        "total": 10,
+        "rate": 0.3
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 125,
+        "answerable_responses": 125,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 82,
+        "fn": 0,
+        "tn": 125,
+        "precision": 0.287,
+        "recall": 1.0,
+        "specificity": 0.6039,
+        "f1": 0.4459,
+        "coverage": 0.5208,
+        "covered_questions": 125,
+        "covered_correct": 114,
+        "covered_accuracy": 0.912
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 5,
+        "conflicting_evidence": 11,
+        "incomplete_reasoning_path": 7,
+        "insufficient_evidence": 17,
+        "missing_entity": 21,
+        "missing_predicate": 30,
+        "unresolved_comparison_scope": 5,
+        "unresolved_temporal_constraint": 4,
+        "unsupported_operation": 15
+      },
+      "answer_state_distribution": {
+        "ambiguous": 5,
+        "conflicting": 11,
+        "fully_answerable": 125,
+        "insufficient_evidence": 99
+      },
+      "latency_ms": {
+        "mean": 1.5817,
+        "median": 1.5233,
+        "p95": 2.7904
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 14,
+          "total": 21,
+          "accuracy": 0.6667
+        },
+        "quantitative": {
+          "correct": 5,
+          "total": 19,
+          "accuracy": 0.2632
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 7,
+          "total": 14,
+          "accuracy": 0.5
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    }
+  }
+}

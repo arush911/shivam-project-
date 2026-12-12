@@ -156,6 +156,15 @@ class SymbolicReasoningEngine:
         premise2: Fact,
     ) -> Fact:
         doc_ids = sorted({premise1.doc_id, premise2.doc_id})
+        p1_conf = float(getattr(premise1, "confidence", 0.90))
+        p2_conf = float(getattr(premise2, "confidence", 0.90))
+        inf_conf = round(max(0.0, min(p1_conf, p2_conf) * 0.90), 4)
+        ocr_vals = [float(v) for v in (getattr(premise1, "ocr_confidence", None), getattr(premise2, "ocr_confidence", None)) if v is not None]
+        inf_ocr = round(min(ocr_vals), 4) if ocr_vals else None
+        secs = [s for s in (getattr(premise1, "section_context", None), getattr(premise2, "section_context", None)) if s]
+        unique_secs = list(dict.fromkeys(secs))
+        inf_sec = unique_secs[0] if len(unique_secs) == 1 else ("; ".join(unique_secs) if unique_secs else None)
+        p_valid = bool(getattr(premise1, "provenance_valid", True) and getattr(premise2, "provenance_valid", True))
         return Fact(
             fact_id=f"INF_TMP_{premise1.fact_id}_{premise2.fact_id}",
             subject=subject,
@@ -174,6 +183,14 @@ class SymbolicReasoningEngine:
                 f"Derived via {rule_id} from ({premise1.subject}, {premise1.predicate}, {premise1.object}) "
                 f"and ({premise2.subject}, {premise2.predicate}, {premise2.object})."
             ),
+            ocr_confidence=inf_ocr,
+            confidence=inf_conf,
+            section_context=inf_sec,
+            surface_subject=subject,
+            surface_object=obj,
+            voice="inferred",
+            uncertainty_status="certain",
+            provenance_valid=p_valid,
         )
 
     def _exec_transitive_chain(self, pred_first: str, pred_second: str, pred_out: str, rule_id: str) -> List[Fact]:
@@ -497,8 +514,14 @@ class SymbolicReasoningEngine:
                     if self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(f2.fact_id):
                         continue
                     inferred = self._make_inferred_fact(subject, predicate, f2.object, rule_id, f1, f2)
-                    added, fid = self.kb.add_fact(inferred)
-                    stored = self.kb.get_fact(fid) if fid else inferred
+                    t_key = (
+                        normalize_key(inferred.subject),
+                        normalize_key(inferred.predicate),
+                        normalize_key(inferred.object),
+                        inferred.polarity,
+                    )
+                    existing_fid = self.kb.triple_index.get(t_key)
+                    stored = self.kb.get_fact(existing_fid) if existing_fid else inferred
                     if stored is not None:
                         derived_matches.append(stored)
                         steps.append(
