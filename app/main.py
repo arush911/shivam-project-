@@ -87,6 +87,7 @@ def health_check() -> Dict[str, Any]:
         "system": "Hybrid Symbolic Document QA + ResNet-18 Visual Document Understanding",
         "nlp_or_rag_used": False,
         "kb_stats": pipeline.kb.get_stats(),
+        "evidence_stats": pipeline.evidence_repo.get_stats(),
         "device_info": detect_compute_device(),
     }
 
@@ -104,6 +105,7 @@ def get_overview() -> Dict[str, Any]:
         "inferred_facts": kb_stats["inferred_facts"],
         "entity_count": kb_stats["entity_count"],
         "conflict_count": kb_stats["conflict_count"],
+        "evidence_stats": pipeline.evidence_repo.get_stats(),
         "visual_classifications_performed": pipeline.visual_classifications_performed,
         "questions_processed": pipeline.questions_processed,
         "reasoning_engine_status": "Ready (Forward + Backward + BFS)",
@@ -180,7 +182,21 @@ def delete_document(doc_id: str) -> Dict[str, Any]:
     ok = pipeline.delete_document(doc_id)
     if not ok:
         raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
-    return {"deleted": True, "doc_id": doc_id, "kb_stats": pipeline.kb.get_stats()}
+    return {
+        "deleted": True,
+        "doc_id": doc_id,
+        "kb_stats": pipeline.kb.get_stats(),
+        "evidence_stats": pipeline.evidence_repo.get_stats(),
+    }
+
+
+@app.get("/api/evidence")
+def get_evidence_repository(
+    doc_id: Optional[str] = Query(None, description="Filter evidence units by document ID"),
+    unit_type: Optional[str] = Query(None, description="Filter by unit_type (sentence, heading, list_item, table_row, key_value, paragraph)"),
+    limit: int = Query(200, ge=1, le=2000),
+) -> Dict[str, Any]:
+    return pipeline.get_evidence_overview(doc_id=doc_id, unit_type=unit_type, limit=limit)
 
 
 @app.get("/api/kb")

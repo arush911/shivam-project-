@@ -282,6 +282,7 @@ class TestDocumentGroundedQARepairs(unittest.TestCase):
         self.assertEqual(post_del["mode"], "generic")
         for existing_doc in list(api_pipeline.documents.keys()):
             api_pipeline.delete_document(existing_doc)
+        client.post("/api/load-sample", json={"variant": "university", "append": False})
 
     def test_ocr_preprocess_downscales_oversized_scan_within_max_long_side(self) -> None:
         pil_img = Image.fromarray(np.full((3200, 2400, 3), 255, dtype=np.uint8))

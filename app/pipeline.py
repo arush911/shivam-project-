@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 from app.answer_generator import AnswerGenerator
+from app.evidence_repository import EvidenceRepository
 from app.extractor import RuleBasedExtractor
 from app.ingestion import DocumentIngestor
 from app.knowledge_base import KnowledgeBase, normalize_key
@@ -25,6 +26,7 @@ class SymbolicQAPipeline:
         self.ingestor = DocumentIngestor()
         self.extractor = RuleBasedExtractor()
         self.kb = KnowledgeBase()
+        self.evidence_repo = EvidenceRepository()
         self.engine = SymbolicReasoningEngine(self.kb)
         self.question_processor = QuestionProcessor(self.kb)
         self.answer_generator = AnswerGenerator(self.engine)
@@ -118,6 +120,7 @@ class SymbolicQAPipeline:
 
         if not append:
             self.kb.clear()
+            self.evidence_repo.reset()
             self.documents.clear()
             self._doc_extracted_facts.clear()
 
@@ -140,6 +143,7 @@ class SymbolicQAPipeline:
         for alias_short, alias_full in self.extractor.extract_explicit_aliases(ingestion.segments):
             self.kb.register_alias(alias_short, alias_full, doc_id=ingestion.doc_id)
         inferred_facts = self.engine.run_forward_chaining()
+        evidence_units_added = self.evidence_repo.add_document(ingestion, facts=extracted_facts)
 
         self.documents[ingestion.doc_id] = {
             "doc_id": ingestion.doc_id,
@@ -149,6 +153,7 @@ class SymbolicQAPipeline:
             "error": None,
             "warnings": list(ingestion.warnings),
             "extracted_facts": added_extracted,
+            "evidence_units": evidence_units_added,
             "sentence_count": len(ingestion.segments),
             "paragraph_count": ingestion.paragraph_count,
             "page_count": ingestion.page_count,
@@ -164,7 +169,7 @@ class SymbolicQAPipeline:
         }
         self._log_op(
             "Document Ingested",
-            f"{ingestion.filename} ({added_extracted} extracted, {len(inferred_facts)} inferred, {vis_regions} visual regions)",
+            f"{ingestion.filename} ({added_extracted} extracted, {len(inferred_facts)} inferred, {evidence_units_added} evidence units, {vis_regions} visual regions)",
             status="ok",
         )
 
@@ -174,6 +179,8 @@ class SymbolicQAPipeline:
             "extracted_count": added_extracted,
             "raw_extracted_count": len(extracted_facts),
             "inferred_count": len(inferred_facts),
+            "evidence_units_count": evidence_units_added,
+            "evidence_stats": self.evidence_repo.get_stats(),
             "kb_stats": self.kb.get_stats(),
             "warnings": ingestion.warnings,
             "processing_ms": round(elapsed_ms, 2),
@@ -186,6 +193,7 @@ class SymbolicQAPipeline:
 
         self.documents.pop(doc_id, None)
         self._doc_extracted_facts.pop(doc_id, None)
+        self.evidence_repo.remove_document(doc_id)
         self.kb.remove_document(doc_id)
 
         if self.kb.facts:
@@ -230,6 +238,20 @@ class SymbolicQAPipeline:
 
         self._log_op("Question Answered", f"'{question}' -> {ans.status}", status="ok" if ans.answerable else "warn")
         return ans
+
+    def get_evidence_overview(
+        self,
+        doc_id: Optional[str] = None,
+        unit_type: Optional[str] = None,
+        limit: int = 200,
+    ) -> Dict[str, Any]:
+        """Return parallel EvidenceRepository statistics and stored evidence units."""
+        units = self.evidence_repo.get_units(doc_id=doc_id, unit_type=unit_type, include_paragraphs=True)
+        return {
+            "stats": self.evidence_repo.get_stats(doc_id=doc_id),
+            "units": [u.to_dict() for u in units[: max(1, limit)]],
+            "total_matching": len(units),
+        }
 
     def get_reasoning_explorer_data(self) -> Dict[str, Any]:
         """Return forward-chaining derivations, rules, and initial vs inferred facts."""

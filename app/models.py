@@ -44,6 +44,10 @@ class DocumentSegment:
     low_confidence_ocr: bool = False
     is_table_row: bool = False
     section_title: Optional[str] = None
+    bbox: Optional[List[float]] = None
+    char_start: Optional[int] = None
+    char_end: Optional[int] = None
+    unit_kind: str = "sentence"
 
     @property
     def location_label(self) -> str:
@@ -55,6 +59,42 @@ class DocumentSegment:
         data = asdict(self)
         data["location_label"] = self.location_label
         return data
+
+
+@dataclass
+class EvidenceUnit:
+    """Parallel searchable source unit stored independently of structured triple extraction."""
+
+    unit_id: str
+    doc_id: str
+    unit_type: str  # sentence | heading | list_item | table_row | key_value | paragraph
+    text: str
+    normalized_text: str
+    page_number: Optional[int] = None
+    paragraph_number: Optional[int] = None
+    sentence_index: Optional[int] = None
+    section_title: Optional[str] = None
+    parent_heading: Optional[str] = None
+    table_id: Optional[str] = None
+    row_index: Optional[int] = None
+    col_headers: List[str] = field(default_factory=list)
+    cell_values: List[str] = field(default_factory=list)
+    list_id: Optional[str] = None
+    lead_in_context: Optional[str] = None
+    key_label: Optional[str] = None
+    value_text: Optional[str] = None
+    bbox: Optional[List[float]] = None
+    char_start: Optional[int] = None
+    char_end: Optional[int] = None
+    ocr_extracted: bool = False
+    ocr_confidence: Optional[float] = None
+    low_confidence_ocr: bool = False
+    location_label: str = ""
+    linked_fact_ids: List[str] = field(default_factory=list)
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
 @dataclass
@@ -279,13 +319,18 @@ class AnswerResult:
     source_sentences: List[str] = field(default_factory=list)
     document_locations: List[str] = field(default_factory=list)
     reasoning_steps: List[Dict[str, Any]] = field(default_factory=list)
-    fact_origin: str = "none"  # extracted | inferred | mixed | none
+    fact_origin: str = "none"  # extracted | inferred | mixed | evidence | none
     conflicts: List[Dict[str, Any]] = field(default_factory=list)
     parsed_question: Optional[Dict[str, Any]] = None
     abstention_reason: Optional[str] = None
     answer_state: str = "insufficient_evidence"
     confidence: Optional[float] = None
     confidence_note: str = "Heuristic symbolic score (uncalibrated; bounded <= min supporting premise confidence)."
+    answer_type: Optional[str] = None
+    answer_source: str = "none"  # knowledge_graph | evidence_repository | hybrid | none
+    supporting_passages: List[Dict[str, Any]] = field(default_factory=list)
+    uncertainty_status: str = "none"  # certain | tentative_passage | conflicted | ambiguous | insufficient_evidence
+    discrepancy_report: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

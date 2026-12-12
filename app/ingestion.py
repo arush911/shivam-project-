@@ -231,6 +231,7 @@ class DocumentIngestor:
         segments: List[DocumentSegment] = []
         raw_parts: List[str] = []
         current_section: Optional[str] = None
+        cursor = 0
 
         for block in blocks:
             if isinstance(block, dict):
@@ -245,37 +246,64 @@ class DocumentIngestor:
                 is_table_row = bool(block.get("is_table_row", False))
                 explicit_sec = block.get("section_title")
                 style_name = str(block.get("style_name", ""))
+                block_bbox = block.get("bbox")
             elif len(block) == 3:
                 page_num, para_num, para_text = block
-                v_cls, v_conf, ocr_flag, ocr_conf, low_ocr, is_table_row, explicit_sec, style_name = (
-                    None, None, False, None, False, False, None, ""
+                v_cls, v_conf, ocr_flag, ocr_conf, low_ocr, is_table_row, explicit_sec, style_name, block_bbox = (
+                    None, None, False, None, False, False, None, "", None
                 )
             else:
                 page_num, para_num, para_text, v_cls, v_conf, ocr_flag = block
-                ocr_conf, low_ocr, is_table_row, explicit_sec, style_name = None, False, False, None, ""
+                ocr_conf, low_ocr, is_table_row, explicit_sec, style_name, block_bbox = None, False, False, None, "", None
 
             cleaned_para = para_text.strip()
             if not cleaned_para:
                 continue
+            is_heading = False
             if is_table_row:
                 seg_section: Optional[str] = explicit_sec or "Structured Data Table"
             elif explicit_sec:
                 current_section = str(explicit_sec)
                 seg_section = current_section
-            elif self._is_heading_line(cleaned_para, visual_cls=v_cls, style_name=style_name):
+            elif (
+                not re.match(r"^[A-Za-z][A-Za-z0-9\s/&().\-]{1,45}:\s+\S+", cleaned_para)
+                and self._is_heading_line(cleaned_para, visual_cls=v_cls, style_name=style_name)
+            ):
                 current_section = cleaned_para.rstrip(".")
                 seg_section = current_section
+                is_heading = True
             else:
                 seg_section = current_section
 
+            para_start = cursor + (2 if raw_parts else 0)
             raw_parts.append(cleaned_para)
+            cursor = para_start + len(cleaned_para)
             sentences = [cleaned_para] if is_table_row else split_sentences_deterministic(cleaned_para)
+            sent_search_pos = 0
             for idx, sent in enumerate(sentences, start=1):
                 if len(segments) >= self.max_segments:
                     warnings.append(
                         f"Segment limit ({self.max_segments}) reached; remaining sentences were truncated."
                     )
                     return segments, "\n\n".join(raw_parts)
+                found_rel = cleaned_para.find(sent, sent_search_pos)
+                if found_rel < 0:
+                    found_rel = sent_search_pos
+                char_start = para_start + found_rel
+                char_end = char_start + len(sent)
+                sent_search_pos = found_rel + len(sent)
+
+                if is_table_row:
+                    u_kind = "table_row"
+                elif is_heading and idx == 1 and len(sentences) == 1:
+                    u_kind = "heading"
+                elif sent.lstrip().startswith(("-", "*", "•", "–", "▪")) or v_cls == "List item":
+                    u_kind = "list_item"
+                elif re.match(r"^[A-Za-z][A-Za-z0-9\s/&().\-]{1,45}:\s+\S+", sent) and len(sent) <= 180:
+                    u_kind = "key_value"
+                else:
+                    u_kind = "sentence"
+
                 seg_id = f"{doc_id}#p{page_num or 0}_par{para_num}_s{idx}"
                 segments.append(
                     DocumentSegment(
@@ -292,6 +320,10 @@ class DocumentIngestor:
                         low_confidence_ocr=low_ocr,
                         is_table_row=is_table_row,
                         section_title=seg_section,
+                        bbox=list(block_bbox) if isinstance(block_bbox, (list, tuple)) and len(block_bbox) == 4 else None,
+                        char_start=char_start,
+                        char_end=char_end,
+                        unit_kind=u_kind,
                     )
                 )
 
@@ -345,10 +377,23 @@ class DocumentIngestor:
             )
 
         blocks: List[Tuple[Optional[int], int, str]] = []
-        for p_idx, para in enumerate(raw_paragraphs, start=1):
-            # Merge wrapped lines inside a paragraph into spaces while keeping separate sentences intact
-            merged_para = re.sub(r"\s*\n\s*", " ", para).strip()
-            blocks.append((None, p_idx, merged_para))
+        p_idx = 0
+        for para in raw_paragraphs:
+            lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+            has_structured_lines = len(lines) > 1 and any(
+                ln.startswith(("-", "*", "•", "–", "▪"))
+                or re.match(r"^[A-Za-z][A-Za-z0-9\s/&().\-]{1,45}:\s+\S+", ln)
+                for ln in lines
+            )
+            if has_structured_lines:
+                for ln in lines:
+                    p_idx += 1
+                    blocks.append((None, p_idx, ln))
+            else:
+                # Merge wrapped lines inside a prose paragraph into spaces while keeping separate sentences intact
+                p_idx += 1
+                merged_para = re.sub(r"\s*\n\s*", " ", para).strip()
+                blocks.append((None, p_idx, merged_para))
 
         segments, raw_text = self._build_segments_from_blocks(blocks, doc_id, warnings)
         if not segments:
@@ -809,6 +854,7 @@ class DocumentIngestor:
                                 "visual_confidence": default_vis_conf,
                                 "ocr_extracted": False,
                                 "is_table_row": False,
+                                "bbox": [float(bbox_key[0]), float(bbox_key[1]), float(bbox_key[0] + bbox_key[2]), float(bbox_key[1] + bbox_key[3])],
                             }
                         ],
                     )
@@ -1036,6 +1082,16 @@ class DocumentIngestor:
             if is_low:
                 low_cnt += 1
             confs.append(b_conf)
+            matching_lines = [it for it in raw_boxes_for_filter if it["text"] in b_text]
+            if matching_lines:
+                blk_bbox = [
+                    round(min(float(it["x1"]) for it in matching_lines), 1),
+                    round(min(float(it["y1"]) for it in matching_lines), 1),
+                    round(max(float(it["x2"]) for it in matching_lines), 1),
+                    round(max(float(it["y2"]) for it in matching_lines), 1),
+                ]
+            else:
+                blk_bbox = None
             out_blocks.append(
                 {
                     "page_number": page_num,
@@ -1047,6 +1103,7 @@ class DocumentIngestor:
                     "low_confidence_ocr": is_low,
                     "is_table_row": bool(b.get("is_table_row", False)),
                     "section_title": "Structured Data Table" if b.get("is_table_row") else None,
+                    "bbox": blk_bbox,
                 }
             )
 
