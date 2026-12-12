@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from app.answer_generator import AnswerGenerator
 from app.extractor import RuleBasedExtractor
 from app.ingestion import DocumentIngestor
-from app.knowledge_base import KnowledgeBase
+from app.knowledge_base import KnowledgeBase, normalize_key
 from app.models import AnswerResult, DocumentIngestionResult, Fact
 from app.predicate_registry import get_registry_summary
 from app.question_processor import QuestionProcessor
@@ -208,6 +208,9 @@ class SymbolicQAPipeline:
             else:
                 scoped_kb = KnowledgeBase()
                 scoped_kb.add_facts(self._doc_extracted_facts[doc_id])
+                for alias, canonical in self.kb.alias_to_canonical.items():
+                    if normalize_key(canonical) in scoped_kb.entity_display:
+                        scoped_kb.register_alias(alias, scoped_kb.entity_display[normalize_key(canonical)])
                 scoped_engine = SymbolicReasoningEngine(scoped_kb)
                 scoped_engine.run_forward_chaining()
                 scoped_qp = QuestionProcessor(scoped_kb)

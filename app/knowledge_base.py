@@ -299,7 +299,14 @@ class KnowledgeBase:
 
         # Conflict checks across extracted facts (functional value conflicts + polarity conflicts)
         self._check_polarity_conflict(subj_key, pred_key, obj_key)
-        if polarity == "positive" and pred_key in SINGLE_VALUED_PREDICATES:
+        is_scalar_metric = (
+            pred_key in SINGLE_VALUED_PREDICATES
+            or pred_key.endswith((
+                "_tonnes", "_m", "_km", "_kw", "_mw", "_rpm",
+                "_days", "_weeks", "_class", "_score", "_count", "_ratio", "_latency",
+            ))
+        )
+        if polarity == "positive" and is_scalar_metric:
             self._check_conflict(subj_key, pred_key)
 
         return True, fid

@@ -1,0 +1,1485 @@
+{
+  "evaluation_timestamp_utc": "2026-12-12 07:22:48 UTC",
+  "phase": "Phase 5.1 - Validation and Targeted Improvement of Question Parsing & Symbolic Reasoning",
+  "baseline_reference": "git tag phase-5-question-reasoning",
+  "holdout_disclosure": "The 240-question frozen_test_questions split was locked prior to Phase 5 and had already been evaluated once at Phase 5 completion. Phase 5.1 never inspected or tuned against frozen_test_questions; this execution after code lock is reported strictly as a subsequent evaluation of that previously reported holdout, alongside the newly authored 122-case Phase 5.1 suite.",
+  "phase1_fixed_benchmark": {
+    "total_questions": 20,
+    "correct_answers": 20,
+    "incorrect_answers": 0,
+    "overall_accuracy": 1.0,
+    "answerable_questions": 15,
+    "answerable_accuracy": 1.0,
+    "unsupported_or_ambiguous_questions": 5,
+    "abstention_accuracy": 1.0,
+    "multihop_questions": 3,
+    "multihop_accuracy": 1.0,
+    "evidence_validity": 1.0,
+    "extraction_tp": 22,
+    "extraction_fp": 0,
+    "extraction_fn": 0,
+    "extraction_precision": 1.0,
+    "extraction_recall": 1.0,
+    "extraction_f1": 1.0,
+    "qa_precision": 1.0,
+    "qa_recall": 1.0,
+    "qa_f1": 1.0
+  },
+  "phase5_capability_suite_23": {
+    "total_cases": 23,
+    "capability_qa_accuracy": {
+      "correct": 22,
+      "total": 23,
+      "rate": 0.9565
+    },
+    "unsupported_answers": 0,
+    "non_passing_cases": [
+      {
+        "id": "CAP-14",
+        "category": "temporal",
+        "intent_predicted": "comparison",
+        "intent_expected": "comparison",
+        "status": "Abstained (Insufficient Evidence)",
+        "qa_passed": false
+      }
+    ],
+    "phase5_baseline_note": "Phase 5 passed 23/23 only via hardcoded '30 June 2011' tenure cutoff; Phase 5.1 removes that artifact so CAP-14 safely abstains (22/23, 0 unsupported)."
+  },
+  "phase5_1_independent_validation_suite_122": {
+    "phase5_baseline": {
+      "total_cases": 122,
+      "correct": 71,
+      "qa_accuracy": 0.582,
+      "intent_accuracy": {
+        "correct": 84,
+        "total": 122,
+        "rate": 0.6885
+      },
+      "entity_identification_accuracy": {
+        "correct": 103,
+        "total": 108,
+        "rate": 0.9537
+      },
+      "predicate_identification_accuracy": {
+        "correct": 79,
+        "total": 106,
+        "rate": 0.7453
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 60,
+        "answerable_responses": 60,
+        "rate": 1.0
+      },
+      "unsupported_answers": {
+        "count": 5,
+        "total": 122,
+        "rate": 0.041
+      },
+      "abstention_metrics": {
+        "tp": 35,
+        "fp": 27,
+        "fn": 5,
+        "tn": 55,
+        "precision": 0.5645,
+        "recall": 0.875,
+        "specificity": 0.6707,
+        "f1": 0.6863,
+        "legacy_p5_swapped_precision": 0.875,
+        "legacy_p5_swapped_recall": 0.5645
+      },
+      "latency_ms": {
+        "mean": 1.182,
+        "median": 0.9726,
+        "p95": 2.6284
+      },
+      "category_breakdown": {
+        "comparison": {
+          "correct": 2,
+          "total": 22,
+          "accuracy": 0.0909
+        },
+        "conflict_ambiguity": {
+          "correct": 8,
+          "total": 12,
+          "accuracy": 0.6667
+        },
+        "missing_insufficient": {
+          "correct": 14,
+          "total": 16,
+          "accuracy": 0.875
+        },
+        "multi_hop": {
+          "correct": 12,
+          "total": 16,
+          "accuracy": 0.75
+        },
+        "negation_polarity": {
+          "correct": 8,
+          "total": 12,
+          "accuracy": 0.6667
+        },
+        "quantitative": {
+          "correct": 5,
+          "total": 16,
+          "accuracy": 0.3125
+        },
+        "single_hop": {
+          "correct": 14,
+          "total": 16,
+          "accuracy": 0.875
+        },
+        "temporal": {
+          "correct": 8,
+          "total": 12,
+          "accuracy": 0.6667
+        }
+      },
+      "failed_case_ids": [
+        "P51-SH-03",
+        "P51-SH-13",
+        "P51-MH-04",
+        "P51-MH-09",
+        "P51-MH-10",
+        "P51-MH-15",
+        "P51-QN-01",
+        "P51-QN-04",
+        "P51-QN-05",
+        "P51-QN-07",
+        "P51-QN-08",
+        "P51-QN-09",
+        "P51-QN-11",
+        "P51-QN-12",
+        "P51-QN-13",
+        "P51-QN-14",
+        "P51-QN-16",
+        "P51-CM-01",
+        "P51-CM-02",
+        "P51-CM-03",
+        "P51-CM-04",
+        "P51-CM-05",
+        "P51-CM-06",
+        "P51-CM-07",
+        "P51-CM-08",
+        "P51-CM-09",
+        "P51-CM-10",
+        "P51-CM-11",
+        "P51-CM-12",
+        "P51-CM-13",
+        "P51-CM-15",
+        "P51-CM-16",
+        "P51-CM-17",
+        "P51-CM-18",
+        "P51-CM-19",
+        "P51-CM-20",
+        "P51-CM-21",
+        "P51-TM-02",
+        "P51-TM-06",
+        "P51-TM-08",
+        "P51-TM-09",
+        "P51-NG-05",
+        "P51-NG-07",
+        "P51-NG-09",
+        "P51-NG-11",
+        "P51-CA-03",
+        "P51-CA-05",
+        "P51-CA-07",
+        "P51-CA-12",
+        "P51-MI-09",
+        "P51-MI-15"
+      ]
+    },
+    "phase5_1_upgraded": {
+      "total_cases": 122,
+      "correct": 122,
+      "qa_accuracy": 1.0,
+      "intent_accuracy": {
+        "correct": 109,
+        "total": 122,
+        "rate": 0.8934
+      },
+      "entity_identification_accuracy": {
+        "correct": 108,
+        "total": 108,
+        "rate": 1.0
+      },
+      "predicate_identification_accuracy": {
+        "correct": 106,
+        "total": 106,
+        "rate": 1.0
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 82,
+        "answerable_responses": 82,
+        "rate": 1.0
+      },
+      "unsupported_answers": {
+        "count": 0,
+        "total": 122,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 0,
+        "tn": 82,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "legacy_p5_swapped_precision": 1.0,
+        "legacy_p5_swapped_recall": 1.0
+      },
+      "latency_ms": {
+        "mean": 0.9233,
+        "median": 0.854,
+        "p95": 1.9675
+      },
+      "category_breakdown": {
+        "comparison": {
+          "correct": 22,
+          "total": 22,
+          "accuracy": 1.0
+        },
+        "conflict_ambiguity": {
+          "correct": 12,
+          "total": 12,
+          "accuracy": 1.0
+        },
+        "missing_insufficient": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        },
+        "multi_hop": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        },
+        "negation_polarity": {
+          "correct": 12,
+          "total": 12,
+          "accuracy": 1.0
+        },
+        "quantitative": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        },
+        "single_hop": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 12,
+          "total": 12,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "failed_case_ids": []
+  },
+  "dev_corpus_360": {
+    "phase5_1_scoped": {
+      "total_questions": 360,
+      "correct_answers": 291,
+      "qa_accuracy": 0.8083,
+      "exact_match_count": 165,
+      "exact_match_accuracy": 0.4583,
+      "single_hop_accuracy": {
+        "correct": 169,
+        "total": 207,
+        "rate": 0.8164
+      },
+      "multi_hop_accuracy": {
+        "correct": 29,
+        "total": 54,
+        "rate": 0.537
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 30,
+        "total": 36,
+        "rate": 0.8333
+      },
+      "comparison_accuracy": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 28,
+        "total": 28,
+        "rate": 1.0
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 240,
+        "answerable_responses": 240,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 57,
+        "fn": 0,
+        "tn": 240,
+        "precision": 0.525,
+        "recall": 1.0,
+        "specificity": 0.8081,
+        "f1": 0.6885,
+        "legacy_p5_swapped_precision": 1.0,
+        "legacy_p5_swapped_recall": 0.525
+      },
+      "latency_ms": {
+        "mean": 13.8128,
+        "median": 8.2426,
+        "p95": 37.5862
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 11,
+          "total": 11,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 22,
+          "total": 33,
+          "accuracy": 0.6667
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 94,
+          "total": 113,
+          "accuracy": 0.8319
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 30,
+          "total": 36,
+          "accuracy": 0.8333
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_1_global": {
+      "total_questions": 360,
+      "correct_answers": 291,
+      "qa_accuracy": 0.8083,
+      "exact_match_count": 165,
+      "exact_match_accuracy": 0.4583,
+      "single_hop_accuracy": {
+        "correct": 169,
+        "total": 207,
+        "rate": 0.8164
+      },
+      "multi_hop_accuracy": {
+        "correct": 29,
+        "total": 54,
+        "rate": 0.537
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 30,
+        "total": 36,
+        "rate": 0.8333
+      },
+      "comparison_accuracy": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 28,
+        "total": 28,
+        "rate": 1.0
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 240,
+        "answerable_responses": 240,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 57,
+        "fn": 0,
+        "tn": 240,
+        "precision": 0.525,
+        "recall": 1.0,
+        "specificity": 0.8081,
+        "f1": 0.6885,
+        "legacy_p5_swapped_precision": 1.0,
+        "legacy_p5_swapped_recall": 0.525
+      },
+      "latency_ms": {
+        "mean": 12.764,
+        "median": 7.9106,
+        "p95": 32.4073
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 11,
+          "total": 11,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 22,
+          "total": 33,
+          "accuracy": 0.6667
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 94,
+          "total": 113,
+          "accuracy": 0.8319
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 30,
+          "total": 36,
+          "accuracy": 0.8333
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "dev_scoped_failures_count": 69,
+    "dev_scoped_failures_sample": [
+      {
+        "id": "V2-DEV-0003",
+        "category": "single_hop",
+        "question": "Where is St. Jude Diagnostics Center located?",
+        "expected_answer": "Whitefield, Bengaluru",
+        "expected_answerable": true,
+        "actual_answer": "Conflicting facts found in the Knowledge Base: Conflicting 'located_in' assertions for 'St. Jude Diagnostics Center': 'Whitefield, Bengaluru' (F0008 @ dev_doc_01_medcore_network.txt), 'Mysuru' (F0112 @ dev_doc_06_medcore_audit_conflict.txt). The system will not arbitrarily choose one value.",
+        "actual_status": "Conflicting evidence",
+        "actual_answerable": false,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "St. Jude Diagnostics Center"
+        ],
+        "parsed_predicates": [
+          "located_in",
+          "city",
+          "situated_in",
+          "based_in",
+          "headquartered_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0015",
+        "category": "single_hop",
+        "question": "What calibration interval does Siemens Biograph Horizon Scanner enforce?",
+        "expected_answer": "180 days",
+        "expected_answerable": true,
+        "actual_answer": "Conflicting facts found in the Knowledge Base: Conflicting 'calibration_interval_days' assertions for 'Siemens Biograph Horizon Scanner': '180 days' (F0021 @ dev_doc_02_medcore_equipment.docx), '90 days' (F0111 @ dev_doc_06_medcore_audit_conflict.txt). The system will not arbitrarily choose one value.",
+        "actual_status": "Conflicting evidence",
+        "actual_answerable": false,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Siemens Biograph Horizon Scanner"
+        ],
+        "parsed_predicates": [
+          "calibration_interval_days",
+          "inspection_interval_days",
+          "inspection_interval"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0017",
+        "category": "temporal",
+        "question": "In what year did MedCore Clinical Network achieve ISO 13485 certification?",
+        "expected_answer": "2019",
+        "expected_answerable": true,
+        "actual_answer": "Conflicting facts found in the Knowledge Base: Conflicting 'certified_in' assertions for 'MedCore Clinical Network': '2019' (F0020 @ dev_doc_01_medcore_network.txt), '2021' (F0110 @ dev_doc_06_medcore_audit_conflict.txt). The system will not arbitrarily choose one value.",
+        "actual_status": "Conflicting evidence",
+        "actual_answerable": false,
+        "parsed_intent": "temporal",
+        "parsed_entities": [
+          "MedCore Clinical Network"
+        ],
+        "parsed_predicates": [
+          "certified_in",
+          "recognized_in",
+          "accredited_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0018",
+        "category": "quantitative",
+        "question": "How many inpatient beds does MedCore Clinical Network have?",
+        "expected_answer": "420",
+        "expected_answerable": true,
+        "actual_answer": "Conflicting facts found in the Knowledge Base: Conflicting 'inpatient_beds' assertions for 'MedCore Clinical Network': '420' (F0004 @ dev_doc_01_medcore_network.txt), '380' (F0109 @ dev_doc_06_medcore_audit_conflict.txt). The system will not arbitrarily choose one value.",
+        "actual_status": "Conflicting evidence",
+        "actual_answerable": false,
+        "parsed_intent": "quantitative",
+        "parsed_entities": [
+          "MedCore Clinical Network"
+        ],
+        "parsed_predicates": [
+          "inpatient_beds",
+          "has_quantity",
+          "has",
+          "contains",
+          "includes"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0020",
+        "category": "quantitative",
+        "question": "How many primary diagnostic modalities does Oncology Imaging Lab maintain?",
+        "expected_answer": "three",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "quantitative",
+        "parsed_entities": [
+          "Oncology Imaging Lab"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0038",
+        "category": "multi_doc",
+        "question": "Which city houses the Phillips Ingenia Ambition CT system?",
+        "expected_answer": "Whitefield, Bengaluru",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [
+          "located_in",
+          "city",
+          "situated_in",
+          "based_in",
+          "headquartered_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0039",
+        "category": "multi_doc",
+        "question": "Which repository stores telemetry from Siemens Biograph Horizon Scanner and what encryption does it use?",
+        "expected_answer": "DICOM Archive Server; AES-256 Storage Encryption",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Siemens Biograph Horizon Scanner"
+        ],
+        "parsed_predicates": [
+          "uses",
+          "utilizes",
+          "operates_instrument"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0055",
+        "category": "scanned",
+        "question": "What annual audit score was recorded in the scanned MedCore certificate?",
+        "expected_answer": "98.6 percent",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [
+          "audit_score",
+          "audit_year",
+          "audits"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0086",
+        "category": "multi_doc",
+        "question": "Which suppliers in the registry build components for testbeds located in Hyderabad?",
+        "expected_answer": "Deccan Precision Metallurgy; Bharat Vacuum Alloys; Kaveri Superalloys Ltd.; Indus Ceramic Systems",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "table",
+        "parsed_entities": [
+          "Hyderabad"
+        ],
+        "parsed_predicates": [
+          "supplied_by",
+          "supplier",
+          "vendor",
+          "located_in",
+          "city",
+          "situated_in",
+          "based_in",
+          "headquartered_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0087",
+        "category": "multi_doc",
+        "question": "Which engine propellants are tested at the facility that uses Boron Nitride Discharge Channel?",
+        "expected_answer": "Xenon Plasma",
+        "expected_answerable": true,
+        "actual_answer": "2022, LOX / Methane.",
+        "actual_status": "Multi-hop derived",
+        "actual_answerable": true,
+        "parsed_intent": "multi_hop",
+        "parsed_entities": [
+          "Boron Nitride Discharge Channel"
+        ],
+        "parsed_predicates": [
+          "test_facility",
+          "propellant",
+          "test_year"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0088",
+        "category": "multi_doc",
+        "question": "What inspection period applies to the spectrometer used at AeroVanguard Propulsion Systems Cryogenic Valve Testbed?",
+        "expected_answer": "45 days",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [
+          "AeroVanguard Propulsion Systems"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0092",
+        "category": "scanned",
+        "question": "What chamber pressure was verified in the degraded inspection scan?",
+        "expected_answer": "0.00012 Torr",
+        "expected_answerable": true,
+        "actual_answer": "Insufficient information / unsupported question structure: Question structure did not match any supported deterministic symbolic question rule.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0093",
+        "category": "scanned",
+        "question": "When was chamber pressure verified in the degraded inspection scan?",
+        "expected_answer": "14 March 2024",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb, predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0128",
+        "category": "temporal",
+        "question": "Which year marked the 50th anniversary year of business for Stockland?",
+        "expected_answer": "2002",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [
+          "Stockland Trust Group"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0129",
+        "category": "single_hop",
+        "question": "Which trusts did Stockland Trust Group acquire prior to 2002?",
+        "expected_answer": "Flinders, Advance and Australian Commercial Property Trusts",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "temporal",
+        "parsed_entities": [
+          "Stockland Trust Group"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0136",
+        "category": "single_hop",
+        "question": "What executive role does Mr Brand hold at ING?",
+        "expected_answer": "Global Head of ING Real Estate Development",
+        "expected_answerable": true,
+        "actual_answer": "Non-Independent Director.",
+        "actual_status": "Directly supported",
+        "actual_answerable": true,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Hein Brand"
+        ],
+        "parsed_predicates": [
+          "serves_as",
+          "role"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0137",
+        "category": "single_hop",
+        "question": "What role does Mr Easson hold at EG Property Group?",
+        "expected_answer": "co-founder and Executive Chairman",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [
+          "serves_as",
+          "role"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0143",
+        "category": "quantitative",
+        "question": "What minimum distance must aircraft maintain from welding operations?",
+        "expected_answer": "35 feet",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "quantitative",
+        "parsed_entities": [
+          "welding operations"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0144",
+        "category": "quantitative",
+        "question": "What minimum fire extinguishing rating is required in the immediate welding area?",
+        "expected_answer": "20B (with 80B backup)",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb, predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0145",
+        "category": "quantitative",
+        "question": "What fraction of the grinding wheel diameter should grinding wheel flanges and compression washers be?",
+        "expected_answer": "one-third",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb, predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0151",
+        "category": "multi_hop",
+        "question": "Which function frees memory allocated by savepv?",
+        "expected_answer": "Safefree",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "savepv"
+        ],
+        "parsed_predicates": [
+          "allocates"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0156",
+        "category": "single_hop",
+        "question": "Which liquidity risk metrics are included under Lot 3?",
+        "expected_answer": "ILAAP, ALMM, Intraday Liquidity Risk",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [
+          "Lot 3"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0160",
+        "category": "single_hop",
+        "question": "What does Clinical Imaging Facility inherit as a superclass?",
+        "expected_answer": "Accredited Medical Unit",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [
+          "Clinical Imaging Facility"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0161",
+        "category": "single_hop",
+        "question": "What does Private Aerospace Propulsion Enterprise classify as?",
+        "expected_answer": "Strategic Defense Supplier",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [
+          "Private Aerospace Propulsion Enterprise"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0174",
+        "category": "single_hop",
+        "question": "What aerospace quality certification do all AeroVanguard suppliers hold?",
+        "expected_answer": "AS9100D",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [
+          "certified_in",
+          "recognized_in",
+          "accredited_in",
+          "supplied_by",
+          "supplier",
+          "vendor",
+          "serves_as",
+          "role"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0198",
+        "category": "multi_hop",
+        "question": "How are Dr. Meera Nair and Tumor Progression Tracking connected?",
+        "expected_answer": "Dr. Meera Nair <- HL7 FHIR Gateway <- Oncology Imaging Lab -> Clinical Imaging Facility -> Accredited Medical Unit -> Tumor Progression Tracking.",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "multi_hop",
+        "parsed_entities": [
+          "Dr. Meera Nair"
+        ],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0199",
+        "category": "multi_hop",
+        "question": "How are AeroVanguard Propulsion Systems and Dr. Vikram Kulkarni connected through testbeds?",
+        "expected_answer": "AeroVanguard Propulsion Systems -> Hall Thruster Chamber -> Xenon Propellant Feed System -> Dr. Vikram Kulkarni.",
+        "expected_answerable": true,
+        "actual_answer": "Private Aerospace Propulsion Enterprise, Strategic Defense Supplier.",
+        "actual_status": "Multi-hop derived",
+        "actual_answerable": true,
+        "parsed_intent": "multi_document",
+        "parsed_entities": [
+          "AeroVanguard Propulsion Systems",
+          "Dr. Vikram Kulkarni"
+        ],
+        "parsed_predicates": [
+          "is_a"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0201",
+        "category": "multi_hop",
+        "question": "What does the division belonging to Veritas Clearing House provide?",
+        "expected_answer": "Intraday Margin Forecasting; Cross-Border Wire Screening",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "multi_hop",
+        "parsed_entities": [
+          "Veritas Clearing House"
+        ],
+        "parsed_predicates": [
+          "provides"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0203",
+        "category": "multi_doc",
+        "question": "In which year was the scanner certified under ISO 13485 at Oncology Imaging Lab installed, and when was MedCore ISO 13485 certified?",
+        "expected_answer": "Siemens Biograph Horizon Scanner installed 2020; MedCore Clinical Network certified 2019.",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "temporal",
+        "parsed_entities": [
+          "Siemens Biograph Horizon Scanner"
+        ],
+        "parsed_predicates": [
+          "certified_in",
+          "recognized_in",
+          "accredited_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0204",
+        "category": "multi_doc",
+        "question": "Which AeroVanguard engine shares its test facility with Deccan Precision Metallurgy components?",
+        "expected_answer": "AV-70 Cryo Engine; AV-120 Booster",
+        "expected_answerable": true,
+        "actual_answer": "2022.",
+        "actual_status": "Multi-hop derived",
+        "actual_answerable": true,
+        "parsed_intent": "multi_hop",
+        "parsed_entities": [
+          "Deccan Precision Metallurgy"
+        ],
+        "parsed_predicates": [
+          "test_facility",
+          "test_year"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0212",
+        "category": "quantitative",
+        "question": "How many years was Mr McCann Partner at Allens Robinson?",
+        "expected_answer": "1970 - 2004",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb, predicate_not_mapped).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0232",
+        "category": "single_hop",
+        "question": "What must a welding shop be equipped with according to amt_general_handbook.pdf?",
+        "expected_answer": "proper tables, ventilation, tool storage, and fire prevention and extinguishing equipment",
+        "expected_answerable": true,
+        "actual_answer": "Insufficient information / unsupported question structure: Question structure did not match any supported deterministic symbolic question rule.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0234",
+        "category": "single_hop",
+        "question": "What does Newc provide beyond New?",
+        "expected_answer": "XSUB-writer interface to the C malloc function with cast",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Newc",
+          "New"
+        ],
+        "parsed_predicates": [
+          "provides",
+          "offers",
+          "delivers"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0235",
+        "category": "single_hop",
+        "question": "How does Newz initialize allocated memory?",
+        "expected_answer": "zeroes it with memzero",
+        "expected_answerable": true,
+        "actual_answer": "memory using the C malloc function.",
+        "actual_status": "Directly supported",
+        "actual_answerable": true,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Newz"
+        ],
+        "parsed_predicates": [
+          "allocates"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0239",
+        "category": "multi_doc",
+        "question": "Which equipment models in the MedCore ledger belong to St. Jude Diagnostics Center located in Whitefield, Bengaluru?",
+        "expected_answer": "Philips Ingenia Ambition CT; Hologic 3Dimensions Mammography",
+        "expected_answerable": true,
+        "actual_answer": "Conflicting facts found in the Knowledge Base: Conflicting 'located_in' assertions for 'St. Jude Diagnostics Center': 'Whitefield, Bengaluru' (F0008 @ dev_doc_01_medcore_network.txt), 'Mysuru' (F0112 @ dev_doc_06_medcore_audit_conflict.txt). The system will not arbitrarily choose one value.",
+        "actual_status": "Conflicting evidence",
+        "actual_answerable": false,
+        "parsed_intent": "table",
+        "parsed_entities": [
+          "St. Jude Diagnostics Center",
+          "Whitefield, Bengaluru"
+        ],
+        "parsed_predicates": [
+          "uses",
+          "utilizes",
+          "operates_instrument",
+          "located_in",
+          "city",
+          "situated_in",
+          "based_in",
+          "headquartered_in"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0241",
+        "category": "multi_doc",
+        "question": "Which imaging equipment models feed telemetry into a Medical Data Repository using AES-256 Storage Encryption?",
+        "expected_answer": "Siemens Biograph Horizon Scanner; GE SIGNA Architect 3T MRI",
+        "expected_answerable": true,
+        "actual_answer": "AES-256 Storage Encryption.",
+        "actual_status": "Directly supported",
+        "actual_answerable": true,
+        "parsed_intent": "attribute_lookup",
+        "parsed_entities": [
+          "Medical Data Repository",
+          "AES-256 Storage Encryption"
+        ],
+        "parsed_predicates": [
+          "uses",
+          "utilizes",
+          "operates_instrument"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0243",
+        "category": "multi_doc",
+        "question": "What is the alloy grade of the component manufactured by Deccan Precision Metallurgy for AeroVanguard Propulsion Systems?",
+        "expected_answer": "Ti-6Al-4V",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "table",
+        "parsed_entities": [
+          "Deccan Precision Metallurgy",
+          "AeroVanguard Propulsion Systems"
+        ],
+        "parsed_predicates": [
+          "alloy_grade",
+          "supplied_by",
+          "vendor",
+          "supplier"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0244",
+        "category": "multi_doc",
+        "question": "Which aerospace enterprise owns the chamber whose verified pressure was 0.00012 Torr?",
+        "expected_answer": "AeroVanguard Propulsion Systems",
+        "expected_answerable": true,
+        "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "actual_status": "Abstained (Insufficient Evidence)",
+        "actual_answerable": false,
+        "parsed_intent": "missing_or_unanswerable",
+        "parsed_entities": [],
+        "parsed_predicates": [
+          "owned_by"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0245",
+        "category": "multi_hop",
+        "question": "Which facility does Oncology Imaging Lab belong to, and where is that center located?",
+        "expected_answer": "St. Jude Diagnostics Center; Whitefield, Bengaluru",
+        "expected_answerable": true,
+        "actual_answer": "Bengaluru, Mysuru, Whitefield, Bengaluru.",
+        "actual_status": "Multi-hop derived",
+        "actual_answerable": true,
+        "parsed_intent": "multi_hop",
+        "parsed_entities": [
+          "Oncology Imaging Lab"
+        ],
+        "parsed_predicates": [
+          "located_in",
+          "is_part_of"
+        ],
+        "parsed_comparison": null
+      },
+      {
+        "id": "V2-DEV-0246",
+        "category": "multi_hop",
+        "question": "Which organization indirectly employs Dr. Meera Nair's HL7 FHIR Gateway through Oncology Imaging Lab?",
+        "expected_answer": "MedCore Clinical Network",
+        "expected_answerable": true,
+        "actual_answer": "Accredited Medical Unit, Medical Data Repository, Tertiary Care Hospital Consortium.",
+        "actual_status": "Multi-hop derived",
+        "actual_answerable": true,
+        "parsed_intent": "multi_document",
+        "parsed_entities": [
+          "Dr. Meera Nair",
+          "HL7 FHIR Gateway",
+          "Oncology Imaging Lab"
+        ],
+        "parsed_predicates": [
+          "is_a"
+        ],
+        "parsed_comparison": null
+      }
+    ]
+  },
+  "frozen_test_corpus_240_subsequent_eval": {
+    "phase5_1_scoped": {
+      "total_questions": 240,
+      "correct_answers": 147,
+      "qa_accuracy": 0.6125,
+      "exact_match_count": 80,
+      "exact_match_accuracy": 0.3333,
+      "single_hop_accuracy": {
+        "correct": 86,
+        "total": 153,
+        "rate": 0.5621
+      },
+      "multi_hop_accuracy": {
+        "correct": 21,
+        "total": 40,
+        "rate": 0.525
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 7,
+        "total": 14,
+        "rate": 0.5
+      },
+      "comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 125,
+        "answerable_responses": 125,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 82,
+        "fn": 0,
+        "tn": 125,
+        "precision": 0.287,
+        "recall": 1.0,
+        "specificity": 0.6039,
+        "f1": 0.4459,
+        "legacy_p5_swapped_precision": 1.0,
+        "legacy_p5_swapped_recall": 0.287
+      },
+      "latency_ms": {
+        "mean": 3.7567,
+        "median": 1.9263,
+        "p95": 6.2082
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 14,
+          "total": 21,
+          "accuracy": 0.6667
+        },
+        "quantitative": {
+          "correct": 5,
+          "total": 19,
+          "accuracy": 0.2632
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 7,
+          "total": 14,
+          "accuracy": 0.5
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "phase5_1_global": {
+      "total_questions": 240,
+      "correct_answers": 147,
+      "qa_accuracy": 0.6125,
+      "exact_match_count": 80,
+      "exact_match_accuracy": 0.3333,
+      "single_hop_accuracy": {
+        "correct": 86,
+        "total": 153,
+        "rate": 0.5621
+      },
+      "multi_hop_accuracy": {
+        "correct": 21,
+        "total": 40,
+        "rate": 0.525
+      },
+      "temporal_reasoning_accuracy": {
+        "correct": 7,
+        "total": 14,
+        "rate": 0.5
+      },
+      "comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "conflict_and_ambiguity_handling": {
+        "correct": 15,
+        "total": 15,
+        "rate": 1.0
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 125,
+        "answerable_responses": 125,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 82,
+        "fn": 0,
+        "tn": 125,
+        "precision": 0.287,
+        "recall": 1.0,
+        "specificity": 0.6039,
+        "f1": 0.4459,
+        "legacy_p5_swapped_precision": 1.0,
+        "legacy_p5_swapped_recall": 0.287
+      },
+      "latency_ms": {
+        "mean": 1.3311,
+        "median": 1.1915,
+        "p95": 2.7501
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 14,
+          "total": 21,
+          "accuracy": 0.6667
+        },
+        "quantitative": {
+          "correct": 5,
+          "total": 19,
+          "accuracy": 0.2632
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 7,
+          "total": 14,
+          "accuracy": 0.5
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "frozen_scoped_failures_count": 93
+  }
+}

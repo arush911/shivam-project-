@@ -594,19 +594,107 @@ def are_predicates_compatible(pred_a: str, pred_b: str, query_text: str = "") ->
     return b_low in family or normalize_predicate(b_low) in family
 
 
-def map_question_cue_to_predicates(cue_text: str) -> List[str]:
+_UNIT_SUFFIX_TOKENS: Set[str] = {
+    "m", "km", "cm", "mm", "kw", "mw", "gw", "lps", "rpm",
+    "tonnes", "tonne", "count", "pct", "nm", "pa", "sec",
+    "days", "weeks", "years", "year", "on", "in", "by", "of", "at",
+}
+
+_STATIC_EXTRA_CUES: Tuple[Tuple[str, str, int], ...] = (
+    ("provided", "provides", 8),
+    ("services", "provides", 8),
+    ("manages", "managed_by", 7),
+    ("manage", "managed_by", 6),
+    ("owns", "owned_by", 4),
+    ("percentage change", "growth_pct", 17),
+    ("percent change", "growth_pct", 14),
+    ("power rating", "power_kw", 12),
+    ("power output", "power_kw", 12),
+)
+
+
+def _stem_token(tok: str) -> str:
+    t = tok.lower().strip()
+    if len(t) > 4 and t.endswith("ies"):
+        return t[:-3] + "y"
+    if len(t) > 4 and t.endswith("es") and not t.endswith(("ss", "ses")):
+        return t[:-2]
+    if len(t) > 3 and t.endswith("s") and not t.endswith(("ss", "us", "is")):
+        return t[:-1]
+    return t
+
+
+def match_live_kb_predicates(
+    cue_text: str,
+    live_predicates: Optional[Any] = None,
+) -> List[Tuple[int, int, str]]:
+    """Deterministically match unseen live KB predicates via strict core-token inclusion.
+
+    Returns list of (token_count, char_score, predicate_id) excluding generic built-ins
+    so exact unseen multi-word attributes (e.g. `cleanroom_class`, `rotor_speed_rpm`,
+    `elevation_m`, `flow_rate_lps`) resolve cleanly without violating partitioned
+    relations or inventing unsupported synonyms.
+    """
+    if not live_predicates or not cue_text:
+        return []
+    q_norm = re.sub(r"[^a-z0-9\s\-]+", " ", cue_text.lower())
+    raw_tokens = re.findall(r"[a-z0-9]+", q_norm)
+    q_stems = {_stem_token(t) for t in raw_tokens} | set(raw_tokens)
+
+    skip_builtin = {"has", "is_a", "uses", "supports", "provides", "is_part_of", "located_in", "city"}
+    hits: List[Tuple[int, int, str]] = []
+    for pred in sorted({str(p).strip() for p in live_predicates if str(p).strip()}):
+        p_low = pred.lower()
+        if p_low in skip_builtin:
+            continue
+        parts = [pt for pt in p_low.split("_") if pt]
+        while len(parts) > 1 and parts[-1] in _UNIT_SUFFIX_TOKENS:
+            parts.pop()
+        if not parts:
+            continue
+        core_stems = [_stem_token(pt) for pt in parts]
+        if all(cs in q_stems for cs in core_stems):
+            hits.append((len(core_stems), len("_".join(parts)), pred))
+    return hits
+
+
+def map_question_cue_to_predicates(
+    cue_text: str,
+    live_predicates: Optional[Any] = None,
+) -> List[str]:
     """Map a controlled attribute/question phrase to canonical predicate IDs."""
     q_low = " " + re.sub(r"[^a-z0-9\s\-]+", " ", cue_text.lower()) + " "
-    matches: List[Tuple[int, str]] = []
+    matches: List[Tuple[int, int, str]] = []
+    live_hits = match_live_kb_predicates(cue_text, live_predicates=live_predicates)
+    live_multi_tokens: Set[str] = set()
+    for n_toks, char_len, pred_id in live_hits:
+        matches.append((n_toks, char_len, pred_id))
+        if n_toks >= 2:
+            for pt in pred_id.lower().split("_"):
+                if pt not in _UNIT_SUFFIX_TOKENS:
+                    live_multi_tokens.add(_stem_token(pt))
+
     for spec in _SPECS:
         for cue in spec.cues:
             if f" {cue} " in q_low or re.search(rf"\b{re.escape(cue)}\b", q_low):
-                # Longer, more specific cue phrases take higher priority
-                matches.append((len(cue), spec.canonical_id))
-    matches.sort(key=lambda item: (-item[0], item[1]))
+                c_toks = [t for t in cue.lower().split() if t]
+                # Prevent single generic nouns like "class" or "year" from shadowing a matched 2+ token live attribute
+                if (
+                    len(c_toks) == 1
+                    and spec.canonical_id == "is_a"
+                    and _stem_token(c_toks[0]) in live_multi_tokens
+                ):
+                    continue
+                matches.append((len(c_toks), len(cue), spec.canonical_id))
+
+    for cue, cid, char_len in _STATIC_EXTRA_CUES:
+        if f" {cue} " in q_low or re.search(rf"\b{re.escape(cue)}\b", q_low):
+            matches.append((len(cue.split()), char_len, cid))
+
+    matches.sort(key=lambda item: (-item[0], -item[1], item[2]))
     seen: Set[str] = set()
     ordered: List[str] = []
-    for _, cid in matches:
+    for _, _, cid in matches:
         if cid not in seen:
             seen.add(cid)
             ordered.append(cid)

@@ -131,7 +131,7 @@ class AnswerGenerator:
         elif parsed.reasoning_type == "negation_check":
             outcome = self.engine.verify_negation(parsed)
         elif parsed.reasoning_type in {"comparison", "quantitative"}:
-            outcome = self.engine.reason_comparison_or_quantitative(parsed)
+            outcome = self.engine.reason_quantitative_and_comparison(parsed)
         elif parsed.reasoning_type == "temporal":
             outcome = self.engine.reason_temporal(parsed)
         elif parsed.question_type == "type_check":
@@ -219,7 +219,10 @@ class AnswerGenerator:
 
         # 6. Format grounded answer deterministically (Direct, Inferred, Calculated, Boolean, List, Comparison, Historical)
         if parsed.question_type == "type_check":
-            if parsed.goal_predicates == ["is_part_of"]:
+            ans0 = outcome.answers[0] if outcome.answers else ""
+            if ans0.startswith("No"):
+                direct_answer = ans0 if ans0.endswith(".") else f"{ans0}."
+            elif parsed.goal_predicates == ["is_part_of"]:
                 direct_answer = f"Yes, {parsed.target_entities[0]} is part of {parsed.secondary_entity}."
             else:
                 direct_answer = f"Yes, {parsed.target_entities[0]} is a {parsed.secondary_entity}."
@@ -235,7 +238,7 @@ class AnswerGenerator:
                 direct_answer = f"Yes (negation/prohibition verified): {ans0}."
         elif len(outcome.answers) == 1:
             ans0 = outcome.answers[0]
-            if outcome.supporting_facts:
+            if outcome.supporting_facts and outcome.answer_kind not in {"calculated", "comparison", "boolean"}:
                 pred0 = outcome.supporting_facts[0].get("predicate", "") if isinstance(outcome.supporting_facts[0], dict) else getattr(outcome.supporting_facts[0], "predicate", "")
                 unit_map = {
                     "power_kw": "kW",

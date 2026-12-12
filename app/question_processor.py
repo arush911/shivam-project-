@@ -338,6 +338,45 @@ class QuestionProcessor:
         score = base_rule_weight * (0.45 + (0.35 if has_entity else 0.0) + (0.20 if has_predicates else 0.0))
         return round(min(1.0, max(0.0, score)), 4)
 
+    @staticmethod
+    def _enhance_comparison_operator(q_text: str, base_op: Optional[str]) -> Optional[str]:
+        low = q_text.lower()
+        # Distinguish percentage difference / change before plain "difference"
+        if re.search(r"\b(?:percentage|percent)\s+(?:difference|change|increase|decrease)\b", low):
+            if re.search(r"\bfrom\s+(?:19|20)\d{2}\s+to\s+(?:19|20)\d{2}\b", low):
+                return "percentage_change"
+            return "percentage_difference"
+        if re.search(r"\bcan\s+.+\s+be\s+compared\s+directly\b", low):
+            return "direct_unit_compare"
+        if re.search(r"\bratio\s+of\b", low):
+            return "ratio"
+        if re.search(r"^compare\s+.+\s+(?:on|by|for)\b|\bcompare\b.+\band\b", low):
+            return "compare"
+        if re.search(r"\b(?:is|was)\s+.+\s+(?:greater|higher|more|larger)\s+than\b", low):
+            return "greater_than"
+        if re.search(r"\b(?:is|was)\s+.+\s+(?:less|lower|smaller|fewer)\s+than\b", low):
+            return "less_than"
+        if re.search(r"\bequal\s+to\b", low):
+            return "equal_to"
+        if re.search(r"\b(?:which|in\s+which\s+year)\b.*\b(?:higher|greater|more|larger)\b", low):
+            return "max"
+        if re.search(r"\b(?:which|in\s+which\s+year)\b.*\b(?:fewer|lower|smaller|less)\b", low):
+            return "min"
+        if re.search(r"\b(?:total|sum)\s+(?:of\b|power\b|capacity\b|passengers\b)", low) and re.search(r"\band\b", low):
+            return "sum"
+        # Do NOT convert OSHA single-entity safety minimums ("What minimum distance must ...") into multi-entity argmin
+        if base_op == "min" and re.match(r"^what\s+minimum\s+", low) and not re.search(r"\b(?:between|which)\b", low):
+            return None
+        return base_op
+
+    @staticmethod
+    def _enhance_negation_flag(q_text: str, base_neg: bool) -> bool:
+        if base_neg:
+            return True
+        if re.search(r"\b(?:does|do|did|is|are|was|were)\b.+\bnot\b", q_text, flags=re.IGNORECASE):
+            return True
+        return False
+
     # ------------------------------------------------------------------
     # Main Structured Parser
     # ------------------------------------------------------------------
@@ -360,8 +399,8 @@ class QuestionProcessor:
         q_body, source_scope = self._strip_framing_and_detect_scope(q_raw_body)
         temp_c = self._extract_temporal_constraint(q_raw_body)
         quant_c = self._extract_quantitative_constraint(q_raw_body)
-        comp_op = self._extract_comparison_operator(q_raw_body)
-        is_neg = self._detect_negation(q_raw_body)
+        comp_op = self._enhance_comparison_operator(q_raw_body, self._extract_comparison_operator(q_raw_body))
+        is_neg = self._enhance_negation_flag(q_raw_body, self._detect_negation(q_raw_body))
 
         # ------------------------------------------------------------------
         # 1. Evidence follow-up question
@@ -455,7 +494,10 @@ class QuestionProcessor:
             flags=re.IGNORECASE,
         ):
             kb_ents = self._find_kb_entities_in_text(q_body)
-            cues = map_question_cue_to_predicates(q_body)
+            cue_src = q_body
+            for e in kb_ents:
+                cue_src = re.sub(re.escape(e), " ", cue_src, flags=re.IGNORECASE)
+            cues = map_question_cue_to_predicates(cue_src, live_predicates=self.kb.predicate_index.keys())
             is_bool_conf = bool(re.match(r"^(?:is|are)\b", q_body, flags=re.IGNORECASE))
             return ParsedQuestion(
                 raw_question=raw_question,
@@ -472,36 +514,48 @@ class QuestionProcessor:
             )
 
         # ------------------------------------------------------------------
-        # 4. Comparison & Extremum queries (highest/lowest/longest/earliest/difference/A vs B)
+        # 4. Comparison & Extremum queries (highest/lowest/longest/earliest/difference/ratios/inequalities)
         # ------------------------------------------------------------------
-        if comp_op in {"max", "min", "longest", "shortest", "earliest", "latest", "difference"}:
+        if comp_op in {
+            "max", "min", "longest", "shortest", "earliest", "latest", "difference",
+            "percentage_difference", "percentage_change", "greater_than", "less_than",
+            "equal_to", "compare", "direct_unit_compare", "ratio", "sum",
+        }:
             kb_ents = self._find_kb_entities_in_text(q_body)
-            cues = map_question_cue_to_predicates(q_body)
+            cue_src = q_body
+            for e in kb_ents:
+                cue_src = re.sub(re.escape(e), " ", cue_src, flags=re.IGNORECASE)
+            cues = map_question_cue_to_predicates(cue_src, live_predicates=self.kb.predicate_index.keys())
             # Tenure comparison ('served the longest tenure ...: Paul Scully or Kevin McCann')
             if comp_op == "longest" and re.search(r"\btenure\b", q_body, flags=re.IGNORECASE):
                 cues = ["appointed_on", "retired_on", "resigned_on"]
-            elif not cues and re.search(r"\b(?:power|rating|kw)\b", q_body, flags=re.IGNORECASE):
+            elif not cues and re.search(r"\b(?:power(?:\s+rating|\s+consumption|\s+output)?|wattage|kw|mw)\b", cue_src, flags=re.IGNORECASE):
                 cues = ["power_kw"]
-            elif not cues and re.search(r"\b(?:calibration|interval)\b", q_body, flags=re.IGNORECASE):
+            elif not cues and re.search(r"\b(?:calibration|interval)\b", cue_src, flags=re.IGNORECASE):
                 cues = ["calibration_interval_days"]
-            elif not cues and re.search(r"\b(?:thrust)\b", q_body, flags=re.IGNORECASE):
+            elif not cues and re.search(r"\b(?:thrust)\b", cue_src, flags=re.IGNORECASE):
                 cues = ["thrust_kn"]
-            elif not cues and re.search(r"\b(?:isp|specific impulse)\b", q_body, flags=re.IGNORECASE):
+            elif not cues and re.search(r"\b(?:isp|specific impulse)\b", cue_src, flags=re.IGNORECASE):
                 cues = ["isp_sec"]
-            elif not cues and re.search(r"\b(?:lead time)\b", q_body, flags=re.IGNORECASE):
+            elif not cues and re.search(r"\b(?:lead time)\b", cue_src, flags=re.IGNORECASE):
                 cues = ["lead_time_weeks"]
 
+            if cues and "uses" in cues and any(c != "uses" for c in cues):
+                cues = [c for c in cues if c != "uses"]
+
+            is_bool_cmp = comp_op in {"greater_than", "less_than", "equal_to", "direct_unit_compare"}
+            is_num_cmp = comp_op in {"difference", "percentage_difference", "percentage_change", "ratio", "sum"}
             return ParsedQuestion(
                 raw_question=raw_question,
                 question_type="comparison",
-                intent="comparison",
+                intent="quantitative" if comp_op in {"sum", "ratio", "percentage_change"} else "comparison",
                 target_entities=kb_ents,
                 goal_predicates=cues,
                 requested_attribute=cues[0] if cues else None,
                 temporal_constraint=temp_c,
                 quantitative_constraint=quant_c,
                 comparison_operator=comp_op,
-                expected_answer_type="comparison" if len(kb_ents) >= 2 else "entity",
+                expected_answer_type="boolean" if is_bool_cmp else ("number" if is_num_cmp else ("comparison" if len(kb_ents) >= 2 else "entity")),
                 reasoning_type="comparison",
                 parser_confidence=self._compute_confidence(0.92, True, bool(cues)),
                 source_scope=source_scope,
@@ -513,13 +567,15 @@ class QuestionProcessor:
         # ------------------------------------------------------------------
         if is_neg:
             kb_ents = self._find_kb_entities_in_text(q_body)
-            cues = map_question_cue_to_predicates(q_body)
-            # Strip auxiliary/negation framing to find target predicates & objects
+            cue_src = q_body
+            for e in kb_ents:
+                cue_src = re.sub(re.escape(e), " ", cue_src, flags=re.IGNORECASE)
+            cues = map_question_cue_to_predicates(cue_src, live_predicates=self.kb.predicate_index.keys())
             if not cues and re.search(r"\b(?:permit|permitted|allowed|allow|prohibit|prohibited|forbidden)\b", q_body, flags=re.IGNORECASE):
                 cues = ["permits", "prohibits"]
             is_bool = bool(re.match(r"^(?:is|are|can|may|does|do)\b", q_body, flags=re.IGNORECASE))
 
-            # Explicit boolean negative check: "Is X not a Y?" / "Does X not use Y?"
+            # Explicit boolean negative check: "Is X not a Y?" / "Does X not <verb> Y?"
             m_neg_type = re.match(
                 r"^is\s+(?:the\s+)?(.+?)\s+not\s+(?:a\s+type\s+of\s+|a\s+kind\s+of\s+|an?\s+)(.+)$",
                 q_body,
@@ -554,16 +610,19 @@ class QuestionProcessor:
                     matched_template="Is X not a Y?",
                 )
 
+            primary_ents = [kb_ents[0]] if len(kb_ents) >= 2 else kb_ents
+            sec_ent = kb_ents[1] if len(kb_ents) >= 2 else None
             return ParsedQuestion(
                 raw_question=raw_question,
                 question_type="negation_check",
                 intent="negation",
-                target_entities=kb_ents,
+                target_entities=primary_ents,
+                secondary_entity=sec_ent,
                 goal_predicates=cues or ["permits", "prohibits", "uses", "is_a"],
                 negation=True,
                 expected_answer_type="boolean" if is_bool else "list",
                 reasoning_type="negation_check",
-                parser_confidence=self._compute_confidence(0.90, bool(kb_ents), bool(cues)),
+                parser_confidence=self._compute_confidence(0.90, bool(primary_ents), bool(cues)),
                 source_scope=source_scope,
                 matched_template="Negation / prohibition verification",
             )
@@ -810,7 +869,7 @@ class QuestionProcessor:
             q_body,
             flags=re.IGNORECASE,
         )
-        if m and not (
+        if m and not re.search(r"\b(?:that|which|whose)\b", m.group(1), re.I) and not (
             re.search(r"\b(?:that|whose|via)\b", m.group(3), re.I)
             and self.kb.resolve_entity(m.group(3).strip()) is None
         ):
@@ -915,9 +974,18 @@ class QuestionProcessor:
         if not kb_ents_in_q:
             kb_ents_in_q = self._find_kb_entities_in_text(q_raw_body)
         if self._looks_like_compositional_multihop(q_body, kb_ents_in_q):
-            target_preds = map_question_cue_to_predicates(self._head_interrogative_clause(q_body))
-            if not target_preds:
-                target_preds = map_question_cue_to_predicates(q_body)
+            if re.match(r"^where\s+(?:is|are)\b", q_body, flags=re.IGNORECASE):
+                target_preds = ["located_in", "city", "situated_in", "based_in", "headquartered_in"]
+            else:
+                head_cue = self._head_interrogative_clause(q_body)
+                for e in kb_ents_in_q:
+                    head_cue = re.sub(re.escape(e), " ", head_cue, flags=re.IGNORECASE)
+                target_preds = map_question_cue_to_predicates(head_cue, live_predicates=self.kb.predicate_index.keys())
+                if not target_preds:
+                    full_cue = q_body
+                    for e in kb_ents_in_q:
+                        full_cue = re.sub(re.escape(e), " ", full_cue, flags=re.IGNORECASE)
+                    target_preds = map_question_cue_to_predicates(full_cue, live_predicates=self.kb.predicate_index.keys())
             return ParsedQuestion(
                 raw_question=raw_question,
                 question_type="compositional_multihop",
@@ -1031,7 +1099,8 @@ class QuestionProcessor:
             # Extended deterministic single-relation templates (temporal, board, vendor, API, audit)
             (r"^(?:when|on\s+what\s+date)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+appointed(?:\s+as\s+.+|\s+to\s+.+)?$", "temporal", ["appointed_on"], "When was X appointed?", "temporal", "date"),
             (r"^(?:when|on\s+what\s+date)\s+did\s+(?:the\s+)?(.+?)\s+(?:retire|pass\s+away)(?:\s+as\s+.+|\s+from\s+.+)?$", "temporal", ["retired_on", "retired_in", "deceased_date"], "When did X retire/pass away?", "temporal", "date"),
-            (r"^in\s+(?:what|which)\s+year\s+(?:did|was)\s+(?:the\s+)?(.+?)\s+(?:achieve|obtain|get|receive)?\s*(?:iso\s+\d+|as\d+d?|sebi\s+clearing)?\s*(?:certification|accreditation|recognition|certified|accredited|recognized)$", "temporal", ["certified_in"], "In which year was X certified?", "temporal", "year"),
+            (r"^in\s+(?:what|which)\s+year\s+(?:did|was)\s+(?:the\s+)?(.+?)\s+(?:achieve|obtain|get|receive)\s+.+?(?:certification|accreditation|recognition)$", "temporal", ["certified_in"], "In which year was X certified?", "temporal", "year"),
+            (r"^in\s+(?:what|which)\s+year\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:certified|accredited|recognized)(?:\s+.+)?$", "temporal", ["certified_in"], "In which year was X certified?", "temporal", "year"),
             (r"^in\s+(?:what|which)\s+year\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:installed|commissioned)$", "temporal", ["installed_year"], "In which year was X installed?", "temporal", "year"),
             (r"^in\s+(?:what|which)\s+year\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:tested|qualified)$", "temporal", ["test_year"], "In which year was X tested/qualified?", "temporal", "year"),
             (r"^in\s+(?:what|which)\s+year\s+did\s+(?:the\s+)?(.+?)\s+join\b.*$", "temporal", ["joined_in"], "In what year did X join?", "temporal", "year"),
@@ -1134,7 +1203,7 @@ class QuestionProcessor:
             return False
         has_rel_clause = bool(
             re.search(
-                r"(?<=.{3})\s+\b(?:that|which|whose)\b|\b(?:indirectly|via|through|shares\s+its|belonging\s+to|used\s+by)\b",
+                r"(?<=.{3})\s+\b(?:that|which|whose)\b|\b(?:indirectly|via|through|shares\s+its|belonging\s+to|used\s+by)\b|^where\s+(?:is|are)\s+(?:the\s+)?(?:supplier|vendor|manufacturer)\s+of\b",
                 q_body,
                 flags=re.IGNORECASE,
             )
@@ -1160,11 +1229,11 @@ class QuestionProcessor:
         if not kb_ents:
             kb_ents = self._find_kb_entities_in_text(q_raw_body)
 
-        # Check ambiguous or partial KB entity reference inside general patterns (e.g. 'when querying CoreLab', 'MedCore certificate')
+        # Check ambiguous or partial KB entity reference inside general patterns (e.g. 'Who manages NorthBridge?', 'when querying CoreLab')
         if not kb_ents:
             for cand_m in re.finditer(
-                r"\b(?:querying|of|for|at|by|does|do|did|is|are|was|were|in|scanned)\s+(?:the\s+)?([A-Z][A-Za-z0-9\-&.]{2,35}(?:\s+[A-Z][A-Za-z0-9\-&.]{2,35})?)",
-                q_raw_body,
+                r"\b(?:querying|of|for|at|by|does|do|did|is|are|was|were|in|scanned|manages|manage|owns|own|operates|leads|supplies|manufactures|uses|supports|provides)\s+(?:the\s+)?([A-Z][A-Za-z0-9\-&.]{2,35}(?:\s+[A-Z][A-Za-z0-9\-&.]{2,35}){0,2})",
+                q_body,
             ):
                 cand_raw = cand_m.group(1).strip()
                 res, amb = self._resolve_or_detect_ambiguity(cand_raw)
@@ -1207,22 +1276,23 @@ class QuestionProcessor:
         cue_text = q_body
         for ent in kb_ents:
             cue_text = re.sub(re.escape(ent), " ", cue_text, flags=re.IGNORECASE)
-        cue_preds = map_question_cue_to_predicates(cue_text)
+        cue_preds = map_question_cue_to_predicates(cue_text, live_predicates=self.kb.predicate_index.keys())
 
-        # Compound temporal appointment + resignation ("When was X appointed and when did he resign?")
-        if kb_ents and re.search(r"\bappointed\b", q_body, re.I) and re.search(r"\bresign(?:ed)?\b", q_body, re.I):
+        # Compound temporal appointment + retirement/resignation ("When was X appointed and when did he retire/resign?")
+        if kb_ents and re.search(r"\bappointed\b", q_body, re.I) and re.search(r"\b(?:resign|retire)(?:ed|d)?\b", q_body, re.I):
+            end_pred = "retired_on" if re.search(r"\bretire", q_body, re.I) else "resigned_on"
             return ParsedQuestion(
                 raw_question=raw_question,
                 question_type="compound_temporal",
                 intent="temporal",
                 target_entities=[kb_ents[0]],
-                goal_predicates=["appointed_on", "resigned_on"],
+                goal_predicates=["appointed_on", end_pred],
                 temporal_constraint=temp_c,
                 expected_answer_type="date",
                 reasoning_type="temporal",
                 parser_confidence=0.95,
                 source_scope=source_scope,
-                matched_template="Compound appointment + resignation query",
+                matched_template="Compound appointment + retirement/resignation query",
             )
 
         # Dual quantitative/attribute question connected with 'and'
@@ -1236,12 +1306,28 @@ class QuestionProcessor:
             else:
                 cue_preds = ["allocates"]
 
+        is_bool_general = bool(re.match(r"^(?:is|are|can|may|does|do)\b", q_body, flags=re.IGNORECASE))
+        has_quant_live = any(
+            (PREDICATE_SPECS_BY_ID.get(p) and PREDICATE_SPECS_BY_ID[p].value_type == "quantity")
+            or p.lower().endswith(("_m", "_km", "_kw", "_mw", "_lps", "_rpm", "_tonnes", "_count", "_days", "_weeks", "_pct"))
+            or any(k in p.lower() for k in ("passengers", "flow_rate", "rotor_speed", "elevation", "load_limit", "freight_capacity", "accession"))
+            for p in cue_preds
+        )
+
         # Map intent + answer type from extracted signals
-        if quant_c is not None:
+        if is_bool_general and cue_preds:
+            intent = "attribute_lookup"
+            ans_type = "boolean"
+            r_type = "single_hop"
+        elif any(PREDICATE_SPECS_BY_ID.get(p) and PREDICATE_SPECS_BY_ID[p].value_type in {"year", "date"} for p in cue_preds):
+            intent = "temporal"
+            ans_type = "date"
+            r_type = "temporal"
+        elif quant_c is not None or (has_quant_live and temp_c is not None):
             intent = "quantitative"
             ans_type = "number"
             r_type = "quantitative"
-        elif temp_c is not None or any(PREDICATE_SPECS_BY_ID.get(p) and PREDICATE_SPECS_BY_ID[p].value_type in {"year", "date"} for p in cue_preds):
+        elif temp_c is not None:
             intent = "temporal"
             ans_type = "date"
             r_type = "temporal"
@@ -1291,11 +1377,14 @@ class QuestionProcessor:
             unresolved.append("predicate_not_mapped")
 
         # If target_entities is empty, mark clean abstention instead of failing arbitrarily
+        target_list = [kb_ents[0]] if (is_bool_general and len(kb_ents) >= 2) else kb_ents
+        sec_ent = kb_ents[1] if (is_bool_general and len(kb_ents) >= 2) else None
         return ParsedQuestion(
             raw_question=raw_question,
             question_type="general_structured",
             intent=intent if kb_ents else "missing_or_unanswerable",
-            target_entities=kb_ents,
+            target_entities=target_list,
+            secondary_entity=sec_ent,
             requested_attribute=cue_preds[0] if cue_preds else None,
             goal_predicates=expanded_preds,
             temporal_constraint=temp_c,

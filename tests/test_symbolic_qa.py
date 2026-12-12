@@ -1011,5 +1011,169 @@ class TestPhase5QuestionParserAndReasoning(unittest.TestCase):
         self.assertEqual(ans_un.supporting_facts, [])
 
 
+class TestPhase51GeneralizationAndQuantitative(unittest.TestCase):
+    """Phase 5.1 independent capability, unit conversion, conflict, and abstention guards."""
+
+    @staticmethod
+    def _build_p51_fixture():
+        kb = KnowledgeBase()
+        facts = [
+            Fact("Q1", "Turbine Unit A", "power_kw", "2.5 MW", "Turbine Unit A output is 2.5 MW.", "d1", "T1", "EXT_QUANT_POWER"),
+            Fact("Q2", "Stepper Unit B", "power_kw", "45.0", "Stepper Unit B | Power (kW) -> 45.0", "d1", "T2", "EXT_TABLE_CELL"),
+            Fact("Q3", "Etcher Unit C", "power_kw", "15.0", "Etcher Unit C | Power (kW) -> 15.0", "d1", "T3", "EXT_TABLE_CELL"),
+            Fact("Q4", "Mirror Rig D", "power_kw", "45.0", "Mirror Rig D | Power (kW) -> 45.0", "d1", "T4", "EXT_TABLE_CELL"),
+            Fact("Q5", "Turbine Unit A", "rotor_speed_rpm", "3000 rpm", "Turbine Unit A rotor speed is 3000 rpm.", "d1", "P1", "EXT_QUANT_RPM"),
+            Fact("Q6", "Depot North", "elevation_m", "4.2 km", "Depot North | Elevation -> 4.2 km", "d1", "T5", "EXT_TABLE_CELL"),
+            Fact("Q7", "Station South", "elevation_m", "3500 m", "Station South | Elevation -> 3500 m", "d1", "T6", "EXT_TABLE_CELL"),
+            Fact("Q8", "Stepper Unit B", "calibration_interval_days", "28 days", "Stepper Unit B interval is 28 days.", "d1", "T7", "EXT_TABLE_CELL"),
+            Fact("Q9", "Etcher Unit C", "calibration_interval_days", "2 weeks", "Etcher Unit C interval is 2 weeks.", "d1", "T8", "EXT_TABLE_CELL"),
+            Fact("Q10", "Station South", "inpatient_beds", "0", "Station South has 0 inpatient beds.", "d1", "P2", "EXT_QUANT_BEDS"),
+            Fact("Q11", "Glacier Flow", "flow_rate_lps", "180 L/s", "In 2019 Glacier Flow recorded 180 L/s.", "d1", "P3", "EXT_QUANT_FLOW", valid_from="2019"),
+            Fact("Q12", "Glacier Flow", "flow_rate_lps", "240 L/s", "In 2023 Glacier Flow recorded 240 L/s.", "d1", "P4", "EXT_QUANT_FLOW", valid_from="2023"),
+            Fact("Q13", "Optics Cleanroom", "cleanroom_class", "ISO Class 3", "Optics Cleanroom | Cleanroom Class -> ISO Class 3", "d2", "T1", "EXT_TABLE_CELL"),
+            Fact("Q14", "Optics Cleanroom", "city", "Gandhinagar", "Optics Cleanroom | City -> Gandhinagar", "d2", "T2", "EXT_TABLE_CELL"),
+            Fact("Q15", "Metrology Wing", "is_part_of", "Optics Cleanroom", "Metrology Wing is part of Optics Cleanroom.", "d2", "P1", "EXT_PART_OF_1"),
+            Fact("Q16", "NorthBridge Tunnel", "owned_by", "Transit Trust", "NorthBridge Tunnel is owned by Transit Trust.", "d3", "P1", "EXT_OWNED_BY"),
+            Fact("Q17", "NorthBridge Tunnel", "managed_by", "Metro Ops", "NorthBridge Tunnel is managed by Metro Ops.", "d3", "P2", "EXT_MANAGED_BY"),
+            Fact("Q18", "NorthBridge Viaduct", "managed_by", "Metro Ops", "NorthBridge Viaduct is managed by Metro Ops.", "d3", "P3", "EXT_MANAGED_BY"),
+            Fact("Q19", "NorthBridge Tunnel", "load_limit_tonnes", "450 tonnes", "Ops manual lists 450 tonnes.", "d3", "P4", "EXT_QUANT_LOAD"),
+            Fact("Q20", "NorthBridge Tunnel", "load_limit_tonnes", "380 tonnes", "Audit report states 380 tonnes.", "d4", "P1", "EXT_QUANT_LOAD"),
+            Fact("Q21", "Dr. Sunita", "appointed_on", "12 February 2015", "Dr. Sunita appointed 12 February 2015.", "d5", "P1", "EXT_APP"),
+            Fact("Q22", "Dr. Sunita", "retired_on", "31 December 2022", "Dr. Sunita retired 31 December 2022.", "d5", "P1", "EXT_RET"),
+            Fact("Q23", "Prof. Menon", "appointed_on", "01 April 2021", "Prof. Menon appointed 01 April 2021.", "d5", "P2", "EXT_APP"),
+            Fact("Q24", "Etcher Unit C", "is_a", "Cryo Cooler", "Etcher Unit C is not a Cryo Cooler.", "d1", "P5", "EXT_NEG_COPULA_1", polarity="negative"),
+            Fact("Q25", "solvent wiping", "permits", "live panels", "Solvent wiping is not permitted near live panels.", "d2", "P6", "EXT_NEG_PERMIT", polarity="negative"),
+            Fact("Q26", "ZeroNode", "power_kw", "0.0", "ZeroNode | Power (kW) -> 0.0", "d1", "T9", "EXT_TABLE_CELL"),
+        ]
+        kb.add_facts(facts)
+        eng = SymbolicReasoningEngine(kb)
+        eng.run_forward_chaining()
+        return kb, eng, QuestionProcessor(kb), AnswerGenerator(eng)
+
+    def test_unit_conversion_power_length_and_calibration(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_max = ag.answer(qp.parse("Which equipment model has the highest power rating?"))
+        self.assertTrue(a_max.answerable)
+        self.assertIn("Turbine Unit A", a_max.direct_answer)
+
+        a_elev = ag.answer(qp.parse("Which site has the highest elevation?"))
+        self.assertTrue(a_elev.answerable)
+        self.assertIn("Depot North", a_elev.direct_answer)
+
+        a_ediff = ag.answer(qp.parse("What is the elevation difference between Depot North and Station South?"))
+        self.assertTrue(a_ediff.answerable)
+        self.assertIn("700 m", a_ediff.direct_answer)
+
+        a_cdiff = ag.answer(qp.parse("What is the difference in calibration interval between Stepper Unit B and Etcher Unit C?"))
+        self.assertTrue(a_cdiff.answerable)
+        self.assertIn("14 days", a_cdiff.direct_answer)
+
+    def test_incompatible_units_guard_and_direct_comparison_check(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_sum_bad = ag.answer(qp.parse("What is the total of Turbine Unit A power output and rotor speed?"))
+        self.assertFalse(a_sum_bad.answerable)
+
+        a_cmp_bad = ag.answer(qp.parse("Can Station South elevation and Turbine Unit A rotor speed be compared directly?"))
+        self.assertTrue(a_cmp_bad.answerable)
+        self.assertTrue(a_cmp_bad.direct_answer.startswith("No"))
+
+        a_cmp_ok = ag.answer(qp.parse("Can Depot North elevation and Station South elevation be compared directly given their units?"))
+        self.assertTrue(a_cmp_ok.answerable)
+        self.assertTrue(a_cmp_ok.direct_answer.startswith("Yes"))
+
+    def test_inequality_equality_ratio_percentage_and_zero_denom(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_gt = ag.answer(qp.parse("Is Stepper Unit B power consumption greater than Turbine Unit A?"))
+        self.assertTrue(a_gt.answerable)
+        self.assertTrue(a_gt.direct_answer.startswith("No"))
+
+        a_lt = ag.answer(qp.parse("Is Etcher Unit C power consumption less than Stepper Unit B?"))
+        self.assertTrue(a_lt.answerable)
+        self.assertTrue(a_lt.direct_answer.startswith("Yes"))
+
+        a_eq = ag.answer(qp.parse("Is Stepper Unit B power consumption equal to Mirror Rig D?"))
+        self.assertTrue(a_eq.answerable)
+        self.assertTrue(a_eq.direct_answer.startswith("Yes"))
+
+        a_pct = ag.answer(qp.parse("What is the percentage difference in power consumption between Stepper Unit B and Etcher Unit C?"))
+        self.assertTrue(a_pct.answerable)
+        self.assertIn("100.0%", a_pct.direct_answer)
+
+        a_rat = ag.answer(qp.parse("What is the ratio of Stepper Unit B power consumption to Etcher Unit C power consumption?"))
+        self.assertTrue(a_rat.answerable)
+        self.assertIn("3.0", a_rat.direct_answer)
+
+        a_zden = ag.answer(qp.parse("What is the ratio of Stepper Unit B power consumption to ZeroNode power consumption?"))
+        self.assertFalse(a_zden.answerable)
+
+    def test_missing_entity_and_ongoing_tenure_without_cutoff_abstain(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_miss = ag.answer(qp.parse("What is the difference in power consumption between Stepper Unit B and Depot North?"))
+        self.assertFalse(a_miss.answerable)
+
+        a_ten_incomplete = ag.answer(qp.parse("Which director served the longest tenure: Dr. Sunita or Prof. Menon?"))
+        self.assertFalse(a_ten_incomplete.answerable)
+
+        a_ten_explicit = ag.answer(qp.parse("Which director served the longest tenure prior to 31 December 2023: Dr. Sunita or Prof. Menon?"))
+        self.assertTrue(a_ten_explicit.answerable)
+        self.assertIn("Dr. Sunita", a_ten_explicit.direct_answer)
+
+    def test_explicit_zero_strict_year_and_dynamic_predicate_isolation(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_zero = ag.answer(qp.parse("How many inpatient beds does Station South have?"))
+        self.assertTrue(a_zero.answerable)
+        self.assertIn("0", a_zero.direct_answer)
+
+        a_yr_ok = ag.answer(qp.parse("What was the peak flow rate of Glacier Flow in 2019?"))
+        self.assertTrue(a_yr_ok.answerable)
+        self.assertIn("180 L/s", a_yr_ok.direct_answer)
+
+        a_yr_miss = ag.answer(qp.parse("What was the power consumption of Stepper Unit B in 2010?"))
+        self.assertFalse(a_yr_miss.answerable)
+
+        a_cls = ag.answer(qp.parse("What is the cleanroom class of Optics Cleanroom?"))
+        self.assertTrue(a_cls.answerable)
+        self.assertEqual(a_cls.direct_answer, "ISO Class 3.")
+
+        a_no_owner = ag.answer(qp.parse("Who is the owner of NorthBridge Viaduct?"))
+        self.assertFalse(a_no_owner.answerable)
+
+        a_mh_city = ag.answer(qp.parse("Where is Metrology Wing located?"))
+        self.assertTrue(a_mh_city.answerable)
+        self.assertIn("Gandhinagar", a_mh_city.direct_answer)
+
+    def test_scalar_conflict_negative_affirmative_and_partial_ambiguity(self) -> None:
+        _, _, qp, ag = self._build_p51_fixture()
+        a_conf = ag.answer(qp.parse("Which bridge or tunnel has the highest load limit?"))
+        self.assertFalse(a_conf.answerable)
+        self.assertEqual(a_conf.status, "Conflicting evidence")
+
+        a_neg_type = ag.answer(qp.parse("Is Etcher Unit C a Cryo Cooler?"))
+        self.assertTrue(a_neg_type.answerable)
+        self.assertTrue(a_neg_type.direct_answer.startswith("No"))
+
+        a_neg_perm = ag.answer(qp.parse("Is solvent wiping permitted near live panels?"))
+        self.assertTrue(a_neg_perm.answerable)
+        self.assertTrue(a_neg_perm.direct_answer.startswith("No"))
+
+        a_amb = ag.answer(qp.parse("Who manages NorthBridge?"))
+        self.assertFalse(a_amb.answerable)
+        self.assertEqual(a_amb.status, "Ambiguous query")
+
+    def test_pipeline_scoped_ask_preserves_registered_aliases(self) -> None:
+        pipe = SymbolicQAPipeline()
+        doc1 = Path(PROJECT_ROOT / "data" / "sample_university_profile.txt")
+        self.assertTrue(doc1.exists())
+        pipe.process_file(str(doc1), append=False)
+        pipe.kb.register_alias("AU_ALIAS", "Aster University")
+        # Trigger multi-doc branch by adding a second synthetic doc
+        f2 = Fact("D2F1", "Second Entity", "located_in", "Pune", "Second Entity is located in Pune.", "second.txt", "P1", "EXT_LOCATED_IN_1")
+        pipe.kb.add_fact(f2)
+        pipe._doc_extracted_facts["second.txt"] = [f2]
+        ans = pipe.ask("Where is AU_ALIAS located?", doc_id=doc1.name)
+        self.assertTrue(ans.answerable)
+        self.assertIn("Bengaluru", ans.direct_answer)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
