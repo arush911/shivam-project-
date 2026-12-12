@@ -1,0 +1,136 @@
+{
+  "server_url": "http://127.0.0.1:8097",
+  "startup_ok": true,
+  "smoke_tests": [
+    {
+      "id": "SMOKE-1_TXT",
+      "upload_http": 200,
+      "answer": "Ion Traps.",
+      "answerable": true,
+      "confidence": 0.93,
+      "evidence_count": 1,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-2_DOCX_TABLE",
+      "upload_http": 200,
+      "answer": "28.5 kW.",
+      "answerable": true,
+      "confidence": 0.96,
+      "evidence_count": 1,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-3_PDF_DIRECT",
+      "upload_http": 200,
+      "answer": "2016.",
+      "answerable": true,
+      "confidence": 0.96,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-6_MULTIHOP",
+      "answer": "Pune.",
+      "status": "Inferred",
+      "confidence": 0.855,
+      "evidence_count": 4,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-7_UNANSWERABLE_ABSTENTION",
+      "answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: no_matching_kb_predicate).",
+      "answerable": false,
+      "answer_state": "insufficient_evidence",
+      "abstention_reason": "missing_predicate",
+      "confidence": 0.0,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-5_CONFLICT_DETECTION",
+      "upload_http": 200,
+      "answerable": false,
+      "answer_state": "conflicting",
+      "abstention_reason": "conflicting_evidence",
+      "conflicts_count": 1,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-8_DELETE_AND_KG_UPDATE",
+      "delete_http": 200,
+      "restored_answer": "Pune.",
+      "restored_answerable": true,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-4_SCANNED_PNG_OCR_TABLE",
+      "upload_http": 200,
+      "ocr_used": true,
+      "ocr_avg_confidence": 0.8641,
+      "answer": "19.5 kW.",
+      "answerable": true,
+      "confidence": 0.7754,
+      "passed": true
+    },
+    {
+      "id": "SMOKE-9_API_ERRORS",
+      "empty_ask_http": 400,
+      "empty_upload_http": 400,
+      "missing_delete_http": 404,
+      "passed": true
+    }
+  ],
+  "health": {
+    "status": "ok",
+    "system": "Hybrid Symbolic Document QA + ResNet-18 Visual Document Understanding",
+    "nlp_or_rag_used": false,
+    "kb_stats": {
+      "total_facts": 36,
+      "extracted_facts": 22,
+      "inferred_facts": 14,
+      "negative_facts": 0,
+      "multi_source_facts": 0,
+      "entity_count": 24,
+      "alias_count": 1,
+      "predicate_counts": {
+        "created_by": 1,
+        "founded_in": 1,
+        "has": 1,
+        "is_a": 8,
+        "is_part_of": 4,
+        "located_in": 9,
+        "provides": 2,
+        "supports": 4,
+        "uses": 6
+      },
+      "duplicate_skips": 0,
+      "conflict_count": 0,
+      "documents": [
+        {
+          "doc_id": "sample_university_profile.txt",
+          "filename": "sample_university_profile.txt",
+          "file_type": ".txt",
+          "page_count": 1,
+          "paragraph_count": 4,
+          "sentence_count": 20,
+          "char_count": 1055,
+          "ocr_used": false,
+          "visual_regions": 0
+        }
+      ]
+    },
+    "device_info": {
+      "device": "cpu",
+      "cuda_available": false,
+      "device_name": "CPU",
+      "torch_version": "2.15.0+cpu",
+      "cuda_toolkit_version": null
+    }
+  },
+  "frontend_assets": {
+    "index_status": 200,
+    "app_js_bytes": 37357,
+    "styles_css_bytes": 12847,
+    "initial_kb_facts": 36
+  },
+  "all_passed": true
+}
