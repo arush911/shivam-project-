@@ -199,6 +199,17 @@ def get_evidence_repository(
     return pipeline.get_evidence_overview(doc_id=doc_id, unit_type=unit_type, limit=limit)
 
 
+@app.get("/api/search")
+def search_document_evidence(
+    q: str = Query(..., description="User question or lexical search query"),
+    doc_id: Optional[str] = Query(None, description="Optional document ID scope"),
+    top_k: int = Query(8, ge=1, le=50),
+) -> Dict[str, Any]:
+    if not q or not q.strip():
+        raise HTTPException(status_code=400, detail="Search query must not be empty.")
+    return pipeline.search_evidence(q, doc_id=doc_id, top_k=top_k)
+
+
 @app.get("/api/kb")
 def get_knowledge_base(
     fact_type: Optional[str] = Query(None, description="Filter by extracted or inferred"),

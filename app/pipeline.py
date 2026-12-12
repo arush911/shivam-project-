@@ -13,6 +13,7 @@ from app.evidence_repository import EvidenceRepository
 from app.extractor import RuleBasedExtractor
 from app.ingestion import DocumentIngestor
 from app.knowledge_base import KnowledgeBase, normalize_key
+from app.lexical_search import DeterministicQuestionAnalyzer, LexicalEvidenceIndex
 from app.models import AnswerResult, DocumentIngestionResult, Fact
 from app.predicate_registry import get_registry_summary
 from app.question_processor import QuestionProcessor
@@ -27,6 +28,7 @@ class SymbolicQAPipeline:
         self.extractor = RuleBasedExtractor()
         self.kb = KnowledgeBase()
         self.evidence_repo = EvidenceRepository()
+        self.search_index = LexicalEvidenceIndex()
         self.engine = SymbolicReasoningEngine(self.kb)
         self.question_processor = QuestionProcessor(self.kb)
         self.answer_generator = AnswerGenerator(self.engine)
@@ -121,6 +123,7 @@ class SymbolicQAPipeline:
         if not append:
             self.kb.clear()
             self.evidence_repo.reset()
+            self.search_index.rebuild([])
             self.documents.clear()
             self._doc_extracted_facts.clear()
 
@@ -144,6 +147,7 @@ class SymbolicQAPipeline:
             self.kb.register_alias(alias_short, alias_full, doc_id=ingestion.doc_id)
         inferred_facts = self.engine.run_forward_chaining()
         evidence_units_added = self.evidence_repo.add_document(ingestion, facts=extracted_facts)
+        self.search_index.rebuild(self.evidence_repo.get_units(include_paragraphs=True))
 
         self.documents[ingestion.doc_id] = {
             "doc_id": ingestion.doc_id,
@@ -194,6 +198,7 @@ class SymbolicQAPipeline:
         self.documents.pop(doc_id, None)
         self._doc_extracted_facts.pop(doc_id, None)
         self.evidence_repo.remove_document(doc_id)
+        self.search_index.rebuild(self.evidence_repo.get_units(include_paragraphs=True))
         self.kb.remove_document(doc_id)
 
         if self.kb.facts:
@@ -251,6 +256,30 @@ class SymbolicQAPipeline:
             "stats": self.evidence_repo.get_stats(doc_id=doc_id),
             "units": [u.to_dict() for u in units[: max(1, limit)]],
             "total_matching": len(units),
+        }
+
+    def search_evidence(
+        self,
+        query: str,
+        doc_id: Optional[str] = None,
+        top_k: int = 8,
+        include_paragraphs: bool = True,
+    ) -> Dict[str, Any]:
+        """Run deterministic question analysis and lexical ranking over original evidence units."""
+        kb_entities = list(self.kb.entity_display.values())
+        analysis = DeterministicQuestionAnalyzer.analyze(query, kb_entities=kb_entities)
+        candidates = self.search_index.search(
+            analysis,
+            doc_id=doc_id,
+            top_k=top_k,
+            include_paragraphs=include_paragraphs,
+        )
+        return {
+            "query": query,
+            "doc_id": doc_id or "all",
+            "question_analysis": analysis.to_dict(),
+            "candidates": [c.to_dict() for c in candidates],
+            "count": len(candidates),
         }
 
     def get_reasoning_explorer_data(self) -> Dict[str, Any]:

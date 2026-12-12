@@ -456,7 +456,7 @@ _SPECS: Tuple[PredicateSpec, ...] = (
         "Visiting Lecturer Affiliation",
         "entity",
         synonyms=(),
-        cues=("visiting lecturer", "university"),
+        cues=("visiting lecturer", "lecturer at"),
         description="Academic visiting-lecturer institution.",
     ),
     PredicateSpec(
