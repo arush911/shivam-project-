@@ -133,6 +133,8 @@ function navigateTo(page) {
     loadGraph().catch(() => {});
   } else if (page === "documents") {
     loadDocuments().catch(() => {});
+  } else if (page === "ask") {
+    loadSuggestions().catch(() => {});
   } else if (page === "reasoning") {
     loadReasoningExplorer().catch(() => {});
   } else if (page === "visual") {
@@ -265,6 +267,7 @@ async function loadDocuments() {
   askDocSel.innerHTML = docOptions;
   kbDocSel.value = validIds.has(prevKbDoc) ? prevKbDoc : "all";
   askDocSel.value = validIds.has(prevAskDoc) ? prevAskDoc : "all";
+  loadSuggestions().catch(() => {});
 
   const body = document.getElementById("docRegistryBody");
   if (!appState.documents.length) {
@@ -736,9 +739,40 @@ document.getElementById("askEvidenceBtn").addEventListener("click", () => {
   submitQuery("What evidence supports this answer?");
 });
 
+async function loadSuggestions() {
+  const docSel = document.getElementById("askDocScope");
+  const docId = docSel ? docSel.value : "all";
+  const url = docId && docId !== "all" ? `/api/ask/suggestions?doc_id=${encodeURIComponent(docId)}` : "/api/ask/suggestions";
+  const { ok, data } = await safeFetchJson(url);
+  if (!ok || !data) return;
+  const headingEl = document.getElementById("askPresetsHeading");
+  const boxEl = document.getElementById("askPresets");
+  if (headingEl) headingEl.textContent = data.heading || "Question Suggestions";
+  if (!boxEl) return;
+  const items = data.suggestions || [];
+  boxEl.dataset.mode = data.mode || "generic";
+  boxEl.innerHTML = items
+    .map(
+      (s) =>
+        `<button type="button" class="preset-btn" data-mode="${esc(data.mode || "generic")}" data-q="${esc(s.question)}">${esc(s.label)}</button>`
+    )
+    .join("");
+}
+
+document.getElementById("askDocScope").addEventListener("change", () => {
+  loadSuggestions().catch(() => {});
+});
+
 document.getElementById("askPresets").addEventListener("click", (e) => {
   const btn = e.target.closest(".preset-btn");
-  if (btn) submitQuery(btn.dataset.q);
+  if (!btn) return;
+  if (btn.dataset.mode === "generic") {
+    const inp = document.getElementById("askInput");
+    inp.value = btn.dataset.q;
+    inp.focus();
+    return;
+  }
+  submitQuery(btn.dataset.q);
 });
 
 // 5. REASONING EXPLORER

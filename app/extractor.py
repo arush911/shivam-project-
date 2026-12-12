@@ -791,6 +791,20 @@ class RuleBasedExtractor:
                 "",
             ),
             (
+                "EXT_COVERS_DISCIPLINES_1",
+                "covers",
+                rf"^{subj}\s+(?:serves\s+as\s+[^.!?;]*?\b(?:that\s+)?connects\s+[^.!?;]*?\bacross|connects\s+[^.!?;]*?\bacross|spans)\s+(?P<object>[A-Za-z0-9\s,&\-]+?)\s+(?:disciplines|fields|domains|departments|tracks|specializations){end}",
+                "Matches multi-discipline coverage statements ('X connects ... across A, B, and C disciplines').",
+                "IMPULSE connects industry with undergraduate students across Mechanical, Robotics, Electrical, and Computer Science disciplines.",
+                True,
+                20,
+                "positive",
+                0.93,
+                False,
+                None,
+                "",
+            ),
+            (
                 "EXT_CHAIRMAN_MULTI_1",
                 "chairman_of",
                 rf"^{subj}\s+(?:is|was)\s+(?:also\s+)?(?:Executive\s+)?Chairman\s+of\s+{obj}{end}",
@@ -2369,9 +2383,18 @@ class RuleBasedExtractor:
                         preserve_protected=self.enable_relative_boundary_handling,
                     )
 
-                split_serial_covers = self.enable_coordination_handling and rule.rule_id == "EXT_COVERS_1" and "," in raw_obj
+                split_serial_covers = self.enable_coordination_handling and rule.rule_id in {"EXT_COVERS_1", "EXT_COVERS_DISCIPLINES_1"} and "," in raw_obj
                 if rule.split_conjunctions or split_serial_covers:
                     objects = _split_object_list(raw_obj, smart_serial=self.enable_coordination_handling)
+                    if rule.rule_id == "EXT_COVERS_DISCIPLINES_1":
+                        expanded_disc: List[str] = []
+                        for item in objects:
+                            m_tail = re.match(r"^(?P<l>[A-Z][A-Za-z\-]+(?:\s+[A-Z][A-Za-z\-]+)?)\s+and\s+(?P<r>[A-Z][A-Za-z\-]+(?:\s+[A-Z][A-Za-z\-]+)?)$", item.strip())
+                            if m_tail:
+                                expanded_disc.extend([m_tail.group("l").strip(), m_tail.group("r").strip()])
+                            else:
+                                expanded_disc.append(item)
+                        objects = [o for o in expanded_disc if o]
                     if self.enable_entity_boundary_v2 and rule.rule_id == "EXT_COVERS_1" and len(objects) >= 2:
                         objects = [
                             re.sub(r"^(?:awareness\s+courses\s+on|introductory\s+modules\s+on)\s+", "", o, flags=re.IGNORECASE).strip()
@@ -2566,6 +2589,222 @@ class RuleBasedExtractor:
             tbl_conf = round(min(1.0, max(0.0, 0.96 * ocr_mult)), 4)
             if len(headers) < 2:
                 continue
+
+            table_kind = tbl.get("table_kind", "relational")
+            lead_ctx = str(tbl.get("lead_in_context", "") or "").strip()
+
+            if table_kind == "contextual_list":
+                list_subj = "Industry Organizations"
+                list_pred = "provides"
+                if lead_ctx:
+                    if re.search(r"\b(?:organizations|organisations|industry|partner|companies|firms|employers)\b", lead_ctx, re.I) and re.search(
+                        r"\b(?:engagement|areas|opportunities|contribute|participate|provide|offer|support)\b", lead_ctx, re.I
+                    ):
+                        list_subj = "Industry Organizations"
+                        list_pred = "provides"
+                    else:
+                        m_lead = re.match(r"^(?:Services\s+provided\s+under\s+)?([A-Z][A-Za-z0-9\s\-&]{1,45}?)\s+(provides|offers|covers|supports)\b", lead_ctx, re.I)
+                        if m_lead:
+                            list_subj = _clean_phrase(m_lead.group(1), strip_leading_article=True) or list_subj
+                            v_l = m_lead.group(2).lower()
+                            list_pred = {"offers": "provides", "covers": "covers", "supports": "supports"}.get(v_l, "provides")
+                list_conf = round(min(1.0, max(0.0, 0.94 * ocr_mult)), 4)
+                for r_idx, row in enumerate(rows, start=1):
+                    row_str = " | ".join(str(c).strip() for c in row if str(c).strip())
+                    loc = f"Page {page_num}, List {tbl_id}, Row {r_idx}" if page_num is not None else f"List {tbl_id}, Row {r_idx}"
+                    for raw_cell in row:
+                        item = re.sub(r"^(?:[-*•▪‣●\"']|—)+\s*", "", str(raw_cell).strip())
+                        item = self._clean_ocr_expansion_spacing(item)
+                        if not item or len(item) < 5:
+                            continue
+                        facts.append(
+                            Fact(
+                                fact_id=f"F{counter:04d}",
+                                subject=list_subj,
+                                predicate=list_pred,
+                                object=item,
+                                source_sentence=f"{lead_ctx} {row_str}".strip(),
+                                doc_id=doc_id,
+                                location=loc,
+                                rule_id="EXT_LIST_ITEM",
+                                fact_type="extracted",
+                                premise_ids=[],
+                                explanation=f"Extracted coordinated list item ({list_subj}, {list_pred}, {item}) governed by intro context.",
+                                ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                polarity="positive",
+                                confidence=list_conf,
+                                section_context="Structured Engagement List",
+                                surface_subject=list_subj,
+                                surface_object=item,
+                                voice="table",
+                                uncertainty_status="certain",
+                                provenance_valid=True,
+                            )
+                        )
+                        counter += 1
+                continue
+
+            if table_kind == "stacked_profile_columns" and rows:
+                prof_conf = round(min(1.0, max(0.0, 0.94 * ocr_mult)), 4)
+                col_count = min(len(headers), max(len(r) for r in rows))
+                for c_idx in range(col_count):
+                    person_raw = str(rows[0][c_idx]).strip() if c_idx < len(rows[0]) else ""
+                    person = re.sub(r"\b(Dr|Prof|Mr|Ms)\.(?=[A-Z])", r"\1. ", person_raw)
+                    person = re.sub(r"\s+", " ", person).strip()
+                    if not person or len(person.split()) > 6:
+                        continue
+                    hdr_label = str(headers[c_idx]).strip()
+                    loc_col = f"Page {page_num}, Table {tbl_id}, Col {c_idx + 1}" if page_num is not None else f"Table {tbl_id}, Col {c_idx + 1}"
+                    col_lines = [hdr_label] + [str(r[c_idx]).strip() for r in rows if c_idx < len(r) and str(r[c_idx]).strip()]
+                    col_src = " | ".join(col_lines)
+
+                    m_hdr_org = re.match(
+                        r"^(?:for|approved\s+by|prepared\s+by|submitted\s+by|signed\s+by|verified\s+by)\s+(.+?):?$",
+                        hdr_label,
+                        flags=re.IGNORECASE,
+                    )
+                    if m_hdr_org:
+                        hdr_org = self._clean_ocr_expansion_spacing(m_hdr_org.group(1))
+                        if hdr_org:
+                            facts.append(
+                                Fact(
+                                    fact_id=f"F{counter:04d}",
+                                    subject=person,
+                                    predicate="affiliated_with",
+                                    object=hdr_org,
+                                    source_sentence=col_src,
+                                    doc_id=doc_id,
+                                    location=loc_col,
+                                    rule_id="EXT_PROFILE_ORG",
+                                    fact_type="extracted",
+                                    explanation=f"Extracted signatory affiliation ({person}, affiliated_with, {hdr_org}).",
+                                    ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                    polarity="positive",
+                                    confidence=prof_conf,
+                                    section_context="Signatory / Profile Block",
+                                    surface_subject=person,
+                                    surface_object=hdr_org,
+                                    voice="table",
+                                    uncertainty_status="certain",
+                                    provenance_valid=True,
+                                )
+                            )
+                            counter += 1
+
+                    for r_off, row in enumerate(rows[1:], start=2):
+                        if c_idx >= len(row):
+                            continue
+                        cell_v = re.sub(r"\s*,\s*(?=[A-Z])", ", ", str(row[c_idx]).strip())
+                        cell_v = self._clean_ocr_expansion_spacing(cell_v)
+                        if not cell_v or cell_v in {"-", "--", "N/A"}:
+                            continue
+                        if r_off == 2 or re.search(
+                            r"\b(?:mentor|lead|member|initiator|coordinator|director|chairman|ceo|professor|assoc|asst|officer|manager|head|founder|dean|principal)\b",
+                            cell_v,
+                            flags=re.IGNORECASE,
+                        ):
+                            facts.append(
+                                Fact(
+                                    fact_id=f"F{counter:04d}",
+                                    subject=person,
+                                    predicate="serves_as",
+                                    object=cell_v,
+                                    source_sentence=col_src,
+                                    doc_id=doc_id,
+                                    location=f"{loc_col}, Row {r_off}",
+                                    rule_id="EXT_PROFILE_ROLE",
+                                    fact_type="extracted",
+                                    explanation=f"Extracted column profile role ({person}, serves_as, {cell_v}).",
+                                    ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                    polarity="positive",
+                                    confidence=prof_conf,
+                                    section_context="Signatory / Profile Block",
+                                    surface_subject=person,
+                                    surface_object=cell_v,
+                                    voice="table",
+                                    uncertainty_status="certain",
+                                    provenance_valid=True,
+                                )
+                            )
+                            counter += 1
+                            if "," in cell_v and r_off == 2:
+                                title_part, org_part = [p.strip() for p in cell_v.split(",", 1)]
+                                if title_part and org_part:
+                                    facts.append(
+                                        Fact(
+                                            fact_id=f"F{counter:04d}",
+                                            subject=person,
+                                            predicate="serves_as",
+                                            object=title_part,
+                                            source_sentence=col_src,
+                                            doc_id=doc_id,
+                                            location=f"{loc_col}, Row {r_off}",
+                                            rule_id="EXT_PROFILE_ROLE",
+                                            fact_type="extracted",
+                                            explanation=f"Extracted primary role title ({person}, serves_as, {title_part}).",
+                                            ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                            polarity="positive",
+                                            confidence=prof_conf,
+                                            section_context="Signatory / Profile Block",
+                                            surface_subject=person,
+                                            surface_object=title_part,
+                                            voice="table",
+                                            uncertainty_status="certain",
+                                            provenance_valid=True,
+                                        )
+                                    )
+                                    counter += 1
+                                    facts.append(
+                                        Fact(
+                                            fact_id=f"F{counter:04d}",
+                                            subject=person,
+                                            predicate="affiliated_with",
+                                            object=org_part,
+                                            source_sentence=col_src,
+                                            doc_id=doc_id,
+                                            location=f"{loc_col}, Row {r_off}",
+                                            rule_id="EXT_PROFILE_ORG",
+                                            fact_type="extracted",
+                                            explanation=f"Extracted role affiliation ({person}, affiliated_with, {org_part}).",
+                                            ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                            polarity="positive",
+                                            confidence=prof_conf,
+                                            section_context="Signatory / Profile Block",
+                                            surface_subject=person,
+                                            surface_object=org_part,
+                                            voice="table",
+                                            uncertainty_status="certain",
+                                            provenance_valid=True,
+                                        )
+                                    )
+                                    counter += 1
+                        else:
+                            facts.append(
+                                Fact(
+                                    fact_id=f"F{counter:04d}",
+                                    subject=person,
+                                    predicate="affiliated_with",
+                                    object=cell_v,
+                                    source_sentence=col_src,
+                                    doc_id=doc_id,
+                                    location=f"{loc_col}, Row {r_off}",
+                                    rule_id="EXT_PROFILE_ORG",
+                                    fact_type="extracted",
+                                    explanation=f"Extracted profile affiliation/program ({person}, affiliated_with, {cell_v}).",
+                                    ocr_confidence=float(tbl_ocr_conf) if tbl_ocr_conf is not None else None,
+                                    polarity="positive",
+                                    confidence=prof_conf,
+                                    section_context="Signatory / Profile Block",
+                                    surface_subject=person,
+                                    surface_object=cell_v,
+                                    voice="table",
+                                    uncertainty_status="certain",
+                                    provenance_valid=True,
+                                )
+                            )
+                            counter += 1
+                continue
+
             key_hdr = headers[0]
 
             for r_idx, row in enumerate(rows, start=1):

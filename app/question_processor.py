@@ -289,6 +289,7 @@ class QuestionProcessor:
         candidates.sort(key=lambda item: (-len(item[0]), item[0]))
 
         norm_text = normalize_key(text.replace("'s", " ").replace("’s", " "))
+        norm_text = re.sub(r"\borganis(?=[a-z]+)", "organiz", norm_text)
         occupied_spans: List[Tuple[int, int]] = []
         found_ordered: List[Tuple[int, str]] = []
         seen_disp: Set[str] = set()
@@ -317,6 +318,12 @@ class QuestionProcessor:
         exact = self.kb.resolve_entity(cleaned)
         if exact is not None:
             return exact, []
+
+        cleaned_us = re.sub(r"organis", "organiz", cleaned, flags=re.IGNORECASE)
+        if cleaned_us != cleaned:
+            exact_us = self.kb.resolve_entity(cleaned_us)
+            if exact_us is not None:
+                return exact_us, []
 
         exact_raw = self.kb.resolve_entity(raw_phrase)
         if exact_raw is not None:
@@ -1150,7 +1157,7 @@ class QuestionProcessor:
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:have|contain|include|comprise|possess)$", "possession", ["has"], "What does X have?", "relationship_lookup", "list"),
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:use|utilize|employ|operate|rely\s+on)$", "usage", ["uses"], "What does X use?", "relationship_lookup", "list"),
             (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:support|enable|assist)$", "support", ["supports"], "What does X support?", "relationship_lookup", "list"),
-            (r"^what\s+(?:does|do)\s+(?:the\s+)?(.+?)\s+(?:provide|offer|deliver|supply)$", "provision", ["provides"], "What does X provide?", "relationship_lookup", "list"),
+            (r"^what\s+(?:[a-z][a-z\s\-]{1,25}?\s+)?(?:does|do|did|can|could|may)\s+(?:the\s+)?(.+?)\s+(?:provide|offer|deliver|supply)$", "provision", ["provides"], "What does/can X provide?", "relationship_lookup", "list"),
             # Extended deterministic single-relation templates (temporal, board, vendor, API, audit)
             (r"^(?:when|on\s+what\s+date)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+appointed(?:\s+as\s+.+|\s+to\s+.+)?$", "temporal", ["appointed_on"], "When was X appointed?", "temporal", "date"),
             (r"^(?:when|on\s+what\s+date)\s+did\s+(?:the\s+)?(.+?)\s+(?:retire|pass\s+away)(?:\s+as\s+.+|\s+from\s+.+)?$", "temporal", ["retired_on", "retired_in", "deceased_date"], "When did X retire/pass away?", "temporal", "date"),
@@ -1187,6 +1194,34 @@ class QuestionProcessor:
                         parser_confidence=0.85,
                         matched_template=tmpl_name,
                     )
+                if tmpl_name == "What/Who is X?" and q_body.lower().startswith(("who is ", "who was ", "who are ")):
+                    role_key = normalize_key(ent_raw)
+                    if len(role_key) >= 3:
+                        role_hits = []
+                        for pred_chk in ("serves_as", "role"):
+                            for f_chk in self.kb.query_facts(predicate=pred_chk):
+                                obj_k = normalize_key(f_chk.object)
+                                if obj_k == role_key or obj_k.startswith(role_key + " "):
+                                    role_hits.append(f_chk)
+                        if role_hits:
+                            return ParsedQuestion(
+                                raw_question=raw_question,
+                                question_type="inverse_role_lookup",
+                                intent="entity_identification",
+                                secondary_entity=ent_raw,
+                                goal_predicates=["serves_as", "role", "is_a"],
+                                expected_answer_type="entity",
+                                reasoning_type="inverse_role",
+                                parser_confidence=0.92,
+                                source_scope=source_scope,
+                                matched_template="Who is the <Role>?",
+                            )
+                    # If resolved entity is a subject in serves_as/role, also include serves_as alongside is_a
+                    if ent is not None and (
+                        self.kb.query_facts(subject=ent, predicate="serves_as")
+                        or self.kb.query_facts(subject=ent, predicate="role")
+                    ):
+                        preds = ["serves_as", "role", "stands_for", "is_a"]
                 unresolved = [] if ent else [f"entity_not_in_kb:{ent_raw}"]
                 expanded = []
                 for p in preds:

@@ -31,7 +31,7 @@ class OCRPreprocessingConfig:
     enable_contrast: bool = True
     enable_scaling: bool = True
     min_short_side: int = 640
-    max_long_side: int = 2200
+    max_long_side: int = 2400
     quiet_border_px: int = 20
     min_skew_apply_deg: float = 0.35
     max_skew_search_deg: float = 8.0
@@ -195,6 +195,15 @@ def preprocess_page_for_ocr(
                     rgb,
                     (max(1, int(round(sw * candidate))), max(1, int(round(sh * candidate)))),
                     interpolation=cv2.INTER_CUBIC,
+                )
+                scale_factor = round(float(candidate), 4)
+        elif long_side > cfg.max_long_side:
+            candidate = cfg.max_long_side / float(max(1, long_side))
+            if candidate < 0.95:
+                rgb = cv2.resize(
+                    rgb,
+                    (max(1, int(round(sw * candidate))), max(1, int(round(sh * candidate)))),
+                    interpolation=cv2.INTER_AREA,
                 )
                 scale_factor = round(float(candidate), 4)
 
@@ -397,68 +406,102 @@ class OCRExtractor:
             if (bw > 0.78 * pw and bh > 0.78 * ph and area < 0.12 * (pw * ph)) or (bh > 110 and area < 0.25 * bw * bh):
                 thresh[labels == lbl] = 0
 
-        # Mask out entire vertical spans covered by already-detected OCR lines (with 6px margin)
+        # Mask out detected OCR boxes using exact box bounds so tightly spaced lines keep intact
         for it in parsed_items:
-            y1 = max(0, int(it["y1"]) - 6)
-            y2 = min(ph, int(it["y2"]) + 6)
-            thresh[y1:y2, :] = 0
+            y1 = max(0, int(it["y1"]) - 1)
+            y2 = min(ph, int(it["y2"]) + 1)
+            x1 = max(0, int(it["x1"]) - 2)
+            x2 = min(pw, int(it["x2"]) + 2)
+            thresh[y1:y2, x1:x2] = 0
 
         # Find contiguous horizontal ink bands (>= 10 px tall) missed by DBNet
         row_sums = np.sum(thresh > 0, axis=1)
-        bands: List[Tuple[int, int]] = []
+        bands: List[Tuple[int, int, int]] = []
         in_band = False
         b_start = 0
         for y in range(ph):
-            if row_sums[y] >= 42 and not in_band:
+            if row_sums[y] >= 35 and not in_band:
                 in_band = True
                 b_start = y
-            elif row_sums[y] < 14 and in_band:
+            elif row_sums[y] < 12 and in_band:
                 in_band = False
                 if 10 <= (y - b_start) <= 180:
-                    bands.append((b_start, y))
+                    bands.append((b_start, y, int(np.sum(row_sums[b_start:y]))))
         if in_band and 10 <= (ph - b_start) <= 180:
-            bands.append((b_start, ph))
+            bands.append((b_start, ph, int(np.sum(row_sums[b_start:ph]))))
 
-        # Merge nearby vertical missing bands within 45 px up to max height ~240 px
-        grouped: List[Tuple[int, int]] = []
-        for s_y, e_y in bands[:8]:
-            if grouped and s_y - grouped[-1][1] <= 45 and (e_y - grouped[-1][0]) <= 240:
-                grouped[-1] = (grouped[-1][0], e_y)
-            else:
-                grouped.append((s_y, e_y))
+        # Prioritize bands with highest foreground ink volume (paragraph lines over tiny specks)
+        bands.sort(key=lambda item: -item[2])
+        grouped: List[Tuple[int, int]] = [(s_y, e_y) for s_y, e_y, _ in bands[:10]]
 
         recovered: List[Dict[str, Any]] = []
-        for s_y, e_y in grouped[:4]:
+        for s_y, e_y in grouped[:8]:
             sub = thresh[s_y:e_y, :]
             xs_nz = np.where(np.sum(sub > 0, axis=0) > 0)[0]
             if xs_nz.size < 60:
                 continue
-            cx1 = max(0, int(xs_nz[0]) - 24)
-            cx2 = min(pw, int(xs_nz[-1]) + 24)
-            cy1 = max(0, s_y - 18)
-            cy2 = min(ph, e_y + 18)
-            crop = proc_arr[cy1:cy2, cx1:cx2]
-            # Pad thin strips generously vertically so DBNet limit_type='min' does not over-stretch width
-            vpad = max(36, (260 - crop.shape[0]) // 2)
-            crop = cv2.copyMakeBorder(crop, vpad, vpad, 32, 32, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            cx1 = max(0, int(xs_nz[0]) - 20)
+            cx2 = min(pw, int(xs_nz[-1]) + 20)
+            cy1 = max(0, s_y - 6)
+            cy2 = min(ph, e_y + 6)
+            crop_raw = proc_arr[cy1:cy2, cx1:cx2].copy()
+            # White-mask previously captured neighbor lines overlapping the padding window
+            for it in parsed_items:
+                iy1 = max(0, int(it["y1"]) - cy1 - 1)
+                iy2 = min(crop_raw.shape[0], int(it["y2"]) - cy1 + 1)
+                ix1 = max(0, int(it["x1"]) - cx1 - 2)
+                ix2 = min(crop_raw.shape[1], int(it["x2"]) - cx1 + 2)
+                if iy2 > iy1 and ix2 > ix1:
+                    crop_raw[iy1:iy2, ix1:ix2] = 255
+
+            vpad = max(36, (240 - crop_raw.shape[0]) // 2)
+            crop = cv2.copyMakeBorder(crop_raw, vpad, vpad, 32, 32, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            sub_res = None
+            used_direct_rec = False
             try:
                 sub_res, _ = engine(crop)
             except Exception:
-                continue
+                sub_res = None
+
+            # If DBNet skipped an ultra-wide crisp single line inside a tight band, run CRNN direct rec
+            if not sub_res and (e_y - s_y) <= 56 and (cx2 - cx1) >= 120:
+                try:
+                    sub_res, _ = engine(crop_raw, use_det=False, use_cls=False, use_rec=True)
+                    used_direct_rec = bool(sub_res)
+                except Exception:
+                    sub_res = None
             if not sub_res:
                 continue
+
             for box, txt, score in sub_res:
                 cleaned = str(txt).strip()
                 if not cleaned:
                     continue
                 conf = float(score)
-                # Offset back from crop + border into proc_arr coordinates
-                mapped_box = [[float(pt[0]) - 32.0 + cx1, float(pt[1]) - float(vpad) + cy1] for pt in box]
+                if used_direct_rec and conf < max(0.70, min_conf):
+                    continue
+                if used_direct_rec:
+                    mapped_box = [
+                        [float(cx1), float(cy1)],
+                        [float(cx2), float(cy1)],
+                        [float(cx2), float(cy2)],
+                        [float(cx1), float(cy2)],
+                    ]
+                else:
+                    mapped_box = [[float(pt[0]) - 32.0 + cx1, float(pt[1]) - float(vpad) + cy1] for pt in box]
                 xs = [pt[0] for pt in mapped_box]
                 ys = [pt[1] for pt in mapped_box]
+                nx1, nx2 = min(xs), max(xs)
                 yc = 0.5 * (min(ys) + max(ys))
-                # Reject any line overlapping vertically with an existing line strip
-                if any(abs(prev["yc"] - yc) <= 14.0 for prev in parsed_items + recovered):
+                # Reject duplicates overlapping horizontally & vertically with an existing line
+                dup = False
+                for prev in parsed_items + recovered:
+                    if abs(prev["yc"] - yc) <= max(10.0, 0.5 * prev["h"]):
+                        ov_w = min(nx2, prev["x2"]) - max(nx1, prev["x1"])
+                        if ov_w > 0.35 * max(1.0, min(nx2 - nx1, prev["x2"] - prev["x1"])):
+                            dup = True
+                            break
+                if dup:
                     continue
                 orig_box = [
                     [round(max(0.0, (pt[0] - pad) * inv_scale), 1), round(max(0.0, (pt[1] - pad) * inv_scale), 1)]
@@ -470,8 +513,8 @@ class OCRExtractor:
                         "confidence": round(conf, 4),
                         "low_confidence": conf < min_conf,
                         "bbox": orig_box,
-                        "x1": min(xs),
-                        "x2": max(xs),
+                        "x1": nx1,
+                        "x2": nx2,
                         "y1": min(ys),
                         "y2": max(ys),
                         "yc": yc,

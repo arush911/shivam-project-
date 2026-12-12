@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Symbolic Document Intelligence &amp; Visual QA Platform</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2.2" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.3" />
 </head>
 <body>
   <div class="layout">
@@ -288,23 +288,15 @@
               <input
                 type="text"
                 id="askInput"
-                placeholder="Enter a structured question (e.g., Which equipment is used by the laboratory belonging to Aster University?)"
+                placeholder="Enter a structured question (e.g., What does X stand for? Who is the Role? Where is X located?)"
                 required
               />
               <button type="submit" class="btn btn-primary">Execute Query</button>
               <button type="button" class="btn btn-secondary" id="askEvidenceBtn">Inspect Evidence</button>
             </form>
 
-            <div class="prompt-presets" id="askPresets">
-              <button type="button" class="preset-btn" data-q="Where is Aster University located?">Direct: Where is Aster University located?</button>
-              <button type="button" class="preset-btn" data-q="What does Robotics Laboratory use?">Relational: What does Robotics Laboratory use?</button>
-              <button type="button" class="preset-btn" data-q="Is Industrial Robotic Arm a type of Robotic System?">Inference: Is Industrial Robotic Arm a type of Robotic System?</button>
-              <button type="button" class="preset-btn" data-q="Where is Robotics Laboratory located?">Inferred Location: Where is Robotics Laboratory located?</button>
-              <button type="button" class="preset-btn" data-q="Which equipment is used by the laboratory belonging to Aster University?">Multi-Hop: Equipment used by lab belonging to Aster University</button>
-              <button type="button" class="preset-btn" data-q="How are Robotics Laboratory and Aster University connected?">Graph Path: How are Robotics Laboratory and Aster University connected?</button>
-              <button type="button" class="preset-btn" data-q="Where is Stanford University located?">Unsupported: Where is Stanford University located?</button>
-              <button type="button" class="preset-btn" data-q="Where is Laboratory located?">Ambiguous: Where is Laboratory located?</button>
-            </div>
+            <div id="askPresetsHeading" class="muted" style="font-size:0.82rem;margin:8px 0 6px;">Document-Grounded Question Suggestions</div>
+            <div class="prompt-presets" id="askPresets"></div>
           </div>
 
           <div id="askResultPanel" class="panel hidden">
@@ -570,6 +562,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=2.2"></script>
+  <script src="/static/app.js?v=2.3"></script>
 </body>
 </html>

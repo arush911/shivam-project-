@@ -253,6 +253,11 @@ def ask_question(req: QuestionRequest) -> Dict[str, Any]:
     return answer.to_dict()
 
 
+@app.get("/api/ask/suggestions")
+def get_ask_suggestions(doc_id: Optional[str] = Query(None, description="Optional document ID filter")) -> Dict[str, Any]:
+    return pipeline.get_suggested_questions(doc_id=doc_id)
+
+
 @app.get("/api/reasoning/explorer")
 def get_reasoning_explorer() -> Dict[str, Any]:
     return pipeline.get_reasoning_explorer_data()

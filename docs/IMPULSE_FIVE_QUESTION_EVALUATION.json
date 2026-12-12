@@ -1,0 +1,494 @@
+{
+  "source_document": "C:\\Users\\arush\\Downloads\\impulse form .pdf",
+  "doc_id": "impulse form .pdf",
+  "baseline_checkpoint": {
+    "tag": "phase-6.4-definition-qa-repaired",
+    "commit": "daefd140832a4944410d9f003cc612f481411e6f",
+    "facts_extracted": 15,
+    "ocr_avg_confidence": 0.8894,
+    "results": [
+      {
+        "question": "What does IMPULSE stand for?",
+        "answerable": true,
+        "status": "Directly supported",
+        "answer_state": "fully_answerable",
+        "direct_answer": "Industry-Mapped Platform for Undergraduate Learning, Skills & Employment.",
+        "abstention_reason": null,
+        "confidence": 0.8285,
+        "supporting_fact_ids": [
+          "F0015"
+        ]
+      },
+      {
+        "question": "Who is the Chief Faculty Mentor?",
+        "answerable": false,
+        "status": "Abstained (Insufficient Evidence)",
+        "answer_state": "insufficient_evidence",
+        "direct_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_in_kb:Chief Faculty Mentor).",
+        "abstention_reason": "missing_entity",
+        "confidence": 0.0,
+        "supporting_fact_ids": []
+      },
+      {
+        "question": "Which disciplines are covered by IMPULSE?",
+        "answerable": false,
+        "status": "Abstained (Insufficient Evidence)",
+        "answer_state": "insufficient_evidence",
+        "direct_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "abstention_reason": "insufficient_evidence",
+        "confidence": 0.0,
+        "supporting_fact_ids": []
+      },
+      {
+        "question": "What opportunities can industry organisations provide?",
+        "answerable": false,
+        "status": "Abstained (Insufficient Evidence)",
+        "answer_state": "insufficient_evidence",
+        "direct_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_resolved_in_kb).",
+        "abstention_reason": "missing_entity",
+        "confidence": 0.0,
+        "supporting_fact_ids": []
+      },
+      {
+        "question": "Which laboratory equipment is used by the Robotics Department?",
+        "answerable": false,
+        "status": "Abstained (Insufficient Evidence)",
+        "answer_state": "insufficient_evidence",
+        "direct_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_in_kb:Robotics Department).",
+        "abstention_reason": "missing_entity",
+        "confidence": 0.0,
+        "supporting_fact_ids": []
+      }
+    ]
+  },
+  "post_repair": {
+    "facts_extracted": 31,
+    "ocr_avg_confidence": 0.8862,
+    "latency_ms_browser_observed": 41274.35,
+    "results": [
+      {
+        "question": "What does IMPULSE stand for?",
+        "answerable": true,
+        "status": "Directly supported",
+        "answer_state": "fully_answerable",
+        "direct_answer": "Industry-Mapped Plaform for Undergraduate Learning, Projects, Skills & Employment.",
+        "abstention_reason": null,
+        "confidence": 0.8988,
+        "supporting_facts_count": 1,
+        "supporting_fact_ids": [
+          "F0031"
+        ],
+        "document_locations": [
+          "Page 1, Paragraph 12, Sentence 1"
+        ],
+        "source_sentences": [
+          "As part of our commitment to strengthening academia-industry engagement and developing industry-ready engineering graduates, we invite your esteemed organization to participate in the IMPULSE (Industry-Mapped Plaform for Undergraduate Learning, Projects, Skills & Employment) Initiative."
+        ],
+        "reasoning_steps": [
+          {
+            "step_number": 1,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, stands_for, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 2,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0031]: (IMPULSE, stands_for, Industry-Mapped Plaform for Undergraduate Learning, Projects, Skills & Employment).",
+            "rule_id": "EXT_ACRONYM_PAREN_REV",
+            "fact_ids": [
+              "F0031"
+            ]
+          },
+          {
+            "step_number": 3,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, full_form_of, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 4,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, expands_to, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 5,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, acronym_expansion, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          }
+        ]
+      },
+      {
+        "question": "Who is the Chief Faculty Mentor?",
+        "answerable": true,
+        "status": "Directly supported",
+        "answer_state": "fully_answerable",
+        "direct_answer": "Dr. M.C. Murugesh.",
+        "abstention_reason": null,
+        "confidence": 0.8274,
+        "supporting_facts_count": 1,
+        "supporting_fact_ids": [
+          "F0026"
+        ],
+        "document_locations": [
+          "Page 1, Table impulse form .pdf#table_2, Col 3, Row 2"
+        ],
+        "source_sentences": [
+          "For M.S.Ramaiah Univ.of Applied Sciences: | Dr. M.C. Murugesh | Chief Faculty Mentor, IMPULSE Committee | Assoc.Professor,Dept.of Mech.& Mfg.Engg. | FacultyofEngineering&Technology,MSRUAS"
+        ],
+        "reasoning_steps": [
+          {
+            "step_number": 1,
+            "mechanism": "Inverse Role Lookup",
+            "description": "Matched 1 profile role fact(s) for title 'Chief Faculty Mentor'.",
+            "rule_id": null,
+            "fact_ids": [
+              "F0026"
+            ]
+          }
+        ]
+      },
+      {
+        "question": "Which disciplines are covered by IMPULSE?",
+        "answerable": true,
+        "status": "Directly supported",
+        "answer_state": "fully_answerable",
+        "direct_answer": "Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace, Automotive.",
+        "abstention_reason": null,
+        "confidence": 0.8786,
+        "supporting_facts_count": 8,
+        "supporting_fact_ids": [
+          "F0001",
+          "F0002",
+          "F0003",
+          "F0004",
+          "F0005",
+          "F0006",
+          "F0007",
+          "F0008"
+        ],
+        "document_locations": [
+          "Page 1, Paragraph 13, Sentence 1"
+        ],
+        "source_sentences": [
+          "IMPULSE serves as a platform that connects industry with undergraduate students across Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace and Automotive disciplines."
+        ],
+        "reasoning_steps": [
+          {
+            "step_number": 1,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, covers, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 2,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0001]: (IMPULSE, covers, Mechanical).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0001"
+            ]
+          },
+          {
+            "step_number": 3,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0002]: (IMPULSE, covers, Robotics).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0002"
+            ]
+          },
+          {
+            "step_number": 4,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0003]: (IMPULSE, covers, Electrical).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0003"
+            ]
+          },
+          {
+            "step_number": 5,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0004]: (IMPULSE, covers, Electronics).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0004"
+            ]
+          },
+          {
+            "step_number": 6,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0005]: (IMPULSE, covers, Computer Science).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0005"
+            ]
+          },
+          {
+            "step_number": 7,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0006]: (IMPULSE, covers, Civil).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0006"
+            ]
+          },
+          {
+            "step_number": 8,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0007]: (IMPULSE, covers, Aerospace).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0007"
+            ]
+          },
+          {
+            "step_number": 9,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0008]: (IMPULSE, covers, Automotive).",
+            "rule_id": "EXT_COVERS_DISCIPLINES_1",
+            "fact_ids": [
+              "F0008"
+            ]
+          },
+          {
+            "step_number": 10,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, covers_courses, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 11,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (IMPULSE, covers_products, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          }
+        ]
+      },
+      {
+        "question": "What opportunities can industry organisations provide?",
+        "answerable": true,
+        "status": "Directly supported",
+        "answer_state": "fully_answerable",
+        "direct_answer": "Industry-sponsored capstone and mini-projects, Expert lectures, workshops, and knowledge-sharing sessions, Internship opportunities for undergraduate students, Industryvisitsandexposureprograms, Live industryproblem statements and case studies, Skilldevelopment initiatives aligned with emerging technologies, Technical mentoring and project guidance, Talentidentification and recruitmentopportunities.",
+        "abstention_reason": null,
+        "confidence": 0.8667,
+        "supporting_facts_count": 8,
+        "supporting_fact_ids": [
+          "F0009",
+          "F0010",
+          "F0011",
+          "F0012",
+          "F0013",
+          "F0014",
+          "F0015",
+          "F0016"
+        ],
+        "document_locations": [
+          "Page 1, List impulse form .pdf#list_1, Row 1",
+          "Page 1, List impulse form .pdf#list_1, Row 2",
+          "Page 1, List impulse form .pdf#list_1, Row 3",
+          "Page 1, List impulse form .pdf#list_1, Row 4"
+        ],
+        "source_sentences": [
+          "IMPULSE serves as a platform that connects industry with undergraduate students across Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace and Automotive disciplines. Through this initiative, organizations can contribute meaningfully to academic and experiential learning while simultaneously identifying and nurturing future talent aligned with their workforce requirements. We seek your valuable engagement in one or more of the following areas: -Industry-sponsored capstone and mini-projects | - Expert lectures, workshops, and knowledge-sharing sessions",
+          "IMPULSE serves as a platform that connects industry with undergraduate students across Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace and Automotive disciplines. Through this initiative, organizations can contribute meaningfully to academic and experiential learning while simultaneously identifying and nurturing future talent aligned with their workforce requirements. We seek your valuable engagement in one or more of the following areas: Internship opportunities for undergraduate students | Industryvisitsandexposureprograms",
+          "IMPULSE serves as a platform that connects industry with undergraduate students across Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace and Automotive disciplines. Through this initiative, organizations can contribute meaningfully to academic and experiential learning while simultaneously identifying and nurturing future talent aligned with their workforce requirements. We seek your valuable engagement in one or more of the following areas: Live industryproblem statements and case studies | \" Skilldevelopment initiatives aligned with emerging technologies",
+          "IMPULSE serves as a platform that connects industry with undergraduate students across Mechanical, Robotics, Electrical, Electronics, Computer Science, Civil, Aerospace and Automotive disciplines. Through this initiative, organizations can contribute meaningfully to academic and experiential learning while simultaneously identifying and nurturing future talent aligned with their workforce requirements. We seek your valuable engagement in one or more of the following areas: Technical mentoring and project guidance | Talentidentification and recruitmentopportunities"
+        ],
+        "reasoning_steps": [
+          {
+            "step_number": 1,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (Industry Organizations, provides, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 2,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0009]: (Industry Organizations, provides, Industry-sponsored capstone and mini-projects).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0009"
+            ]
+          },
+          {
+            "step_number": 3,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0010]: (Industry Organizations, provides, Expert lectures, workshops, and knowledge-sharing sessions).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0010"
+            ]
+          },
+          {
+            "step_number": 4,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0011]: (Industry Organizations, provides, Internship opportunities for undergraduate students).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0011"
+            ]
+          },
+          {
+            "step_number": 5,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0012]: (Industry Organizations, provides, Industryvisitsandexposureprograms).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0012"
+            ]
+          },
+          {
+            "step_number": 6,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0013]: (Industry Organizations, provides, Live industryproblem statements and case studies).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0013"
+            ]
+          },
+          {
+            "step_number": 7,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0014]: (Industry Organizations, provides, Skilldevelopment initiatives aligned with emerging technologies).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0014"
+            ]
+          },
+          {
+            "step_number": 8,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0015]: (Industry Organizations, provides, Technical mentoring and project guidance).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0015"
+            ]
+          },
+          {
+            "step_number": 9,
+            "mechanism": "KB Lookup",
+            "description": "Matched extracted fact [F0016]: (Industry Organizations, provides, Talentidentification and recruitmentopportunities).",
+            "rule_id": "EXT_LIST_ITEM",
+            "fact_ids": [
+              "F0016"
+            ]
+          },
+          {
+            "step_number": 10,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (Industry Organizations, offers, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          },
+          {
+            "step_number": 11,
+            "mechanism": "Backward Chaining",
+            "description": "Set goal: (Industry Organizations, delivers, ?X).",
+            "rule_id": null,
+            "fact_ids": []
+          }
+        ]
+      },
+      {
+        "question": "Which laboratory equipment is used by the Robotics Department?",
+        "answerable": false,
+        "status": "Abstained (Insufficient Evidence)",
+        "answer_state": "insufficient_evidence",
+        "direct_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question.",
+        "abstention_reason": "incomplete_reasoning_path",
+        "confidence": 0.0,
+        "supporting_facts_count": 0,
+        "supporting_fact_ids": [],
+        "document_locations": [],
+        "source_sentences": [],
+        "reasoning_steps": [
+          {
+            "step_number": 1,
+            "mechanism": "Compositional Multi-Hop BFS",
+            "description": "Explored graph from ['Robotics'] targeting ['equipped_with', 'operates_instrument', 'uses', 'utilizes']; no valid path satisfied goal.",
+            "rule_id": null,
+            "fact_ids": []
+          }
+        ]
+      }
+    ],
+    "suggestions_before_delete": {
+      "mode": "document_grounded",
+      "doc_id": "impulse form .pdf",
+      "heading": "Document-Grounded Question Suggestions (Derived from Active KB Facts)",
+      "suggestions": [
+        {
+          "label": "Definition: What does MSRUAS stand for?",
+          "question": "What does MSRUAS stand for?"
+        },
+        {
+          "label": "Definition: What does IMPULSE stand for?",
+          "question": "What does IMPULSE stand for?"
+        },
+        {
+          "label": "Role: Who is the Chief Faculty Mentor?",
+          "question": "Who is the Chief Faculty Mentor?"
+        },
+        {
+          "label": "Coverage: Which disciplines are covered by IMPULSE?",
+          "question": "Which disciplines are covered by IMPULSE?"
+        },
+        {
+          "label": "Provisions: What does Industry Organizations provide?",
+          "question": "What does Industry Organizations provide?"
+        }
+      ]
+    },
+    "deleted_document": true,
+    "remaining_facts_after_delete": 0,
+    "suggestions_after_delete": {
+      "mode": "generic",
+      "doc_id": "all",
+      "heading": "Generic Question Examples (May Abstain Unless Present in Selected Document)",
+      "suggestions": [
+        {
+          "label": "Definition: What does <TERM> stand for?",
+          "question": "What does <TERM> stand for?"
+        },
+        {
+          "label": "Role: Who is the <ROLE>?",
+          "question": "Who is the <ROLE>?"
+        },
+        {
+          "label": "Location: Where is <ENTITY> located?",
+          "question": "Where is <ENTITY> located?"
+        },
+        {
+          "label": "Usage: What does <ENTITY> use?",
+          "question": "What does <ENTITY> use?"
+        }
+      ]
+    }
+  },
+  "browser_verification": {
+    "url": "http://127.0.0.1:8097/",
+    "console_errors": 0,
+    "http_5xx_errors": 0,
+    "inspect_evidence_verified_on": [
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4"
+    ],
+    "q5_safe_abstention_verified": true,
+    "delete_and_generic_suggestions_reset_verified": true
+  }
+}

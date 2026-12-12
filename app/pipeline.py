@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from app.answer_generator import AnswerGenerator
 from app.extractor import RuleBasedExtractor
@@ -306,4 +307,84 @@ class SymbolicQAPipeline:
             "question_templates": self.question_processor.get_supported_patterns(),
             "extraction_limitations": self.extractor.EXTRACTION_LIMITATIONS,
             "prohibited_technologies_used": False,
+        }
+
+    def get_suggested_questions(self, doc_id: Optional[str] = None) -> Dict[str, Any]:
+        """Generate deterministic question suggestions grounded in active document facts."""
+        all_facts = self.kb.get_all_facts()
+        if doc_id and doc_id != "all":
+            scoped_facts = [f for f in all_facts if f.doc_id == doc_id]
+        else:
+            scoped_facts = all_facts
+
+        if not scoped_facts:
+            return {
+                "mode": "generic",
+                "doc_id": doc_id or "all",
+                "heading": "Generic Question Examples (May Abstain Unless Present in Selected Document)",
+                "suggestions": [
+                    {"label": "Definition: What does <TERM> stand for?", "question": "What does <TERM> stand for?"},
+                    {"label": "Role: Who is the <ROLE>?", "question": "Who is the <ROLE>?"},
+                    {"label": "Location: Where is <ENTITY> located?", "question": "Where is <ENTITY> located?"},
+                    {"label": "Usage: What does <ENTITY> use?", "question": "What does <ENTITY> use?"},
+                ],
+            }
+
+        suggestions: List[Dict[str, str]] = []
+        seen_q: Set[str] = set()
+
+        def _add(label: str, q_str: str) -> None:
+            if q_str not in seen_q and len(suggestions) < 6:
+                seen_q.add(q_str)
+                suggestions.append({"label": label, "question": q_str})
+
+        for f in scoped_facts:
+            if f.predicate == "stands_for":
+                _add(f"Definition: What does {f.subject} stand for?", f"What does {f.subject} stand for?")
+        role_candidates = [
+            f for f in scoped_facts
+            if f.predicate in {"serves_as", "role"}
+            and "," not in f.object
+            and 2 <= len(f.object.split()) <= 5
+            and not re.search(r"\bdept\b|\bsem\b", f.object, re.I)
+        ]
+        # Prefer capitalized role titles (avoid fused OCR tokens or noisy descriptors)
+        role_candidates.sort(
+            key=lambda f: (0 if "mentor" in f.object.lower() or "lead" in f.object.lower() or "chair" in f.object.lower() or "director" in f.object.lower() else 1, len(f.object))
+        )
+        for f in role_candidates:
+            _add(f"Role: Who is the {f.object}?", f"Who is the {f.object}?")
+            break
+        for f in scoped_facts:
+            if f.predicate == "covers":
+                q_txt = (
+                    f"Which disciplines are covered by {f.subject}?"
+                    if "disciplines" in f.source_sentence.lower()
+                    else f"What does {f.subject} cover?"
+                )
+                _add(f"Coverage: {q_txt}", q_txt)
+                break
+        for f in scoped_facts:
+            if f.predicate == "provides":
+                q_txt = f"What does {f.subject} provide?"
+                _add(f"Provisions: {q_txt}", q_txt)
+                break
+        for f in scoped_facts:
+            if f.predicate == "uses":
+                _add(f"Usage: What does {f.subject} use?", f"What does {f.subject} use?")
+                break
+        for f in scoped_facts:
+            if f.predicate == "located_in":
+                _add(f"Location: Where is {f.subject} located?", f"Where is {f.subject} located?")
+                break
+        for f in scoped_facts:
+            if f.predicate == "founded_in":
+                _add(f"Founded: When was {f.subject} established?", f"When was {f.subject} established?")
+                break
+
+        return {
+            "mode": "document_grounded",
+            "doc_id": doc_id or "all",
+            "heading": "Document-Grounded Question Suggestions (Derived from Active KB Facts)",
+            "suggestions": suggestions,
         }

@@ -1064,11 +1064,57 @@ class DocumentIngestor:
         page_num: int,
         table_start_idx: int = 1,
     ) -> List[Dict[str, Any]]:
-        """Group contiguous OCR multi-column blocks into structured tables and unwrap isolated false gaps."""
+        """Group contiguous OCR multi-column blocks into relational tables, contextual lists, or profile columns."""
         tables_found: List[Dict[str, Any]] = []
         t_idx = table_start_idx
         i = 0
         n = len(ocr_blocks)
+
+        def _is_banner_fragment_block(rows_list: List[List[str]]) -> bool:
+            if not rows_list or len(rows_list) > 3:
+                return False
+            cells = [c.strip() for row in rows_list for c in row if c.strip()]
+            if not cells or any(":" in c for c in cells) or any(re.search(r"\d", c) for c in cells):
+                return False
+            alpha_all = [ch for ch in " ".join(cells) if ch.isalpha()]
+            if not alpha_all:
+                return False
+            upper_ratio = sum(1 for ch in alpha_all if ch.isupper()) / len(alpha_all)
+            return upper_ratio >= 0.72 and all(len(c.split()) <= 3 for c in cells)
+
+        def _is_contextual_bullet_list(rows_list: List[List[str]], lead_text: str) -> bool:
+            if len(rows_list) < 2 or len(rows_list[0]) < 2:
+                return False
+            cells = [c.strip() for row in rows_list for c in row if c.strip()]
+            bullet_hits = sum(1 for c in cells if re.match(r"^(?:[-*•▪‣●]|—)\s+", c))
+            if bullet_hits >= 2:
+                return True
+            lead_low = lead_text.lower()
+            has_list_intro = bool(
+                lead_low.rstrip().endswith(":")
+                and re.search(r"\b(?:areas|opportunities|services|benefits|engagement|activities|objectives|disciplines|topics|offerings|programs)\b", lead_low)
+            )
+            if has_list_intro:
+                first_row_words = [len(c.strip().split()) for c in rows_list[0] if c.strip()]
+                has_digit_col = any(re.search(r"\d", c) for c in rows_list[0])
+                if first_row_words and min(first_row_words) >= 3 and not has_digit_col:
+                    return True
+            return False
+
+        def _is_stacked_profile_columns(rows_list: List[List[str]]) -> bool:
+            if len(rows_list) < 3 or len(rows_list[0]) < 2:
+                return False
+            hdrs = [c.strip() for c in rows_list[0]]
+            for_hdr_cnt = sum(1 for h in hdrs if re.match(r"^(?:for|approved\s+by|prepared\s+by|submitted\s+by|signed\s+by)\b", h, flags=re.IGNORECASE))
+            if for_hdr_cnt >= 2:
+                return True
+            row1 = [c.strip() for c in rows_list[1]]
+            row2 = [c.strip() for c in rows_list[2]]
+            role_kw = re.compile(r"\b(?:mentor|lead|member|initiator|coordinator|director|chairman|ceo|professor|assoc|officer|manager|head|founder|dean|principal)\b", re.IGNORECASE)
+            person_like = sum(1 for c in row1 if re.match(r"^(?:Dr\.|Prof\.|Mr\.|Ms\.)|[A-Z][a-z]+\s+[A-Z]", c))
+            role_like = sum(1 for c in row2 if role_kw.search(c))
+            return person_like >= 2 and role_like >= 1
+
         while i < n:
             if not ocr_blocks[i].get("is_table_row"):
                 i += 1
@@ -1078,7 +1124,38 @@ class DocumentIngestor:
                 j += 1
             group = ocr_blocks[i:j]
             parsed_rows = [[c.strip() for c in str(b.get("text", "")).split(" | ")] for b in group]
-            if len(group) >= 2 and len(parsed_rows[0]) >= 2:
+
+            # Gather immediately preceding 1-2 non-table context sentences/headings
+            lead_parts: List[str] = []
+            for k in range(max(0, i - 2), i):
+                t_prev = str(ocr_blocks[k].get("text", "")).strip()
+                if t_prev and not ocr_blocks[k].get("is_table_row"):
+                    lead_parts.append(t_prev)
+            lead_context = " ".join(lead_parts).strip()
+
+            confs = [float(b.get("ocr_confidence", 0.0)) for b in group if b.get("ocr_confidence") is not None]
+            avg_tbl_conf = round(sum(confs) / len(confs), 4) if confs else None
+
+            if _is_banner_fragment_block(parsed_rows):
+                for b in group:
+                    b["is_table_row"] = False
+                    b["text"] = str(b.get("text", "")).replace(" | ", " ")
+                    b["section_title"] = None
+            elif _is_contextual_bullet_list(parsed_rows, lead_context):
+                tables_found.append(
+                    {
+                        "table_id": f"{doc_id}#list_{t_idx}",
+                        "page_number": page_num,
+                        "table_kind": "contextual_list",
+                        "lead_in_context": lead_context,
+                        "headers": [f"Col{k+1}" for k in range(max(len(r) for r in parsed_rows))],
+                        "rows": parsed_rows,
+                        "ocr_extracted": True,
+                        "ocr_confidence": avg_tbl_conf,
+                    }
+                )
+                t_idx += 1
+            elif len(group) >= 2 and len(parsed_rows[0]) >= 2:
                 col_n = len(parsed_rows[0])
                 headers = [h if h else f"Col{k+1}" for k, h in enumerate(parsed_rows[0])]
                 hdr_sig = [h.lower() for h in headers]
@@ -1090,12 +1167,13 @@ class DocumentIngestor:
                     if [c.lower() for c in padded] != hdr_sig:
                         data_rows.append(padded)
                 if data_rows:
-                    confs = [float(b.get("ocr_confidence", 0.0)) for b in group if b.get("ocr_confidence") is not None]
-                    avg_tbl_conf = round(sum(confs) / len(confs), 4) if confs else None
+                    t_kind = "stacked_profile_columns" if _is_stacked_profile_columns(parsed_rows) else "relational"
                     tables_found.append(
                         {
                             "table_id": f"{doc_id}#table_{t_idx}",
                             "page_number": page_num,
+                            "table_kind": t_kind,
+                            "lead_in_context": lead_context,
                             "headers": headers,
                             "rows": data_rows,
                             "ocr_extracted": True,

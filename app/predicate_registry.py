@@ -111,7 +111,7 @@ _SPECS: Tuple[PredicateSpec, ...] = (
         "Provides Service / Output",
         "entity",
         synonyms=("offers", "delivers"),
-        cues=("provide", "offer", "deliver", "service"),
+        cues=("provide", "offer", "deliver", "service", "opportunity", "opportunities"),
         description="Output or service delivered by an entity.",
     ),
     PredicateSpec(
@@ -161,6 +161,14 @@ _SPECS: Tuple[PredicateSpec, ...] = (
         synonyms=("role",),
         cues=("role", "position", "title", "serves as", "served as", "hold", "holds", "executive role"),
         description="Board, medical, or executive role held by an individual.",
+    ),
+    PredicateSpec(
+        "affiliated_with",
+        "Institutional Affiliation",
+        "entity",
+        synonyms=("affiliation", "department"),
+        cues=("affiliated with", "affiliation", "department of", "faculty of"),
+        description="Committee, department, or institution with which an individual is affiliated.",
     ),
     PredicateSpec(
         "chairman_of",

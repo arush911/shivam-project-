@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Set
 
+from app.knowledge_base import normalize_key
 from app.models import AnswerResult, Fact, ParsedQuestion, ReasoningStep
 from app.reasoning import ReasoningOutcome, SymbolicReasoningEngine
 
@@ -149,6 +150,50 @@ class AnswerGenerator:
                 target_object=parsed.secondary_entity,
                 query_text=q_text,
             )
+        elif parsed.question_type == "inverse_role_lookup" and parsed.secondary_entity:
+            role_key = normalize_key(parsed.secondary_entity)
+            exact_hits: List[Fact] = []
+            prefix_hits: List[Fact] = []
+            seen_ids: Set[str] = set()
+            for pred in parsed.goal_predicates:
+                for fact in self.engine.kb.query_facts(predicate=pred):
+                    if getattr(fact, "polarity", "positive") != "positive" or fact.fact_id in seen_ids:
+                        continue
+                    obj_k = normalize_key(fact.object)
+                    if obj_k == role_key:
+                        exact_hits.append(fact)
+                        seen_ids.add(fact.fact_id)
+                    elif obj_k.startswith(role_key + " "):
+                        prefix_hits.append(fact)
+                        seen_ids.add(fact.fact_id)
+            chosen_hits = exact_hits or prefix_hits
+            if chosen_hits:
+                outcome = ReasoningOutcome(
+                    success=True,
+                    answers=self._unique([f.subject for f in chosen_hits]),
+                    supporting_facts=chosen_hits,
+                    reasoning_steps=[
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Inverse Role Lookup",
+                            description=f"Matched {len(chosen_hits)} profile role fact(s) for title '{parsed.secondary_entity}'.",
+                            fact_ids=[f.fact_id for f in chosen_hits],
+                        )
+                    ],
+                    origin_mode="extracted",
+                )
+            else:
+                outcome = ReasoningOutcome(
+                    success=False,
+                    reasoning_steps=[
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Evidence Guard",
+                            description=f"No entity holds role '{parsed.secondary_entity}' in the active Knowledge Base.",
+                        )
+                    ],
+                    answer_kind="abstention",
+                )
         elif parsed.question_type == "predicate_lookup" and parsed.goal_predicates:
             matched_facts = []
             seen_ids = set()
