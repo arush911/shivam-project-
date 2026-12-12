@@ -137,7 +137,7 @@ class SymbolicQAPipeline:
         self._doc_extracted_facts[ingestion.doc_id] = list(extracted_facts)
         added_extracted = self.kb.add_facts(extracted_facts)
         for alias_short, alias_full in self.extractor.extract_explicit_aliases(ingestion.segments):
-            self.kb.register_alias(alias_short, alias_full)
+            self.kb.register_alias(alias_short, alias_full, doc_id=ingestion.doc_id)
         inferred_facts = self.engine.run_forward_chaining()
 
         self.documents[ingestion.doc_id] = {
@@ -188,7 +188,7 @@ class SymbolicQAPipeline:
         self.kb.remove_document(doc_id)
 
         if self.kb.facts:
-            self.engine.run_forward_chaining()
+            self.engine.recompute_inferences()
 
         self._log_op("Document Deleted", f"Removed '{doc_id}' and incrementally updated Knowledge Base.", status="ok")
         return True

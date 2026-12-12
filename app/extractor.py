@@ -80,10 +80,11 @@ def normalize_text_for_extraction(text: str, repair_punctuation: bool = True) ->
 
 
 def _clean_phrase(text: str, strip_leading_article: bool = True) -> str:
-    """Normalize whitespace, surrounding quotes, and optional leading articles."""
+    """Normalize whitespace, surrounding quotes, and optional leading articles (protecting single-letter entity 'A')."""
     cleaned = re.sub(r"\s+", " ", text).strip(" \t\r\n.,;:\"'")
     if strip_leading_article:
-        cleaned = re.sub(r"^(?:the|a|an)\s+", "", cleaned, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(r"^(?:the|an?|The)\s+(?=[a-z0-9])", "", cleaned).strip()
+        cleaned = re.sub(r"^(?:a|an|the)\s+", "", cleaned).strip()
     return cleaned
 
 
@@ -255,9 +256,10 @@ _FINITE_VERBS_STR = (
     r"is|are|was|were|has|have|maintains|operates|achieved|obtained|processes|employs|"
     r"started|worked|joined|allocates|uses|use|utilizes|utilize|employ|operate|"
     r"supports|support|enables|enable|provides|provide|offers|offer|"
-    r"delivers|deliver|supplies|supply|manufactures|manufacture|creates|create|created|"
+    r"delivers|deliver|supplies|supply|manages|manage|owns|own|acquired|acquire|appointed|sold|"
+    r"manufactures|manufacture|creates|create|created|"
     r"developed|designed|built|founded|established|retired|resigned|serves|serve|served|"
-    r"covers|cover|returns|return|zeroes|identifies|identify|"
+    r"covers|cover|returns|return|zeroes|identifies|identify|procures|procure|"
     r"grew|increased|rose|declined|decreased|drank"
 )
 _FINITE_VERB_SEARCH_RE = re.compile(rf"\b(?:{_FINITE_VERBS_STR})\b", flags=re.IGNORECASE)
@@ -280,7 +282,7 @@ _COORD_VERB_CLAUSE_RE = re.compile(
 )
 
 _COORD_VERB_CLAUSE_V2_RE = re.compile(
-    rf"^(?P<subj>(?:[A-Z][A-Za-z0-9\s\-&'.()]{{1,75}}|[a-z][a-z0-9_]{{1,35}}))\s+"
+    rf"^(?P<subj>(?:[A-Z][A-Za-z0-9\s\-&'.()]{{0,75}}|[a-z][a-z0-9_]{{1,35}}))\s+"
     rf"(?P<clause1>(?:{_FINITE_VERBS_STR})\s+[^,;]+?)"
     rf",?\s+and\s+"
     rf"(?P<clause2>(?:(?:now|also)\s+)?(?:{_FINITE_VERBS_STR})\s+.+)$",
@@ -317,6 +319,10 @@ class RuleBasedExtractor:
         enable_coordination_handling: bool = True,
         enable_relative_boundary_handling: bool = True,
         diagnostic_mode: bool = False,
+        enable_entity_boundary_v2: bool = True,
+        enable_voice_direction_validation: bool = True,
+        enable_negation_scope_v2: bool = True,
+        enable_coordination_v2: bool = True,
     ) -> None:
         self._rules: List[ExtractionRule] = []
         self.min_ocr_confidence = min_ocr_confidence
@@ -324,14 +330,20 @@ class RuleBasedExtractor:
         self.enable_coordination_handling = enable_coordination_handling
         self.enable_relative_boundary_handling = enable_relative_boundary_handling
         self.diagnostic_mode = diagnostic_mode
+        self.enable_entity_boundary_v2 = enable_entity_boundary_v2
+        self.enable_voice_direction_validation = enable_voice_direction_validation
+        self.enable_negation_scope_v2 = enable_negation_scope_v2
+        self.enable_coordination_v2 = enable_coordination_v2
         self.skipped_low_confidence_segments: int = 0
         self.audit_log: List[Dict[str, Any]] = []
         self.candidate_diagnostics: List[CandidateClause] = []
+        self.uncertain_or_ambiguous_records: List[Dict[str, Any]] = []
+        self._doc_surface_case_map: Dict[str, str] = {}
         self._register_default_rules()
 
     def _register_default_rules(self) -> None:
-        subj = r"(?P<subject>[A-Za-z0-9][A-Za-z0-9\s\-&'()./]{1,85}?)"
-        obj = r"(?P<object>[A-Za-z0-9$][A-Za-z0-9\s\-&'()/,.:$%]{1,240}?)"
+        subj = r"(?P<subject>[A-Za-z0-9][A-Za-z0-9\s\-&'()./]{0,85}?)"
+        obj = r"(?P<object>[A-Za-z0-9$][A-Za-z0-9\s\-&'()/,.:$%]{0,240}?)"
         end = r"\s*[.!?;]?\s*$"
 
         default_specs: List[Tuple[Any, ...]] = [
@@ -515,6 +527,20 @@ class RuleBasedExtractor:
                 rf"^{subj}\s+employs\s+(?P<object>\d[\d,]*)\s+(?:robotics\s+)?engineers(?:\s+.*)?{end}",
                 "Quantitative engineering headcount.",
                 "Tactile Perception Wing employs 28 robotics engineers.",
+                False,
+                17,
+                "positive",
+                0.94,
+                False,
+                None,
+                "",
+            ),
+            (
+                "EXT_QUANT_RIGS",
+                "dual_arm_rigs",
+                rf"^{subj}\s+operates\s+(?P<object>\d[\d,]*)\s+dual-?arm\s+rigs?(?:\s+.*)?{end}",
+                "Quantitative dual-arm robotic rig count.",
+                "Tactile Perception Wing operates 6 dual-arm rigs.",
                 False,
                 17,
                 "positive",
@@ -1348,6 +1374,8 @@ class RuleBasedExtractor:
         segment: DocumentSegment,
         cleaned_sentence: str,
         counter: int,
+        surface_case_map: Optional[Dict[str, str]] = None,
+        enable_entity_boundary_v2: bool = True,
     ) -> Tuple[List[Fact], bool]:
         """Handle rich multi-date governance, financial growth, audit score, and multi-slot API statements."""
         ocr_mult = float(segment.ocr_confidence) if (segment.ocr_extracted and segment.ocr_confidence is not None) else 1.0
@@ -1362,6 +1390,8 @@ class RuleBasedExtractor:
             rel: float = 0.94,
             v_from: Optional[str] = None,
             v_to: Optional[str] = None,
+            surf_subj: Optional[str] = None,
+            surf_obj: Optional[str] = None,
         ) -> Fact:
             return Fact(
                 fact_id=f"F{counter + idx_offset:04d}",
@@ -1380,6 +1410,11 @@ class RuleBasedExtractor:
                 section_context=segment.section_title,
                 valid_from=v_from,
                 valid_to=v_to,
+                surface_subject=surf_subj or subj,
+                surface_object=surf_obj or obj,
+                voice="active",
+                uncertainty_status="certain",
+                provenance_valid=True,
             )
 
         # 1. Multi-date board tenure
@@ -1415,14 +1450,21 @@ class RuleBasedExtractor:
         if m_audit and segment.section_title:
             prefix = segment.section_title.split(" - ")[0].strip()
             if prefix:
-                subj = prefix.title() if prefix.isupper() else prefix
+                if enable_entity_boundary_v2 and surface_case_map and prefix.lower() in surface_case_map:
+                    subj = surface_case_map[prefix.lower()]
+                elif enable_entity_boundary_v2:
+                    subj = prefix if not prefix.isupper() else " ".join(
+                        w if len(w) <= 3 else w.capitalize() for w in prefix.split()
+                    )
+                else:
+                    subj = prefix.title() if prefix.isupper() else prefix
                 yr = m_audit.group("yr")
                 facts = [
-                    _make_fact(0, subj, "audit_score", m_audit.group("score").strip(), "EXT_QUANT_AUDIT", "Extracted audit score using section-header entity context.", 0.91, yr, None)
+                    _make_fact(0, subj, "audit_score", m_audit.group("score").strip(), "EXT_QUANT_AUDIT", "Extracted audit score using section-header entity context.", 0.91, yr, None, surf_subj=prefix)
                 ]
                 if yr:
                     facts.append(
-                        _make_fact(1, subj, "audit_year", yr, "EXT_QUANT_AUDIT_YR", "Extracted audit year using section-header entity context.", 0.91, yr, None)
+                        _make_fact(1, subj, "audit_year", yr, "EXT_QUANT_AUDIT_YR", "Extracted audit year using section-header entity context.", 0.91, yr, None, surf_subj=prefix)
                     )
                 return facts, True
 
@@ -1470,9 +1512,11 @@ class RuleBasedExtractor:
             cleaned_sentence,
         )
         if m_dec:
-            subj = _clean_phrase(m_dec.group("subj"), strip_leading_article=False)
+            surf_subj = _clean_phrase(m_dec.group("subj"), strip_leading_article=False)
+            subj = re.sub(r"^(?:mr|mrs|ms)\.?\s+", "", surf_subj, flags=re.IGNORECASE).strip() if enable_entity_boundary_v2 else surf_subj
             dt = m_dec.group("dt").strip()
-            return [_make_fact(0, subj, "deceased_date", dt, "EXT_DECEASED_DATE", "Extracted date of passing.", 0.93, dt, dt)], True
+            v_to = None if enable_entity_boundary_v2 else dt
+            return [_make_fact(0, subj, "deceased_date", dt, "EXT_DECEASED_DATE", "Extracted date of passing.", 0.93, dt, v_to, surf_subj=surf_subj)], True
 
         # 6. Technical API dual-slot extraction ('X fills memory with BYTE to catch ...', 'X returns ... whose length is determined by Y')
         m_fill = re.match(
@@ -1555,6 +1599,566 @@ class RuleBasedExtractor:
             "rejection_reasons": dict(sorted(rejection_reasons.items())),
         }
 
+    @staticmethod
+    def _validate_candidate_relation(
+        subject: str,
+        predicate: str,
+        obj_val: str,
+        segment: DocumentSegment,
+        rule_id: str,
+        polarity: str = "positive",
+        voice: str = "active",
+    ) -> Tuple[bool, Optional[str]]:
+        """Phase 6.2 Module 6.2.4 pre-insertion gate verifying spans, direction, and provenance."""
+        if not segment.doc_id or not segment.text or not segment.location_label or not rule_id:
+            return False, "missing_provenance_metadata"
+        s_clean = subject.strip()
+        o_clean = obj_val.strip()
+        if not s_clean or not o_clean:
+            return False, "empty_entity_or_relation_span"
+        if s_clean.lower() == o_clean.lower():
+            return False, "identical_subject_and_object"
+        # Prevent generic ungrounded NPs or infinitive capture fragments from becoming positive facts
+        if s_clean.lower() in {
+            "the work", "the forming", "the system", "all suppliers",
+            "each substation", "this ledger", "this model", "legacy documentation",
+        }:
+            return False, "ambiguous_or_generic_subject_phrase"
+        if rule_id == "EXT_PROVIDES_1" and (
+            s_clean.lower().endswith(" to")
+            or re.search(r"\b(?:is|are|was|were)\s+.+?\bto$", s_clean.lower())
+        ):
+            return False, "infinitive_purpose_clause_subject"
+        if polarity not in {"positive", "negative"}:
+            return False, "invalid_polarity"
+        if voice not in {"active", "passive", "passive_normalized", "active_to_passive_canonical", "passive_to_prohibition", "passive_participle", "passive_modal_prohibition", "copular", "table"}:
+            return False, "invalid_voice_tag"
+        return True, None
+
+    def _extract_phase62_structured_facts(
+        self,
+        segment: DocumentSegment,
+        cand: CandidateClause,
+        clause: str,
+        counter: int,
+    ) -> Tuple[List[Fact], bool, Optional[CandidateOutcome], Optional[str], Optional[str]]:
+        """Deterministic Phase 6.2 handler for negation scope, epistemic guards, active/passive voice, and coordination.
+
+        Returns (facts, handled_exclusively, override_outcome, override_reason, rule_id).
+        """
+        sentence = segment.text.strip()
+        ocr_mult = float(segment.ocr_confidence) if (segment.ocr_extracted and segment.ocr_confidence is not None) else 1.0
+
+        def _mk(
+            idx_off: int,
+            subj: str,
+            pred: str,
+            obj: str,
+            rule_id: str,
+            expl: str,
+            pol: str = "positive",
+            rel: float = 0.94,
+            voice: str = "active",
+            v_from: Optional[str] = None,
+            v_to: Optional[str] = None,
+            surf_subj: Optional[str] = None,
+            surf_obj: Optional[str] = None,
+            uncert: str = "certain",
+        ) -> Optional[Fact]:
+            s_c = _clean_phrase(subj, strip_leading_article=True)
+            o_c = _clean_phrase(obj, strip_leading_article=(pred not in {"prohibits", "equipped_with", "minimum_aircraft_distance", "minimum_clearance_distance"}))
+            if pred in {"owned_by", "managed_by", "created_by", "supplied_by"}:
+                s_c = re.sub(r"^(?:The|the)\s+", "", s_c).strip()
+            ok_b, _ = self._validate_boundary_with_reason(s_c, o_c, allow_structured_long=self.enable_relative_boundary_handling)
+            if not ok_b:
+                return None
+            ok_r, _ = self._validate_candidate_relation(s_c, pred, o_c, segment, rule_id, polarity=pol, voice=voice)
+            if not ok_r:
+                return None
+            return Fact(
+                fact_id=f"F{counter + idx_off:04d}",
+                subject=s_c,
+                predicate=pred,
+                object=o_c,
+                source_sentence=sentence,
+                doc_id=segment.doc_id,
+                location=segment.location_label,
+                rule_id=rule_id,
+                fact_type="extracted",
+                premise_ids=[],
+                explanation=expl,
+                ocr_confidence=segment.ocr_confidence,
+                polarity=pol,
+                confidence=round(min(1.0, rel * ocr_mult), 4),
+                section_context=segment.section_title,
+                valid_from=v_from,
+                valid_to=v_to,
+                surface_subject=surf_subj or subj.strip(),
+                surface_object=surf_obj or obj.strip(),
+                voice=voice,
+                uncertainty_status=uncert,
+                provenance_valid=True,
+            )
+
+        # ------------------------------------------------------------------
+        # A. Negation Scope & Epistemic Uncertainty Guard (Module 6.2.5)
+        # ------------------------------------------------------------------
+        if self.enable_negation_scope_v2:
+            # 1. Absence of evidence ("No evidence indicates that A owns B") -> NEVER emit negative fact
+            if re.match(r"^(?:There\s+is\s+)?No\s+evidence\s+(?:indicates|shows|proves|suggests|confirms)\s+that\s+", clause, flags=re.IGNORECASE):
+                self.uncertain_or_ambiguous_records.append(
+                    {"doc_id": segment.doc_id, "segment_id": segment.segment_id, "kind": "absence_of_evidence", "text": clause}
+                )
+                return [], True, "REJECTED_AMBIGUOUS", "absence_of_evidence", "EXT_UNCERT_ABSENCE"
+
+            # 2. Modal uncertainty ("A may/might/could not supply B") -> quarantine uncertainty
+            if re.match(r"^[A-Za-z0-9\s\-&'.()]{1,70}\s+(?:may|might)\s+not\s+(?:own|supply|manage|use|support|provide|acquire|have|confirm)\b", clause, flags=re.IGNORECASE):
+                self.uncertain_or_ambiguous_records.append(
+                    {"doc_id": segment.doc_id, "segment_id": segment.segment_id, "kind": "modal_uncertainty", "text": clause}
+                )
+                return [], True, "REJECTED_AMBIGUOUS", "modal_uncertainty", "EXT_UNCERT_MODAL"
+
+            # 3. Outer-clause non-confirmation ("A did not confirm that B owns C")
+            if re.match(r"^[A-Za-z0-9\s\-&'.()]{1,70}\s+(?:did|does|do)\s+not\s+(?:confirm|verify|prove|establish|indicate|state)\s+that\s+", clause, flags=re.IGNORECASE):
+                self.uncertain_or_ambiguous_records.append(
+                    {"doc_id": segment.doc_id, "segment_id": segment.segment_id, "kind": "outer_clause_non_confirmation", "text": clause}
+                )
+                return [], True, "REJECTED_AMBIGUOUS", "outer_clause_non_confirmation", "EXT_UNCERT_OUTER_NEG"
+
+            # 4. Correlative additive ("A is not only a supplier but also a manufacturer") -> 2 positive is_a
+            m_notonly = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+(?:is|are|was|were)\s+not\s+only\s+(?:a|an)?\s*(?P<o1>[^,.;]+?)\s*,?\s+but\s+also\s+(?:a|an)?\s*(?P<o2>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_notonly:
+                fs = [
+                    _mk(0, m_notonly.group("subj"), "is_a", m_notonly.group("o1"), "EXT_CORREL_ADDITIVE", "Correlative additive ('not only X but also Y') -> positive.", "positive", 0.94, "copular"),
+                    _mk(1, m_notonly.group("subj"), "is_a", m_notonly.group("o2"), "EXT_CORREL_ADDITIVE", "Correlative additive ('not only X but also Y') -> positive.", "positive", 0.94, "copular"),
+                ]
+                fs = [f for f in fs if f is not None]
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_CORREL_ADDITIVE"
+
+            # 5. Contrastive verb negation ("A did not acquire B but acquired C")
+            _verb_pred_map = {
+                "own": "owns", "owns": "owns",
+                "acquire": "acquired", "acquired": "acquired",
+                "manage": "managed_by", "manages": "managed_by",
+                "supply": "provides", "supplies": "provides",
+                "use": "uses", "uses": "uses",
+                "support": "supports", "supports": "supports",
+                "provide": "provides", "provides": "provides",
+            }
+            m_cont_v = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+(?:did|does|do)\s+not\s+(?P<v1>own|acquire|manage|supply|use|support|provide)\s+(?P<o1>[^,.;]+?)"
+                r"(?:\s*,)?\s+but\s+(?P<v2>owns|acquired|manages|supplies|uses|supports|provides|own|acquire|manage|supply)\s+(?P<o2>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_cont_v:
+                subj_s = m_cont_v.group("subj")
+                v1_low = m_cont_v.group("v1").lower()
+                v2_low = m_cont_v.group("v2").lower()
+                p1 = _verb_pred_map.get(v1_low, v1_low)
+                p2 = _verb_pred_map.get(v2_low, v2_low)
+                o1_s = m_cont_v.group("o1")
+                o2_s = m_cont_v.group("o2")
+                fs = []
+                if p1 == "managed_by":
+                    fs.append(_mk(len(fs), o1_s, "managed_by", subj_s, "EXT_CONTRAST_NEG", "Contrastive negation first clause (negative).", "negative", 0.95, "active_to_passive_canonical"))
+                else:
+                    fs.append(_mk(len(fs), subj_s, p1, o1_s, "EXT_CONTRAST_NEG", "Contrastive negation first clause (negative).", "negative", 0.95, "active"))
+                if p2 == "managed_by":
+                    fs.append(_mk(len(fs), o2_s, "managed_by", subj_s, "EXT_CONTRAST_POS", "Contrastive correction second clause (positive).", "positive", 0.95, "active_to_passive_canonical"))
+                else:
+                    fs.append(_mk(len(fs), subj_s, p2, o2_s, "EXT_CONTRAST_POS", "Contrastive correction second clause (positive).", "positive", 0.95, "active"))
+                fs = [f for f in fs if f is not None]
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_CONTRAST_NEG"
+
+            # 6. Contrastive passive agent ("A is managed by B, not [by] C")
+            m_cont_p = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+(?:is|are|was|were)\s+(?P<pp>managed|owned|supplied|created)\s+by\s+(?P<a1>[^,.;]+?),\s+not\s+(?:by\s+)?(?P<a2>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_cont_p:
+                pp_map = {"managed": "managed_by", "owned": "owned_by", "supplied": "supplied_by", "created": "created_by"}
+                pred = pp_map[m_cont_p.group("pp").lower()]
+                subj_s = m_cont_p.group("subj")
+                fs = [
+                    _mk(0, subj_s, pred, m_cont_p.group("a1"), "EXT_PASSIVE_CONTRAST", "Positive passive agent prior to contrastive 'not C'.", "positive", 0.95, "passive"),
+                    _mk(1, subj_s, pred, m_cont_p.group("a2"), "EXT_PASSIVE_CONTRAST", "Explicit contrastive negative passive agent ('not C').", "negative", 0.95, "passive"),
+                ]
+                fs = [f for f in fs if f is not None]
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_PASSIVE_CONTRAST"
+
+            # 7. Object-anchored negation ("A owns no part of B")
+            m_nopart = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+owns\s+no\s+part\s+of\s+(?P<obj>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_nopart:
+                f = _mk(0, m_nopart.group("subj"), "owns", m_nopart.group("obj"), "EXT_NEG_OWNS_NO_PART", "Object-anchored negation ('owns no part of').", "negative", 0.95, "active")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_NEG_OWNS_NO_PART"
+
+            # 8. Active negated ownership/acquisition/management ("A does not own B", "A did not acquire B")
+            m_neg_act = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+(?:does|do|did)\s+not\s+(?P<verb>own|acquire|manage)\s+(?P<obj>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_neg_act:
+                v_map = {"own": "owns", "acquire": "acquired", "manage": "manages"}
+                pred = v_map[m_neg_act.group("verb").lower()]
+                f = _mk(0, m_neg_act.group("subj"), pred, m_neg_act.group("obj"), "EXT_NEG_ACTION", "Explicit active negated relation.", "negative", 0.95, "active")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_NEG_ACTION"
+
+            # 9. Passive negated ("A is not managed/owned/supplied/created by B")
+            m_neg_pas = re.match(
+                r"^(?P<subj>[A-Za-z0-9\s\-&'.()]{1,70}?)\s+(?:is|are|was|were)\s+not\s+(?P<pp>managed|owned|supplied|manufactured|created|developed)\s+by\s+(?P<agent>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_neg_pas:
+                pp_map = {
+                    "managed": "managed_by", "owned": "owned_by",
+                    "supplied": "supplied_by", "manufactured": "supplied_by",
+                    "created": "created_by", "developed": "created_by",
+                }
+                pred = pp_map[m_neg_pas.group("pp").lower()]
+                f = _mk(0, m_neg_pas.group("subj"), pred, m_neg_pas.group("agent"), "EXT_NEG_PASSIVE", "Explicit passive negated relation.", "negative", 0.95, "passive")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_NEG_PASSIVE"
+
+            # 10. Fixed operational prohibition ("During/Under X, Y1 and Y2 are not permitted/allowed") -> (X, prohibits, Y_i)
+            m_during_proh = re.match(
+                r"^(?:During|Under)\s+(?P<ctx>[A-Za-z0-9\s\-&'().]{2,70}?),\s+(?P<targets>[^.;]+?)\s+(?:is|are)\s+not\s+(?:permitted|allowed)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_during_proh:
+                ctx_raw = m_during_proh.group("ctx").strip()
+                ctx_disp = ctx_raw[0].upper() + ctx_raw[1:] if ctx_raw and ctx_raw[0].islower() else ctx_raw
+                t_list = _split_object_list(m_during_proh.group("targets"), smart_serial=self.enable_coordination_handling)
+                fs = []
+                for idx_t, t_item in enumerate(t_list):
+                    f = _mk(idx_t, ctx_disp, "prohibits", t_item, "EXT_NEG_PROHIBITS", "Converted 'During X, Y not permitted' to canonical (X, prohibits, Y).", "positive", 0.95, "passive_to_prohibition", surf_subj=ctx_raw)
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_NEG_PROHIBITS"
+
+            # 11. Universal negated clearance distance (#16: "No aircraft are to be within 35 feet of the welding operation.")
+            m_no_within = re.match(
+                r"^No\s+(?P<item>[A-Za-z0-9\s\-]{2,40}?)\s+(?:is|are)\s+to\s+be\s+within\s+(?P<dist>\d+(?:\.\d+)?\s*(?:feet|ft|meters?|m))\s+of\s+(?:the\s+)?(?P<ctx>[A-Za-z0-9\s\-]{2,60}?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_no_within:
+                item_s = m_no_within.group("item").strip()
+                ctx_raw = m_no_within.group("ctx").strip()
+                ctx_disp = ctx_raw[0].upper() + ctx_raw[1:] if ctx_raw and ctx_raw[0].islower() else ctx_raw
+                dist_s = m_no_within.group("dist").strip()
+                pred_d = "minimum_aircraft_distance" if "aircraft" in item_s.lower() else "minimum_clearance_distance"
+                f = _mk(0, ctx_disp, pred_d, dist_s, "EXT_NEG_CLEARANCE_DIST", "Universal negated spatial clearance requirement.", "positive", 0.93, "passive_modal_prohibition", surf_subj=ctx_raw)
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_NEG_CLEARANCE_DIST"
+
+            # 12. General passive prohibition ("Y is/are not permitted [near/during X]")
+            m_pas_perm = re.match(
+                r"^(?P<act>[A-Za-z0-9\s\-&']{2,60}?)\s+(?:is|are)\s+not\s+(?:permitted|allowed)(?:\s+(?:near|during|under|in)\s+(?P<ctx>[^.;]+?))?[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_pas_perm:
+                act_s = m_pas_perm.group("act").strip()
+                ctx_s = m_pas_perm.group("ctx").strip() if m_pas_perm.group("ctx") else "permitted operation"
+                f = _mk(0, act_s, "permits", ctx_s, "EXT_NEG_PERMITTED_PASSIVE", "Explicit passive operational non-permission.", "negative", 0.94, "passive")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_NEG_PERMITTED_PASSIVE"
+
+        # ------------------------------------------------------------------
+        # B. Coordinated Subjects, Role Conjunctions & Sequential Clauses (Module 6.2.6)
+        # ------------------------------------------------------------------
+        if self.enable_coordination_v2:
+            # 1. Shared-preposition role conjunction (#12: "Mr Easson is co-founder and Executive Chairman of EG Property Group")
+            m_role_conj = re.match(
+                r"^(?P<subj>[A-Z][A-Za-z0-9\s\-&'.()]{1,65}?)\s+(?:is|was|serves\s+as|served\s+as)\s+(?P<r1>[A-Za-z0-9\- ]{3,35}?)\s+and\s+(?P<r2>(?:Executive\s+|Non-Executive\s+|Independent\s+|Global\s+|Managing\s+|Vice\s+)?(?:Chairman|Director|CEO|President|Partner|Founder|Co-founder|Head|Officer|Manager))\s+of\s+(?P<org>[A-Z][A-Za-z0-9\s\-&'.()]{2,65}?)[.]?$",
+                clause,
+            )
+            if m_role_conj:
+                subj_s = m_role_conj.group("subj").strip()
+                r1 = m_role_conj.group("r1").strip()
+                r2 = m_role_conj.group("r2").strip()
+                org = m_role_conj.group("org").strip()
+                fs = [
+                    _mk(0, subj_s, "serves_as", f"{r1} of {org}", "EXT_ROLE_CONJ_1", "Shared-organization coordinated role phrase (role 1).", "positive", 0.94, "copular"),
+                    _mk(1, subj_s, "serves_as", f"{r2} of {org}", "EXT_ROLE_CONJ_2", "Shared-organization coordinated role phrase (role 2).", "positive", 0.94, "copular"),
+                ]
+                if re.fullmatch(r"ceo|chief\s+executive\s+officer", r1, flags=re.IGNORECASE) or re.fullmatch(r"ceo|chief\s+executive\s+officer", r2, flags=re.IGNORECASE):
+                    fs.append(_mk(2, subj_s, "ceo_of", org, "EXT_ROLE_CONJ_CEO", "Direct executive role equivalence preserved alongside serves_as.", "positive", 0.94, "copular"))
+                fs = [f for f in fs if f is not None]
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_ROLE_CONJ"
+
+            # 2. Sequential clause coordination ("A acquired B and later sold C [to D]")
+            m_seq = re.match(
+                r"^(?P<subj>[A-Z][A-Za-z0-9\s\-&'.()]{0,65}?)\s+(?P<v1>acquired|founded|built|created|owned|managed)\s+(?P<o1>[^,;]+?)"
+                r"(?:\s*,)?\s+and\s+(?:later|subsequently|then)\s+(?P<v2>sold|acquired|transferred|divested|created|managed)\s+(?P<o2>[^.;]+?)[.]?$",
+                clause,
+                flags=re.IGNORECASE,
+            )
+            if m_seq:
+                subj_s = m_seq.group("subj").strip()
+                v1 = m_seq.group("v1").lower()
+                v2 = m_seq.group("v2").lower()
+                o1 = m_seq.group("o1").strip()
+                o2_raw = re.sub(r"\s+to\s+[A-Z][A-Za-z0-9\s\-&'.()]{0,60}$", "", m_seq.group("o2").strip()).strip()
+                vmap = {"acquired": "acquired", "founded": "founded", "built": "created", "created": "created", "owned": "owns", "managed": "manages", "sold": "sold", "transferred": "transferred", "divested": "divested"}
+                fs = [
+                    _mk(0, subj_s, vmap.get(v1, v1), o1, "EXT_SEQ_COORD_1", "Sequential coordination clause 1.", "positive", 0.94, "active"),
+                    _mk(1, subj_s, vmap.get(v2, v2), o2_raw, "EXT_SEQ_COORD_2", "Sequential coordination clause 2.", "positive", 0.94, "active"),
+                ]
+                fs = [f for f in fs if f is not None]
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_SEQ_COORD"
+
+            # 3. Coordinated Subjects with shared active verb ("A and B acquired/own/manage/supply C")
+            m_csubj = re.match(
+                r"^(?P<s1>[A-Z][A-Za-z0-9\-&'.() ]{0,55}?)\s+and\s+(?P<s2>[A-Z][A-Za-z0-9\-&'.() ]{0,55}?)\s+"
+                r"(?P<verb>acquired|own|owns|manage|manages|created|developed|founded)\s+(?P<obj>[^.;]+?)[.]?$",
+                clause,
+            )
+            if m_csubj and not _FINITE_VERB_SEARCH_RE.search(m_csubj.group("s1")) and not _FINITE_VERB_SEARCH_RE.search(m_csubj.group("s2")):
+                s1 = m_csubj.group("s1").strip()
+                s2 = m_csubj.group("s2").strip()
+                verb_l = m_csubj.group("verb").lower()
+                obj_s = m_csubj.group("obj").strip()
+                fs = []
+                idx_c = 0
+                for sv in (s1, s2):
+                    if verb_l in {"manage", "manages"}:
+                        f = _mk(idx_c, obj_s, "managed_by", sv, "EXT_COORD_SUBJ", "Coordinated subjects normalized to managed_by.", "positive", 0.94, "active_to_passive_canonical")
+                    elif verb_l in {"created", "developed"}:
+                        f = _mk(idx_c, obj_s, "created_by", sv, "EXT_COORD_SUBJ", "Coordinated subjects normalized to created_by.", "positive", 0.94, "active_to_passive_canonical")
+                    else:
+                        p_act = "owns" if verb_l in {"own", "owns"} else ("acquired" if verb_l == "acquired" else verb_l)
+                        f = _mk(idx_c, sv, p_act, obj_s, "EXT_COORD_SUBJ", "Coordinated subjects expansion.", "positive", 0.94, "active")
+                    if f:
+                        fs.append(f)
+                        idx_c += 1
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_COORD_SUBJ"
+
+        # ------------------------------------------------------------------
+        # C. Active / Passive Voice & Direction Validation + Domain Relations (Modules 6.2.3 & 6.2.4)
+        # ------------------------------------------------------------------
+        if self.enable_voice_direction_validation:
+            # Dual-'by' disambiguation: peel trailing temporal or instrumental 'by ...' when an agentive 'by ...' precedes it
+            work_v = clause
+            trailing_vf: Optional[str] = None
+            m_dual_by = re.match(
+                r"^(?P<head>.+?\bby\s+[A-Z][^.;,]+?)\s+by\s+(?P<tail>(?:[A-Z][a-z]+\s+\d{4}|Friday|Monday|Tuesday|Wednesday|Thursday|[a-z][a-z\s\-]{3,40}))[.]?$",
+                work_v,
+            )
+            if m_dual_by:
+                tail_t = m_dual_by.group("tail").strip()
+                if re.search(r"\b(?:19|20)\d{2}\b", tail_t):
+                    ym = _YEAR_RE.search(tail_t)
+                    trailing_vf = ym.group(1) if ym else tail_t
+                work_v = m_dual_by.group("head").strip() + "."
+
+            # 1. Passive / Active Acquisition -> always canonical (Agent, acquired, Target)
+            m_pas_acq = re.match(
+                r"^(?P<target>[A-Za-z0-9\s\-&'.()]{1,75}?)\s+(?:is|are|was|were)\s+acquired\s+by\s+(?P<agent>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_pas_acq:
+                f = _mk(0, m_pas_acq.group("agent"), "acquired", m_pas_acq.group("target"), "EXT_PASSIVE_ACQUIRED", "Passive acquisition normalized to canonical (Agent, acquired, Target).", "positive", 0.95, "passive_normalized", v_from=trailing_vf)
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_PASSIVE_ACQUIRED"
+
+            m_act_acq = re.match(
+                r"^(?P<agent>[A-Za-z0-9\s\-&'.()]{1,75}?)\s+acquired\s+(?P<targets>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_act_acq and not _FINITE_VERB_SEARCH_RE.search(m_act_acq.group("agent")):
+                agent_s = m_act_acq.group("agent")
+                t_list = _split_object_list(m_act_acq.group("targets"), smart_serial=self.enable_coordination_handling)
+                fs = []
+                for idx_t, t_item in enumerate(t_list):
+                    f = _mk(idx_t, agent_s, "acquired", t_item, "EXT_ACTIVE_ACQUIRED", "Active acquisition with coordinated object split.", "positive", 0.95, "active", v_from=trailing_vf)
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_ACTIVE_ACQUIRED"
+
+            # 2. Passive / Active Appointment -> always canonical (AppointingAgent, appointed, Person) [+ optional serves_as]
+            m_pas_app = re.match(
+                r"^(?P<person>[A-Za-z0-9\s\-&'.()]{1,65}?)\s+(?:is|are|was|were)\s+appointed\s+(?:as\s+)?(?:(?P<role>[a-z][a-z\s\-]{2,35}?)\s+)?by\s+(?P<agent>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_pas_app:
+                pers_s = m_pas_app.group("person").strip()
+                agent_s = m_pas_app.group("agent").strip()
+                role_s = m_pas_app.group("role").strip() if m_pas_app.group("role") else None
+                fs = []
+                f_app = _mk(0, agent_s, "appointed", pers_s, "EXT_PASSIVE_APPOINTED", "Passive appointment normalized to canonical (Agent, appointed, Appointee).", "positive", 0.95, "passive_normalized", v_from=trailing_vf)
+                if f_app:
+                    fs.append(f_app)
+                if role_s and role_s.lower() not in {"to", "on", "in"}:
+                    f_role = _mk(1, pers_s, "serves_as", role_s, "EXT_PASSIVE_APPOINTED_ROLE", "Extracted role from passive appointment.", "positive", 0.92, "passive", v_from=trailing_vf)
+                    if f_role:
+                        fs.append(f_role)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_PASSIVE_APPOINTED"
+
+            m_act_app = re.match(
+                r"^(?P<agent>[A-Za-z0-9\s\-&'.()]{1,65}?)\s+appointed\s+(?P<person>[A-Z][A-Za-z.\s\-']{1,55}?)(?:\s+as\s+(?P<role>[^.;]+?))?[.]?$",
+                work_v,
+            )
+            if m_act_app:
+                agent_s = m_act_app.group("agent").strip()
+                pers_s = m_act_app.group("person").strip()
+                role_s = m_act_app.group("role").strip() if m_act_app.group("role") else None
+                fs = []
+                f_app = _mk(0, agent_s, "appointed", pers_s, "EXT_ACTIVE_APPOINTED", "Active appointment (Agent, appointed, Appointee).", "positive", 0.95, "active", v_from=trailing_vf)
+                if f_app:
+                    fs.append(f_app)
+                if role_s:
+                    f_role = _mk(1, pers_s, "serves_as", role_s, "EXT_ACTIVE_APPOINTED_ROLE", "Extracted role from active appointment.", "positive", 0.92, "active", v_from=trailing_vf)
+                    if f_role:
+                        fs.append(f_role)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_ACTIVE_APPOINTED"
+
+            # 3. Passive & Active Ownership / Management ("Target is managed by Agent" / "Agent manages Target")
+            m_pas_om = re.match(
+                r"^(?P<target>[A-Za-z0-9\s\-&'.()]{1,75}?)\s+(?:is|are|was|were)\s+(?P<pp>managed|owned)\s+by\s+(?P<agent>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_pas_om:
+                pred = "managed_by" if m_pas_om.group("pp").lower() == "managed" else "owned_by"
+                f = _mk(0, m_pas_om.group("target"), pred, m_pas_om.group("agent"), "EXT_PASSIVE_OM", f"Passive {pred} relation.", "positive", 0.95, "passive", v_from=trailing_vf)
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_PASSIVE_OM"
+
+            m_act_manage = re.match(
+                r"^(?P<agent>[A-Za-z0-9\s\-&'.()]{1,75}?)\s+(?:manages|manage)\s+(?P<targets>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_act_manage and not _FINITE_VERB_SEARCH_RE.search(m_act_manage.group("agent")):
+                agent_s = m_act_manage.group("agent")
+                t_list = _split_object_list(m_act_manage.group("targets"), smart_serial=self.enable_coordination_handling)
+                fs = []
+                for idx_t, t_item in enumerate(t_list):
+                    f = _mk(idx_t, t_item, "managed_by", agent_s, "EXT_ACTIVE_MANAGES", "Active management normalized to (Target, managed_by, Agent).", "positive", 0.94, "active_to_passive_canonical")
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_ACTIVE_MANAGES"
+
+            m_act_own = re.match(
+                r"^(?P<owner>[A-Za-z0-9\s\-&'.()]{1,75}?)\s+(?:owns|own)\s+(?P<targets>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_act_own and not _FINITE_VERB_SEARCH_RE.search(m_act_own.group("owner")):
+                owner_s = m_act_own.group("owner")
+                t_list = _split_object_list(m_act_own.group("targets"), smart_serial=self.enable_coordination_handling)
+                fs = []
+                for idx_t, t_item in enumerate(t_list):
+                    f = _mk(idx_t, owner_s, "owns", t_item, "EXT_ACTIVE_OWNS", "Active ownership relation.", "positive", 0.94, "active")
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_ACTIVE_OWNS"
+
+            # 4. Trailing passive attribution (#3: "... into the <Target> managed/owned/created by <Agent>")
+            m_trail_pas = re.search(
+                r"\b(?:into|by|for|with)\s+(?:the\s+)?(?P<target>[A-Z][A-Za-z0-9\s\-&]{2,65}?)\s+(?P<pp>managed|owned|created|supplied)\s+by\s+(?P<agent>[A-Z][A-Za-z0-9\s\-&'.]{2,65}?)[.]?$",
+                work_v,
+            )
+            if m_trail_pas:
+                pp_map = {"managed": "managed_by", "owned": "owned_by", "created": "created_by", "supplied": "supplied_by"}
+                pred = pp_map[m_trail_pas.group("pp").lower()]
+                f = _mk(0, m_trail_pas.group("target"), pred, m_trail_pas.group("agent"), "EXT_TRAILING_PASSIVE", f"Extracted embedded passive participle modifier '{pred}'.", "positive", 0.93, "passive_participle")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_TRAILING_PASSIVE"
+
+            # 5. Active creation complement ("Dr. Kavita Rao created Atlas Control Kernel" -> created_by)
+            m_act_create = re.match(
+                r"^(?P<agent>[A-Z][A-Za-z0-9\s\-&'.()]{2,60}?)\s+(?:created|developed|designed|authored)\s+(?P<target>[A-Z][A-Za-z0-9\s\-&'.()]{2,80}?)[.]?$",
+                work_v,
+            )
+            if m_act_create and not _FINITE_VERB_SEARCH_RE.search(m_act_create.group("target")):
+                f = _mk(0, m_act_create.group("target"), "created_by", m_act_create.group("agent"), "EXT_ACTIVE_CREATED", "Active creation normalized to canonical (Target, created_by, Creator).", "positive", 0.93, "active_to_passive_canonical")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_ACTIVE_CREATED"
+
+            # 6. In-scope #4: Procurement from vendors ("<Subj> procures <Objs> from <Vendor>")
+            m_proc = re.match(
+                r"^(?P<subj>[A-Z][A-Za-z0-9\s\-&'.()]{1,65}?)\s+(?:procures|procure|purchases|purchase)\s+(?P<objs>[^.;]+?)\s+from\s+(?P<vendor>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_proc:
+                subj_s = m_proc.group("subj")
+                objs_list = _split_object_list(m_proc.group("objs"), smart_serial=self.enable_coordination_handling)
+                fs = []
+                for idx_o, o_item in enumerate(objs_list):
+                    f = _mk(idx_o, subj_s, "procures", o_item, "EXT_PROCURES_1", "Extracted structured procurement relationship.", "positive", 0.92, "active")
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_PROCURES_1"
+
+            # 7. In-scope #6: Audit Record Reference ("<AuditID> identifies discrepancies in <Scope>")
+            m_aud_id = re.match(
+                r"^(?P<subj>[A-Z][A-Za-z0-9\s\-&'.()]{2,70}?)\s+identifies\s+discrepancies\s+in\s+(?P<obj>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_aud_id:
+                f = _mk(0, m_aud_id.group("subj"), "audits", m_aud_id.group("obj"), "EXT_AUDITS_1", "Extracted audit scope from 'identifies discrepancies in'.", "positive", 0.92, "active")
+                if f:
+                    return [f], True, "ACCEPTED", None, "EXT_AUDITS_1"
+
+            # 8. In-scope #14: Passive modal equipment requirement ("<Subj> must/should be equipped with <Items>")
+            m_equip = re.match(
+                r"^(?P<subj>(?:A|An|The)?\s*[A-Za-z0-9\s\-&']{2,55}?)\s+(?:must|should)\s+be\s+equipped\s+with\s+(?P<objs>[^.;]+?)[.]?$",
+                work_v,
+                flags=re.IGNORECASE,
+            )
+            if m_equip:
+                raw_s = m_equip.group("subj").strip()
+                cleaned_s = _clean_phrase(raw_s, strip_leading_article=True)
+                if cleaned_s and cleaned_s[0].islower():
+                    cleaned_s = cleaned_s[0].upper() + cleaned_s[1:]
+                # Split top-level serial list carefully while protecting 'fire prevention and extinguishing equipment'
+                o_raw = m_equip.group("objs").strip()
+                parts_eq = [p.strip() for p in re.sub(r",\s+and\s+", ", ", o_raw, flags=re.IGNORECASE).split(",") if p.strip()]
+                fs = []
+                for idx_e, item_e in enumerate(parts_eq):
+                    f = _mk(idx_e, cleaned_s, "equipped_with", item_e, "EXT_EQUIPPED_WITH", "Extracted passive modal equipment requirement.", "positive", 0.92, "passive", surf_subj=raw_s)
+                    if f:
+                        fs.append(f)
+                if fs:
+                    return fs, True, "ACCEPTED", None, "EXT_EQUIPPED_WITH"
+
+        return [], False, None, None, None
+
     def extract_from_segment(self, segment: DocumentSegment, fact_counter_start: int = 1) -> List[Fact]:
         """Apply ordered deterministic rules to one segmented sentence with full candidate diagnostics."""
         sentence = segment.text.strip()
@@ -1618,7 +2222,13 @@ class RuleBasedExtractor:
             clause = cand.candidate_clause
 
             # Special multi-date governance, financial growth, audit, and API dual-slot rules
-            spec_facts, matched_special = self._extract_special_temporal_facts(segment, clause, counter)
+            spec_facts, matched_special = self._extract_special_temporal_facts(
+                segment,
+                clause,
+                counter,
+                surface_case_map=self._doc_surface_case_map,
+                enable_entity_boundary_v2=self.enable_entity_boundary_v2,
+            )
             if matched_special:
                 extracted.extend(spec_facts)
                 counter += len(spec_facts)
@@ -1643,8 +2253,56 @@ class RuleBasedExtractor:
                 )
                 continue
 
+            # Phase 6.2 Structured Handler (Negation Scope, Active/Passive Voice, Coordination)
+            p62_facts, p62_handled, p62_out, p62_reason, p62_rule = self._extract_phase62_structured_facts(
+                segment, cand, clause, counter
+            )
+            if p62_handled:
+                if p62_facts:
+                    extracted.extend(p62_facts)
+                    counter += len(p62_facts)
+                    f0 = p62_facts[0]
+                    self._record_candidate_outcome(
+                        segment.segment_id,
+                        cand,
+                        "ACCEPTED",
+                        rule_id=p62_rule or f0.rule_id,
+                        subject=f0.subject,
+                        predicate=f0.predicate,
+                        obj_val="; ".join(f.object for f in p62_facts),
+                    )
+                    self.audit_log.append(
+                        {
+                            "segment_id": segment.segment_id,
+                            "status": "extracted",
+                            "outcome": "ACCEPTED",
+                            "rule_id": p62_rule or f0.rule_id,
+                            "count": len(p62_facts),
+                        }
+                    )
+                else:
+                    self._record_candidate_outcome(
+                        segment.segment_id,
+                        cand,
+                        p62_out or "REJECTED_AMBIGUOUS",
+                        reason=p62_reason or "phase62_quarantined",
+                        rule_id=p62_rule,
+                    )
+                    self.audit_log.append(
+                        {
+                            "segment_id": segment.segment_id,
+                            "status": "skipped",
+                            "outcome": p62_out or "REJECTED_AMBIGUOUS",
+                            "reason": p62_reason or "phase62_quarantined",
+                            "rule_id": p62_rule,
+                        }
+                    )
+                continue
+
             matched_any_rule = False
             for rule in self._rules:
+                if rule.rule_id == "EXT_QUANT_RIGS" and not self.enable_entity_boundary_v2:
+                    continue
                 match = rule.pattern.match(clause)
                 if not match:
                     continue
@@ -1686,6 +2344,13 @@ class RuleBasedExtractor:
                 split_serial_covers = self.enable_coordination_handling and rule.rule_id == "EXT_COVERS_1" and "," in raw_obj
                 if rule.split_conjunctions or split_serial_covers:
                     objects = _split_object_list(raw_obj, smart_serial=self.enable_coordination_handling)
+                    if self.enable_entity_boundary_v2 and rule.rule_id == "EXT_COVERS_1" and len(objects) >= 2:
+                        objects = [
+                            re.sub(r"^(?:awareness\s+courses\s+on|introductory\s+modules\s+on)\s+", "", o, flags=re.IGNORECASE).strip()
+                            for o in objects
+                            if o
+                        ]
+                        objects = [o for o in objects if o]
                     if rule.rule_id == "EXT_CHAIRMAN_MULTI_1":
                         objects = [
                             re.sub(r"^(?:Executive\s+)?Chairman\s+of\s+", "", o, flags=re.IGNORECASE).strip()
@@ -1726,6 +2391,10 @@ class RuleBasedExtractor:
                         obj_val,
                         allow_structured_long=self.enable_relative_boundary_handling,
                     )
+                    if b_ok and self.enable_voice_direction_validation:
+                        b_ok, b_reason = self._validate_candidate_relation(
+                            subject, predicate, obj_val, segment, rule.rule_id, polarity=rule.polarity, voice="active"
+                        )
                     if not b_ok:
                         rejected_reasons_clause.append(b_reason or "rejected_boundary")
                         self.audit_log.append(
@@ -1763,6 +2432,11 @@ class RuleBasedExtractor:
                             confidence=rule_conf,
                             section_context=segment.section_title,
                             valid_from=v_from,
+                            surface_subject=raw_subj.strip(),
+                            surface_object=obj_val,
+                            voice="passive" if rule.rule_id in {"EXT_CREATED_BY_1", "EXT_MANUFACTURED_BY_1", "EXT_USED_FOR_1", "EXT_FOUNDED_IN_1"} else "active",
+                            uncertainty_status="certain",
+                            provenance_valid=True,
                         )
                     )
 
@@ -1888,6 +2562,11 @@ class RuleBasedExtractor:
                             confidence=0.96,
                             section_context="Structured Data Table",
                             valid_from=v_from,
+                            surface_subject=subj,
+                            surface_object=norm_val,
+                            voice="table",
+                            uncertainty_status="certain",
+                            provenance_valid=True,
                         )
                     )
                     counter += 1
@@ -1917,6 +2596,13 @@ class RuleBasedExtractor:
         self.skipped_low_confidence_segments = 0
         self.audit_log.clear()
         self.candidate_diagnostics.clear()
+        self.uncertain_or_ambiguous_records.clear()
+        self._doc_surface_case_map = {}
+        for seg in ingestion.segments:
+            for m_mc in re.finditer(r"\b([A-Z][A-Za-z0-9\-&]*(?:[A-Z][a-z]|[a-z][A-Z])[A-Za-z0-9\-&]*(?:\s+[A-Z][A-Za-z0-9\-&]{1,30}){0,4})\b", seg.text):
+                cand_s = m_mc.group(1).strip()
+                if not cand_s.isupper():
+                    self._doc_surface_case_map.setdefault(cand_s.lower(), cand_s)
 
         for segment in ingestion.segments:
             if segment.ocr_extracted and (

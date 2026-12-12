@@ -37,10 +37,13 @@ class ReasoningOutcome:
 class SymbolicReasoningEngine:
     """Hybrid symbolic inference engine over a KnowledgeBase graph."""
 
-    def __init__(self, kb: KnowledgeBase) -> None:
+    def __init__(self, kb: KnowledgeBase, enable_conflict_safe_inference: bool = True) -> None:
         self.kb = kb
+        self.enable_conflict_safe_inference = enable_conflict_safe_inference
+        self.kb.enable_conflict_safe_inference = enable_conflict_safe_inference
         self.rules: List[InferenceRule] = []
         self._rule_executors: Dict[str, Callable[[], List[Fact]]] = {}
+        self.suppressed_conflict_inferences: List[Dict[str, Any]] = []
         self._register_default_rules()
 
     def _register_default_rules(self) -> None:
@@ -104,17 +107,35 @@ class SymbolicReasoningEngine:
         return [r.to_dict() for r in self.rules]
 
     # ------------------------------------------------------------------
-    # Forward Chaining (Fixpoint Materialization)
+    # Forward Chaining (Fixpoint Materialization with Conflict-Safe Guard)
     # ------------------------------------------------------------------
+    def recompute_inferences(self, max_iterations: int = 10) -> List[Fact]:
+        """Clear derived facts and recompute inferences cleanly against current conflicts."""
+        self.kb.clear_inferred_facts()
+        return self.run_forward_chaining(max_iterations=max_iterations)
+
     def run_forward_chaining(self, max_iterations: int = 10) -> List[Fact]:
-        """Iteratively derive new facts until fixpoint or max_iterations."""
+        """Iteratively derive new facts until fixpoint or max_iterations without propagating conflicted edges."""
         all_derived: List[Fact] = []
+        self.suppressed_conflict_inferences.clear()
         for _iteration in range(max_iterations):
             newly_added_in_round: List[Fact] = []
             for rule in self.rules:
                 executor = self._rule_executors[rule.rule_id]
                 candidates = executor()
                 for cand in candidates:
+                    if self.enable_conflict_safe_inference and any(
+                        self.kb.is_fact_conflicted(pid) for pid in cand.premise_ids
+                    ):
+                        self.suppressed_conflict_inferences.append(
+                            {
+                                "rule_id": rule.rule_id,
+                                "triple": [cand.subject, cand.predicate, cand.object],
+                                "premise_ids": list(cand.premise_ids),
+                                "reason": "conflicted_premise_suppressed",
+                            }
+                        )
+                        continue
                     added, fid = self.kb.add_fact(cand)
                     if added and fid is not None:
                         stored = self.kb.get_fact(fid)
@@ -387,8 +408,11 @@ class SymbolicReasoningEngine:
             return []
         visited.add(goal_key)
 
-        # Direct KB check (includes materialized forward-chained facts)
-        direct_matches = self.kb.query_facts(subject=subject, predicate=predicate, obj=target_object)
+        # Direct KB check (includes materialized forward-chained facts; filters conflict-tainted entries)
+        direct_matches = [
+            f for f in self.kb.query_facts(subject=subject, predicate=predicate, obj=target_object)
+            if not (self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(f.fact_id))
+        ]
         if direct_matches:
             for f in direct_matches:
                 if f.fact_type == "extracted":
@@ -435,6 +459,17 @@ class SymbolicReasoningEngine:
         for rule_id, p1, p2 in rule_decompositions:
             first_hop = self.kb.query_facts(subject=subject, predicate=p1)
             for f1 in first_hop:
+                if self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(f1.fact_id):
+                    steps.append(
+                        ReasoningStep(
+                            step_number=len(steps) + 1,
+                            mechanism="Conflict-Safe Inference Guard",
+                            description=f"Suppressed {rule_id} path through conflicted premise [{f1.fact_id}] ({f1.subject}, {p1}, {f1.object}).",
+                            rule_id=rule_id,
+                            fact_ids=[f1.fact_id],
+                        )
+                    )
+                    continue
                 steps.append(
                     ReasoningStep(
                         step_number=len(steps) + 1,
@@ -458,6 +493,8 @@ class SymbolicReasoningEngine:
                 )
                 for f2 in sub_matches:
                     if normalize_key(subject) == normalize_key(f2.object):
+                        continue
+                    if self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(f2.fact_id):
                         continue
                     inferred = self._make_inferred_fact(subject, predicate, f2.object, rule_id, f1, f2)
                     added, fid = self.kb.add_fact(inferred)
@@ -1658,7 +1695,10 @@ class SymbolicReasoningEngine:
                     curr_disp = self.kb.entity_display.get(curr_key, curr_key)
                     hits = []
                     for tf in target_family:
-                        hits.extend(self.kb.query_facts(subject=curr_disp, predicate=tf))
+                        for hf in self.kb.query_facts(subject=curr_disp, predicate=tf):
+                            if self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(hf.fact_id):
+                                continue
+                            hits.append(hf)
                     for h_fact in hits:
                         if h_fact in path:
                             continue
@@ -1676,11 +1716,11 @@ class SymbolicReasoningEngine:
                 neighbors: List[Tuple[str, Fact]] = []
                 for fid in self.kb.outgoing.get(curr_key, []):
                     f = self.kb.facts[fid]
-                    if f.polarity == "positive":
+                    if f.polarity == "positive" and not (self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(fid)):
                         neighbors.append((normalize_key(f.object), f))
                 for fid in self.kb.incoming.get(curr_key, []):
                     f = self.kb.facts[fid]
-                    if f.polarity == "positive":
+                    if f.polarity == "positive" and not (self.enable_conflict_safe_inference and self.kb.is_fact_conflicted(fid)):
                         neighbors.append((normalize_key(f.subject), f))
 
                 for nxt_key, edge in neighbors:

@@ -41,6 +41,29 @@ SINGLE_VALUED_PREDICATES: Set[str] = {
 
 _HONORIFIC_RE = re.compile(r"^(?:dr\.?|prof\.?|mr\.?|mrs\.?|ms\.?|sir)\s+", flags=re.IGNORECASE)
 _HAS_DIGIT_RE = re.compile(r"\d")
+_NON_PERSON_TOKENS: Set[str] = {
+    "university", "center", "centre", "laboratory", "lab", "institute", "system", "systems",
+    "network", "authority", "group", "limited", "house", "scanner", "rig", "engine",
+    "trust", "trusts", "fund", "bank", "wing", "school", "department", "dept", "division",
+    "faculty", "subsidiary", "corp", "corporation", "inc", "ltd", "llc", "gmbh", "co",
+    "hospital", "clinic", "diagnostics", "propulsion", "robotics", "clearing", "ventures",
+    "technologies", "technology", "microelectronics", "metallurgy", "ceramics", "ceramic",
+    "alloys", "superalloys", "optics", "photonics", "medical", "clinical", "oncology",
+    "archive", "server", "gateway", "monitor", "stepper", "chamber", "testbed", "facility",
+    "unit", "component", "channel", "liner", "housing", "impeller", "booster", "thruster",
+    "spectrometer", "calorimeter", "interferometer", "chronometer", "microscope", "sensor",
+    "operations", "welding", "machines", "grinders", "courses", "products", "management",
+    "risk", "lot", "section", "record", "audit", "report", "ledger", "appendix", "chapter",
+    "director", "chairman", "chair", "officer", "manager", "partner", "founder", "ceo",
+    "president", "member", "committee", "board", "screening", "characterization",
+    "function", "documentation", "tracking", "calibration", "testing", "verification",
+    "acquisition", "security", "encryption", "fundamentals", "statistics", "accounting",
+    "repos", "adjustments", "pricing", "treasury", "equipment", "tables", "ventilation",
+    "storage", "tanks", "assemblies", "registry", "directory", "policy", "protocol",
+    "framework", "summary", "firm", "company", "entity", "program", "programme",
+    "of", "and", "for", "in", "at", "on", "to", "by", "from", "the", "a", "an",
+}
+_PERSON_SUFFIX_SKIP: Set[str] = {"am", "jr", "sr", "phd", "md", "ao", "ac", "obe", "ii", "iii"}
 
 
 def normalize_key(label: str) -> str:
@@ -51,6 +74,24 @@ def normalize_key(label: str) -> str:
 
 def _strip_honorific(label: str) -> str:
     return _HONORIFIC_RE.sub("", label.strip()).strip()
+
+
+def _is_person_full_name_tokens(tokens: List[str]) -> Optional[str]:
+    """Return canonical surname token if tokens represent a multi-token personal name, else None."""
+    cleaned = [t.strip(".,;:") for t in tokens if t.strip(".,;:")]
+    core = [t for t in cleaned if t.lower() not in _PERSON_SUFFIX_SKIP]
+    if not (2 <= len(core) <= 4):
+        return None
+    if any(_HAS_DIGIT_RE.search(t) for t in core):
+        return None
+    if any(not t or not t[0].isupper() for t in core):
+        return None
+    if any(t.lower() in _NON_PERSON_TOKENS for t in core):
+        return None
+    surname = core[-1].lower()
+    if len(surname) < 3:
+        return None
+    return surname
 
 
 class KnowledgeBase:
@@ -65,6 +106,14 @@ class KnowledgeBase:
         self._next_entity_num: int = 1
         self.alias_to_canonical: Dict[str, str] = {}
         self.canonical_to_aliases: Dict[str, Set[str]] = defaultdict(set)
+        self._surname_to_canonicals: Dict[str, Set[str]] = defaultdict(set)
+        self._auto_surname_aliases: Dict[str, Tuple[str, str]] = {}  # alias_key -> (surname, canon_key)
+        self._pending_honorific_mentions: Dict[str, Set[str]] = defaultdict(set)  # surname -> set of unresolved mention keys
+        self.ambiguous_mentions: Dict[str, Set[str]] = defaultdict(set)
+        self.ambiguous_acronyms: Dict[str, Set[str]] = defaultdict(set)
+        self._alias_sources: Dict[str, Set[str]] = defaultdict(set)  # alias_key -> doc_ids
+        self.enable_entity_resolution_v2: bool = True
+        self.enable_conflict_safe_inference: bool = True
 
         self.outgoing: Dict[str, List[str]] = defaultdict(list)
         self.incoming: Dict[str, List[str]] = defaultdict(list)
@@ -84,6 +133,12 @@ class KnowledgeBase:
         self._next_entity_num = 1
         self.alias_to_canonical.clear()
         self.canonical_to_aliases.clear()
+        self._surname_to_canonicals.clear()
+        self._auto_surname_aliases.clear()
+        self._pending_honorific_mentions.clear()
+        self.ambiguous_mentions.clear()
+        self.ambiguous_acronyms.clear()
+        self._alias_sources.clear()
         self.outgoing.clear()
         self.incoming.clear()
         self.predicate_index.clear()
@@ -96,6 +151,133 @@ class KnowledgeBase:
     def register_document_metadata(self, doc_id: str, metadata: Dict[str, Any]) -> None:
         self._document_metadata[doc_id] = dict(metadata)
 
+    def _record_surname_for_entity(self, canon_key: str) -> None:
+        """Track full-name surnames for order-independent ambiguity & consolidation."""
+        if not self.enable_entity_resolution_v2:
+            return
+        stripped_raw = " ".join(unicodedata.normalize("NFKC", _strip_honorific(self.entity_display.get(canon_key, canon_key))).strip().split())
+        surname = _is_person_full_name_tokens(stripped_raw.split())
+        if not surname:
+            return
+        prev_cands = set(self._surname_to_canonicals.get(surname, set()))
+        self._surname_to_canonicals[surname].add(canon_key)
+        all_cands = self._surname_to_canonicals[surname]
+
+        if len(all_cands) == 1 and not prev_cands:
+            # Consolidate any prior unresolved honorific-surname mentions (reverse arrival order)
+            pending = sorted(self._pending_honorific_mentions.get(surname, set()))
+            for old_key in pending:
+                if old_key != canon_key and old_key in self.entity_display:
+                    old_disp = self.entity_display[old_key]
+                    self._consolidate_entity_into(old_key, canon_key, old_disp, surname)
+        elif len(all_cands) > 1:
+            # Collision detected! Record ambiguity and demote any earlier tentative surname merges
+            cand_displays = {self.entity_display.get(c, c) for c in all_cands}
+            self.ambiguous_mentions[surname] = cand_displays
+            self._demote_collided_surname(surname, cand_displays)
+
+    def _consolidate_entity_into(self, old_key: str, target_canon_key: str, old_disp: str, surname: str) -> None:
+        """Deterministically merge an unambiguous pending honorific mention into a newly arrived full person."""
+        if old_key == target_canon_key or target_canon_key not in self.entity_display:
+            return
+        target_disp = self.entity_display[target_canon_key]
+        self._bind_alias(old_key, target_canon_key, old_disp)
+        self._auto_surname_aliases[old_key] = (surname, target_canon_key)
+        bare_s_disp = _strip_honorific(old_disp)
+        bare_s_key = normalize_key(bare_s_disp)
+        if bare_s_key and bare_s_key != target_canon_key and bare_s_key not in self.entity_display:
+            self._bind_alias(bare_s_key, target_canon_key, bare_s_disp)
+            self._auto_surname_aliases[bare_s_key] = (surname, target_canon_key)
+
+        self.entity_display.pop(old_key, None)
+        self.entity_ids.pop(old_key, None)
+        for fid, fact in list(self.facts.items()):
+            if normalize_key(fact.subject) == old_key:
+                fact.subject = target_disp
+                fact.canonical_subject_id = self.entity_ids.get(target_canon_key)
+            if normalize_key(fact.object) == old_key:
+                fact.object = target_disp
+                fact.canonical_object_id = self.entity_ids.get(target_canon_key)
+        self._rebuild_indices_and_conflicts()
+
+    def _demote_collided_surname(self, surname: str, cand_displays: Set[str]) -> None:
+        """Undo any earlier automatic surname alias if a second person with the same surname enters."""
+        bound_keys = [
+            ak for ak, (s_val, _) in list(self._auto_surname_aliases.items())
+            if s_val == surname
+        ]
+        for ak in bound_keys:
+            _, bound_canon = self._auto_surname_aliases.pop(ak)
+            self.alias_to_canonical.pop(ak, None)
+            self.ambiguous_mentions[ak] = set(cand_displays)
+            if bound_canon in self.canonical_to_aliases:
+                to_drop = {d for d in self.canonical_to_aliases[bound_canon] if normalize_key(d) == ak}
+                self.canonical_to_aliases[bound_canon] -= to_drop
+
+        if not bound_keys and not self._pending_honorific_mentions.get(surname):
+            return
+
+        # Re-home any stored facts whose surface_subject / surface_object came from this collided mention
+        demoted_any = False
+        collided_set = set(bound_keys)
+        for fid, fact in list(self.facts.items()):
+            if fact.fact_type != "extracted":
+                continue
+            surf_s = normalize_key(fact.surface_subject) if fact.surface_subject else None
+            surf_o = normalize_key(fact.surface_object) if fact.surface_object else None
+            if surf_s and surf_s in collided_set:
+                if surf_s not in self.entity_display:
+                    self.entity_display[surf_s] = fact.surface_subject.strip()
+                    self.entity_ids[surf_s] = f"ENT{self._next_entity_num:04d}"
+                    self._next_entity_num += 1
+                self._pending_honorific_mentions[surname].add(surf_s)
+                fact.subject = self.entity_display[surf_s]
+                fact.canonical_subject_id = self.entity_ids[surf_s]
+                demoted_any = True
+            if surf_o and surf_o in collided_set:
+                if surf_o not in self.entity_display:
+                    self.entity_display[surf_o] = fact.surface_object.strip()
+                    self.entity_ids[surf_o] = f"ENT{self._next_entity_num:04d}"
+                    self._next_entity_num += 1
+                self._pending_honorific_mentions[surname].add(surf_o)
+                fact.object = self.entity_display[surf_o]
+                fact.canonical_object_id = self.entity_ids[surf_o]
+                demoted_any = True
+        if demoted_any:
+            self._rebuild_indices_and_conflicts()
+
+    def _rebuild_indices_and_conflicts(self) -> None:
+        """Reconstruct triple_index, adjacency lists, and conflicts deterministically from stored facts."""
+        self.triple_index.clear()
+        self.outgoing.clear()
+        self.incoming.clear()
+        self.predicate_index.clear()
+        self.conflicts.clear()
+        for fid in list(self.facts.keys()):
+            fact = self.facts[fid]
+            s_key = normalize_key(fact.subject)
+            o_key = normalize_key(fact.object)
+            p_key = normalize_key(fact.predicate)
+            self.triple_index[(s_key, p_key, o_key, fact.polarity)] = fid
+            self.outgoing[s_key].append(fid)
+            self.incoming[o_key].append(fid)
+            self.predicate_index[p_key].append(fid)
+        for fid in list(self.facts.keys()):
+            fact = self.facts[fid]
+            s_key = normalize_key(fact.subject)
+            o_key = normalize_key(fact.object)
+            p_key = normalize_key(fact.predicate)
+            self._check_polarity_conflict(s_key, p_key, o_key)
+            is_scalar_metric = (
+                p_key in SINGLE_VALUED_PREDICATES
+                or p_key.endswith((
+                    "_tonnes", "_m", "_km", "_kw", "_mw", "_rpm",
+                    "_days", "_weeks", "_class", "_score", "_count", "_ratio", "_latency",
+                ))
+            )
+            if fact.fact_type == "extracted" and fact.polarity == "positive" and is_scalar_metric:
+                self._check_conflict(s_key, p_key)
+
     def _register_entity(self, label: str) -> str:
         """Resolve an entity label via exact key or registered alias, else mint a canonical entity."""
         raw_clean = " ".join(unicodedata.normalize("NFKC", label).strip().split())
@@ -103,8 +285,8 @@ class KnowledgeBase:
         if not key:
             return key
 
-        # Resolve through known alias table first
-        if key in self.alias_to_canonical:
+        # Resolve through known alias table first (unless marked ambiguous)
+        if key in self.alias_to_canonical and key not in self.ambiguous_mentions:
             return self.alias_to_canonical[key]
 
         # Deterministic honorific alias resolution (e.g. 'Mr Kevin McCann' <-> 'Kevin McCann',
@@ -115,7 +297,7 @@ class KnowledgeBase:
             if stripped_key in self.entity_display:
                 self._bind_alias(key, stripped_key, raw_clean)
                 return stripped_key
-            if stripped_key in self.alias_to_canonical:
+            if stripped_key in self.alias_to_canonical and stripped_key not in self.ambiguous_mentions:
                 canon_k = self.alias_to_canonical[stripped_key]
                 self._bind_alias(key, canon_k, raw_clean)
                 return canon_k
@@ -124,23 +306,28 @@ class KnowledgeBase:
             stripped_tokens = stripped_key.split()
             if len(stripped_tokens) == 1 and len(stripped_tokens[0]) >= 3:
                 target_surname = stripped_tokens[0]
-                suffix_skip = {"am", "jr", "sr", "phd", "md", "ao", "ac", "obe"}
-                non_person_words = {
-                    "university", "center", "centre", "laboratory", "lab", "institute",
-                    "system", "network", "authority", "group", "limited", "house",
-                    "scanner", "rig", "engine", "trust", "fund", "bank", "wing",
-                }
-                matches: List[str] = []
-                for cand_k in self.entity_display:
-                    c_tokens = [t for t in cand_k.split() if t not in suffix_skip]
-                    if len(c_tokens) >= 2 and not (set(c_tokens) & non_person_words):
-                        if c_tokens[-1] == target_surname:
-                            matches.append(cand_k)
-                if len(matches) == 1:
-                    canon_k = matches[0]
-                    self._bind_alias(key, canon_k, raw_clean)
-                    self._bind_alias(stripped_key, canon_k, stripped)
-                    return canon_k
+                if target_surname not in _NON_PERSON_TOKENS and key not in self.ambiguous_mentions and target_surname not in self.ambiguous_mentions:
+                    suffix_skip = _PERSON_SUFFIX_SKIP
+                    matches: List[str] = []
+                    for cand_k in self.entity_display:
+                        c_tokens = [t.strip(".,;:") for t in cand_k.split() if t.strip(".,;:") and t.lower() not in suffix_skip]
+                        if len(c_tokens) >= 2 and not (set(c_tokens) & _NON_PERSON_TOKENS):
+                            if c_tokens[-1] == target_surname:
+                                matches.append(cand_k)
+                    if len(matches) == 1 and len(self._surname_to_canonicals.get(target_surname, {matches[0]})) == 1:
+                        canon_k = matches[0]
+                        self._bind_alias(key, canon_k, raw_clean)
+                        self._bind_alias(stripped_key, canon_k, stripped)
+                        self._auto_surname_aliases[key] = (target_surname, canon_k)
+                        self._auto_surname_aliases[stripped_key] = (target_surname, canon_k)
+                        return canon_k
+                    if len(matches) > 1 or len(self._surname_to_canonicals.get(target_surname, set())) > 1:
+                        cands = {self.entity_display.get(m, m) for m in matches}
+                        self.ambiguous_mentions[key].update(cands)
+                        self.ambiguous_mentions[target_surname].update(cands)
+                    else:
+                        # No full person known yet: remember as pending honorific mention for reverse arrival order
+                        self._pending_honorific_mentions[target_surname].add(key)
 
             # Courtesy prefix + full name ('Mr Ervin Graf') -> store clean 'Ervin Graf' as canonical
             if re.match(r"^(?:mr|mrs|ms)\.?\s+", raw_clean, flags=re.IGNORECASE) and len(stripped_tokens) >= 2:
@@ -149,12 +336,13 @@ class KnowledgeBase:
                     self.entity_ids[stripped_key] = f"ENT{self._next_entity_num:04d}"
                     self._next_entity_num += 1
                     self._bind_alias(key, stripped_key, raw_clean)
+                    self._record_surname_for_entity(stripped_key)
                     return stripped_key
 
         if key not in self.entity_display:
             # Check whether an already-registered honorific variant matches this stripped name
             existing_canon = self.alias_to_canonical.get(stripped_key)
-            if existing_canon:
+            if existing_canon and stripped_key not in self.ambiguous_mentions:
                 self._bind_alias(key, existing_canon, raw_clean)
                 return existing_canon
 
@@ -163,6 +351,7 @@ class KnowledgeBase:
             self._next_entity_num += 1
             if stripped_key and stripped_key != key and stripped_key not in self.entity_display:
                 self._bind_alias(stripped_key, key, stripped)
+            self._record_surname_for_entity(key)
         return key
 
     def _bind_alias(self, alias_key: str, canonical_key: str, display_alias: str) -> None:
@@ -171,15 +360,32 @@ class KnowledgeBase:
         self.alias_to_canonical[alias_key] = canonical_key
         self.canonical_to_aliases[canonical_key].add(display_alias.strip())
 
-    def register_alias(self, alias: str, canonical_name: str) -> bool:
-        """Explicitly register a deterministic alias for a canonical entity."""
+    def register_alias(self, alias: str, canonical_name: str, doc_id: Optional[str] = None) -> bool:
+        """Explicitly register a deterministic alias with collision & provenance safety."""
         c_key = self._register_entity(canonical_name)
         a_key = normalize_key(alias)
         if not a_key or not c_key or a_key == c_key:
             return False
+        # Do not conflate department/organization or existing distinct entity names
         if a_key in self.entity_display and a_key != c_key:
             return False
+        existing_c = self.alias_to_canonical.get(a_key)
+        if self.enable_entity_resolution_v2 and (a_key in self.ambiguous_acronyms or (existing_c is not None and existing_c != c_key)):
+            cands = set(self.ambiguous_acronyms.get(a_key, set()))
+            if existing_c:
+                cands.add(self.entity_display.get(existing_c, existing_c))
+            cands.add(self.entity_display.get(c_key, c_key))
+            self.ambiguous_acronyms[a_key] = cands
+            self.ambiguous_mentions[a_key] = cands
+            self.alias_to_canonical.pop(a_key, None)
+            if existing_c and existing_c in self.canonical_to_aliases:
+                self.canonical_to_aliases[existing_c] = {
+                    d for d in self.canonical_to_aliases[existing_c] if normalize_key(d) != a_key
+                }
+            return False
         self._bind_alias(a_key, c_key, alias)
+        if doc_id:
+            self._alias_sources[a_key].add(doc_id)
         return True
 
     def get_entity_id(self, name: str) -> Optional[str]:
@@ -227,6 +433,10 @@ class KnowledgeBase:
 
         Returns (added, existing_or_new_fact_id).
         """
+        if getattr(fact, "uncertainty_status", "certain") == "uncertain" or not getattr(fact, "provenance_valid", True):
+            return False, None
+        surf_subj = fact.surface_subject or fact.subject
+        surf_obj = fact.surface_object or fact.object
         subj_key = self._register_entity(fact.subject)
         obj_key = self._register_entity(fact.object)
         pred_key = normalize_key(fact.predicate)
@@ -289,6 +499,11 @@ class KnowledgeBase:
             canonical_subject_id=self.entity_ids.get(subj_key),
             canonical_object_id=self.entity_ids.get(obj_key),
             supporting_sources=sources,
+            surface_subject=surf_subj,
+            surface_object=surf_obj,
+            voice=getattr(fact, "voice", "active"),
+            uncertainty_status=getattr(fact, "uncertainty_status", "certain"),
+            provenance_valid=getattr(fact, "provenance_valid", True),
         )
 
         self.facts[fid] = stored_fact
@@ -297,7 +512,8 @@ class KnowledgeBase:
         self.incoming[obj_key].append(fid)
         self.predicate_index[pred_key].append(fid)
 
-        # Conflict checks across extracted facts (functional value conflicts + polarity conflicts)
+        prev_conf_fids = self.get_direct_conflicted_fact_ids()
+        # Conflict checks (functional value conflicts across extracted facts + polarity conflicts)
         self._check_polarity_conflict(subj_key, pred_key, obj_key)
         is_scalar_metric = (
             pred_key in SINGLE_VALUED_PREDICATES
@@ -306,8 +522,13 @@ class KnowledgeBase:
                 "_days", "_weeks", "_class", "_score", "_count", "_ratio", "_latency",
             ))
         )
-        if polarity == "positive" and is_scalar_metric:
+        if fact.fact_type == "extracted" and polarity == "positive" and is_scalar_metric:
             self._check_conflict(subj_key, pred_key)
+
+        if self.enable_conflict_safe_inference:
+            new_conf_fids = self.get_direct_conflicted_fact_ids()
+            if new_conf_fids != prev_conf_fids:
+                self.prune_conflicted_inferences()
 
         return True, fid
 
@@ -428,17 +649,107 @@ class KnowledgeBase:
             surviving = [f for fid, f in self.facts.items() if fid not in removed_ids]
             saved_docs = dict(self._document_metadata)
             saved_aliases = dict(self.alias_to_canonical)
+            saved_alias_sources = {
+                ak: {d for d in docs if d != doc_id}
+                for ak, docs in self._alias_sources.items()
+            }
+            saved_auto_keys = set(self._auto_surname_aliases.keys())
             saved_dup = self.duplicate_count
             self.clear()
             self._document_metadata = saved_docs
             self.duplicate_count = saved_dup
             for f in surviving:
-                self.add_fact(f)
+                if f.fact_type == "extracted":
+                    replay_f = Fact(
+                        fact_id=f.fact_id,
+                        subject=f.surface_subject or f.subject,
+                        predicate=f.predicate,
+                        object=f.surface_object or f.object,
+                        source_sentence=f.source_sentence,
+                        doc_id=f.doc_id,
+                        location=f.location,
+                        rule_id=f.rule_id,
+                        fact_type=f.fact_type,
+                        premise_ids=list(f.premise_ids),
+                        explanation=f.explanation,
+                        ocr_confidence=f.ocr_confidence,
+                        polarity=f.polarity,
+                        confidence=f.confidence,
+                        section_context=f.section_context,
+                        valid_from=f.valid_from,
+                        valid_to=f.valid_to,
+                        supporting_sources=list(f.supporting_sources),
+                        surface_subject=f.surface_subject or f.subject,
+                        surface_object=f.surface_object or f.object,
+                        voice=getattr(f, "voice", "active"),
+                        uncertainty_status=getattr(f, "uncertainty_status", "certain"),
+                        provenance_valid=getattr(f, "provenance_valid", True),
+                    )
+                    self.add_fact(replay_f)
+                else:
+                    self.add_fact(f)
             for a_k, c_k in saved_aliases.items():
-                if c_k in self.entity_display:
+                if a_k in saved_auto_keys:
+                    continue
+                if a_k in saved_alias_sources and not saved_alias_sources[a_k]:
+                    # Alias belonged exclusively to deleted document(s) -> do not leave orphaned alias
+                    continue
+                if c_k in self.entity_display and a_k not in self.entity_display:
                     self._bind_alias(a_k, c_k, a_k)
+                    if saved_alias_sources.get(a_k):
+                        self._alias_sources[a_k] = set(saved_alias_sources[a_k])
 
         return len(removed_ids)
+
+    def get_direct_conflicted_fact_ids(self) -> Set[str]:
+        """Return fact IDs directly participating in any active conflict record."""
+        return {fid for c in self.conflicts.values() for fid in c.fact_ids}
+
+    def is_fact_conflicted(self, fact_id: str) -> bool:
+        """Return True if fact_id is directly in a conflict or transitively derived from one."""
+        direct = self.get_direct_conflicted_fact_ids()
+        if fact_id in direct:
+            return True
+        fact = self.facts.get(fact_id)
+        if not fact or fact.fact_type != "inferred":
+            return False
+        visited: Set[str] = set()
+        stack = list(fact.premise_ids)
+        while stack:
+            pid = stack.pop()
+            if pid in direct:
+                return True
+            if pid in visited:
+                continue
+            visited.add(pid)
+            pf = self.facts.get(pid)
+            if pf and pf.fact_type == "inferred":
+                stack.extend(pf.premise_ids)
+        return False
+
+    def prune_conflicted_inferences(self) -> int:
+        """Remove any inferred facts whose premise chain includes an active conflicted fact."""
+        tainted_ids: Set[str] = {
+            fid for fid, f in self.facts.items()
+            if f.fact_type == "inferred" and self.is_fact_conflicted(fid)
+        }
+        if not tainted_ids:
+            return 0
+        for fid in tainted_ids:
+            self.facts.pop(fid, None)
+        self._rebuild_indices_and_conflicts()
+        return len(tainted_ids)
+
+    def clear_inferred_facts(self) -> int:
+        """Remove all inferred facts prior to clean recomputation."""
+        inf_ids = [fid for fid, f in self.facts.items() if f.fact_type == "inferred"]
+        if not inf_ids:
+            return 0
+        for fid in inf_ids:
+            self.facts.pop(fid, None)
+        self._next_inferred_num = 1
+        self._rebuild_indices_and_conflicts()
+        return len(inf_ids)
 
     def get_fact(self, fact_id: str) -> Optional[Fact]:
         return self.facts.get(fact_id)

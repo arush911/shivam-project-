@@ -126,6 +126,11 @@ class Fact:
     canonical_subject_id: Optional[str] = None
     canonical_object_id: Optional[str] = None
     supporting_sources: List[Dict[str, Any]] = field(default_factory=list)
+    surface_subject: Optional[str] = None
+    surface_object: Optional[str] = None
+    voice: str = "active"
+    uncertainty_status: str = "certain"
+    provenance_valid: bool = True
 
     def triple_key(self) -> tuple[str, str, str]:
         return (

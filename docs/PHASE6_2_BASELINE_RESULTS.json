@@ -1,0 +1,101 @@
+{
+  "phase": "Phase 6.2 - Stage 0 & Stage 1 Forensic Baseline",
+  "timestamp_utc": "2026-12-12 12:08:00 UTC",
+  "anchor_checkpoints": {
+    "head_commit": "e3283eaf1be72ff54526a0b2989d6ce0fe51b806",
+    "phase-6.1-clause-understanding": "925f93e814055acdd5ca89f6d8e8532f4cf91f95",
+    "phase-6.1-clause-understanding_target": "188a3be952fd8eea97ffdf9e34caecd4de65b665",
+    "phase-6.0-audit": "5c2d5c01639045dfeeee857d0561278261a607e4",
+    "phase-6.0-audit_target": "c1760450acf36b8e3fc0761e25d356318db49dc4",
+    "phase-5.1-corrective-accepted": "5a9a8fe8f10d130cfa11aac5fb5d12f96c1692ea",
+    "phase-5.1-corrective-accepted_target": "e3c844c5128cfc44be189aeddab5cfd0515d818d"
+  },
+  "app_sha256_verified": {
+    "app/__init__.py": "7be91cc4ad9730991efae24543fd1a344da602ff502330c41e61be4c350492bb",
+    "app/answer_generator.py": "8fb7913d75184a008f4e5a8f8896c48f39ff4feb2a65524081cc47f744485e7e",
+    "app/cli.py": "8f75548a1b47c57a2377a3b15a914d5f50c8e744510d66454189cc4fcd577dbf",
+    "app/evaluation.py": "55b7ab7e098b990ee7b9da71460ffb3905a65b1c5bbbcd8d3ca44e21a0f70efd",
+    "app/extractor.py": "790edcf09c8e583bf4d963b1fa36a745c7a1bd5bf9ef555f225a6eab20ba5b39",
+    "app/ingestion.py": "ae0f4a6a24b9f521c60bbc1aa867878987fcbd58554face5e38cc59aa6d0a723",
+    "app/knowledge_base.py": "7afa302a057e2705318ac89fe96ba3abdf2e32175628357622c908ef805dec61",
+    "app/main.py": "7c47d2b42083347acfa2df62064db2fb6343550726be90617c350adb9740f4bd",
+    "app/models.py": "ec10a50070e15df44a9f35f417e6e6be7fb4d1c7156c14174e727da85d5c86ae",
+    "app/ocr_extractor.py": "304fd90c7b753f0a09221b4870734ed388f130b2eb5bc0cb30001b1066f2e41a",
+    "app/pipeline.py": "af8bdd3ddbf983b65c2e26c44b939d13782cfb7fd31f10bdefbdbc737788b256",
+    "app/predicate_registry.py": "273733ed59dd9b53298bf9ab4e960efb1fe2b6949c907289723c05df9d6e7ee4",
+    "app/question_processor.py": "d20e7c720b991cae9cdcb1ae7b0f18f927aeab79015cb43d0397f998d710dd49",
+    "app/reasoning.py": "9337d308d2bd22a40db9337c517c60ff0ad6e1a0934ec8dc63a4ed8fdb41a572",
+    "app/visual_document_classifier.py": "d20fff72d62e8751307aaa3bc9b126eb4ebee0ec5d39d1c421f832e4acf460d3"
+  },
+  "stage0_tests": {
+    "command": "python -m unittest discover -s tests -v",
+    "total": 78,
+    "passed": 78,
+    "failed": 0,
+    "skipped": 0
+  },
+  "dev_baseline_metrics": {
+    "source_report": "docs/PHASE6_1_CORRECTED_RESULTS.json",
+    "documents": 15,
+    "questions": 360,
+    "gold_triples": 212,
+    "raw_extracted_facts": 218,
+    "raw_prose_facts": 163,
+    "raw_table_facts": 55,
+    "kb_deduped_extracted_facts": 214,
+    "kb_inferred_facts": 22,
+    "kb_total_facts": 236,
+    "kb_entity_count": 231,
+    "kb_alias_count": 13,
+    "kb_conflict_count": 4,
+    "provenance_complete_facts": "236/236 (100.00%)",
+    "conflict_propagation_errors_in_inferred": {
+      "count": 2,
+      "total_inferred": 22,
+      "rate": 0.0909,
+      "fact_ids": ["INF0004", "INF0018"],
+      "affected_entity": "Oncology Imaging Lab",
+      "live_qa_answer": "Whitefield, Bengaluru, Bengaluru, Mysuru."
+    },
+    "negative_facts_in_dev": {
+      "count": 2,
+      "fact_ids": ["F0169", "F0170"],
+      "rule_id": "EXT_NEG_PERMITTED",
+      "defect": "Captures temporal phrase 'welding operations' as subject with predicate 'permits' (negative)"
+    },
+    "gold_recovery_strict_direct": "167/212 (78.77%)",
+    "gold_recovery_family_direct": "170/212 (80.19%)",
+    "gold_recovery_inferred_only": "0/212 (0.00%)",
+    "gold_recovery_qa_supported": "181/212 (85.38%)",
+    "stratified_audited_precision_internal": "92/97 (94.85%, Wilson 95% CI [0.8850, 0.9778])",
+    "independent_third_party_precision": "NOT INDEPENDENTLY MEASURED",
+    "qa_accuracy_scoped": "297/360 (82.50%)",
+    "unsupported_answer_rate": "0/360 (0.00%)",
+    "abstention_precision": "63/113 (55.75%)",
+    "abstention_recall": "63/63 (100.00%)",
+    "qa_latency_ms": {
+      "mean": 7.0775,
+      "median": 2.1037,
+      "p95": 40.8381
+    }
+  },
+  "unresolved_17_propositional_backlog": [
+    {"id": "01", "segment_id": "dev_doc_02_medcore_equipment.docx#p0_par2_s1", "classification": "Other (Anaphoric/Demonstrative Subject + Non-Target Predicate)", "phase62_in_scope": false},
+    {"id": "02", "segment_id": "dev_doc_02_medcore_equipment.docx#p0_par3_s1", "classification": "Relation Pattern Failure (Word-Number Quantity Phrase)", "phase62_in_scope": false},
+    {"id": "03", "segment_id": "dev_doc_02_medcore_equipment.docx#p0_par4_s1", "classification": "Relation Pattern + Quantifier/Passive ('All X feeds into ... managed by')", "phase62_in_scope": true},
+    {"id": "04", "segment_id": "dev_doc_04_aerovanguard_suppliers.docx#p0_par2_s1", "classification": "Relation Pattern Failure ('procures X from Y')", "phase62_in_scope": true},
+    {"id": "05", "segment_id": "dev_doc_04_aerovanguard_suppliers.docx#p0_par5_s1", "classification": "Subject Recognition Failure (Universal Quantifier 'All suppliers')", "phase62_in_scope": false},
+    {"id": "06", "segment_id": "dev_doc_06_medcore_audit_conflict.txt#p0_par1_s2", "classification": "Relation Pattern Failure ('identifies discrepancies in')", "phase62_in_scope": true},
+    {"id": "07", "segment_id": "dev_doc_09_scanned_aerovanguard_degraded.png#p1_par6_s1", "classification": "Agentless Passive + Implicit Section Subject + Prep Date", "phase62_in_scope": false},
+    {"id": "08", "segment_id": "dev_doc_10_real_otc_stkaf_2002.txt#p0_par1_s3", "classification": "Anaphoric Subject ('This') + Rhetorical Correlative Coordination", "phase62_in_scope": false},
+    {"id": "09", "segment_id": "dev_doc_10_real_otc_stkaf_2002.txt#p0_par1_s4", "classification": "Unsupported Construction (Temporal Year Subject '2001 presented two...')", "phase62_in_scope": false},
+    {"id": "10", "segment_id": "dev_doc_10_real_otc_stkaf_2002.txt#p0_par1_s5", "classification": "Clause-Boundary + Nominalized Relation ('following the acquisition of')", "phase62_in_scope": false},
+    {"id": "11", "segment_id": "dev_doc_10_real_otc_stkaf_2002.txt#p0_par1_s10", "classification": "Unsupported Construction (Year Subject + Participial Appositive)", "phase62_in_scope": false},
+    {"id": "12", "segment_id": "dev_doc_11_real_asx_ilf_2011.txt#p0_par1_s14", "classification": "Coordinated Unarticled Role Conjunction ('is co-founder and Executive Chairman of')", "phase62_in_scope": true},
+    {"id": "13", "segment_id": "dev_doc_12_real_amt_handbook.txt#p0_par1_s3", "classification": "Clause/Boundary Failure ('embedded_finite_verb_in_subject' on passive coordinated clause)", "phase62_in_scope": true},
+    {"id": "14", "segment_id": "dev_doc_12_real_amt_handbook.txt#p0_par1_s6", "classification": "Passive Modal Construction ('must be equipped with' + compound list)", "phase62_in_scope": true},
+    {"id": "15", "segment_id": "dev_doc_12_real_amt_handbook.txt#p0_par1_s7", "classification": "Unsupported Modal Quantitative Locative Construction", "phase62_in_scope": false},
+    {"id": "16", "segment_id": "dev_doc_12_real_amt_handbook.txt#p0_par1_s8", "classification": "Negated Existential Universal Modal Distance ('No aircraft are to be within...')", "phase62_in_scope": true},
+    {"id": "17", "segment_id": "dev_doc_12_real_amt_handbook.txt#p0_par1_s10", "classification": "Unsupported Modal Fraction Comparison ('should be one-third the diameter')", "phase62_in_scope": false}
+  ]
+}
