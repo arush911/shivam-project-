@@ -22,6 +22,7 @@ from app.predicate_registry import (
     PREDICATE_SPECS_BY_ID,
     expand_predicate_family,
     map_question_cue_to_predicates,
+    match_live_kb_predicates,
 )
 
 
@@ -132,7 +133,8 @@ class QuestionProcessor:
     """Deterministic structured parser and intent classifier for symbolic Document QA."""
 
     SUPPORTED_TEMPLATES: List[Dict[str, str]] = [
-        {"type": "definition", "pattern": "What is <X>? / Who is <X>?", "goal": "(X, is_a, ?Y)"},
+        {"type": "acronym_definition", "pattern": "What does <X> stand for? / What is the full form of <X>?", "goal": "(X, stands_for, ?Y)"},
+        {"type": "definition", "pattern": "What is <X>? / Who is <X>? / What does <X> mean? / Define <X>.", "goal": "(X, stands_for | is_a, ?Y)"},
         {"type": "location", "pattern": "Where is <X> located / based / situated?", "goal": "(X, located_in | city, ?Y)"},
         {"type": "possession", "pattern": "What does <X> have / contain / include?", "goal": "(X, has, ?Y)"},
         {"type": "usage", "pattern": "What does <X> use / utilize?", "goal": "(X, uses, ?Y)"},
@@ -1090,12 +1092,57 @@ class QuestionProcessor:
                 matched_template="Who is Chairman/CEO of <Org>?",
             )
 
+        # General role lookup against live KB role predicates ("Who is the <Role> of <Org>?")
+        m_gen_role = re.match(
+            r"^who\s+(?:is|was)\s+(?:the\s+)?(?P<role>[A-Za-z][A-Za-z0-9\s\-]{1,45}?)\s+of\s+(?:the\s+)?(?P<org>.+)$",
+            q_body,
+            flags=re.IGNORECASE,
+        )
+        if m_gen_role:
+            role_raw = m_gen_role.group("role").strip()
+            org_raw = m_gen_role.group("org").strip()
+            if role_raw.lower() not in {"owner", "manager", "founder", "creator", "budget", "role", "trainer", "instructor", "teacher"}:
+                live_role_hits = match_live_kb_predicates(role_raw, live_predicates=self.kb.predicate_index.keys())
+                if live_role_hits:
+                    org, amb = self._resolve_or_detect_ambiguity(org_raw)
+                    if amb:
+                        return ParsedQuestion(
+                            raw_question=raw_question,
+                            question_type="ambiguous",
+                            intent="ambiguous",
+                            ambiguous_matches={org_raw: amb},
+                            expected_answer_type="clarification",
+                            reasoning_type="abstention",
+                            parser_confidence=0.85,
+                        )
+                    role_preds = [pred for _, _, pred in live_role_hits]
+                    return ParsedQuestion(
+                        raw_question=raw_question,
+                        question_type="multihop_chain",
+                        intent="relationship_lookup",
+                        target_entities=[org or org_raw],
+                        goal_predicates=role_preds,
+                        relation_chain=[{"predicates": role_preds, "direction": "in", "filter_term": None}],
+                        expected_answer_type="entity",
+                        reasoning_type="multi_hop",
+                        parser_confidence=self._compute_confidence(0.92, bool(org), True),
+                        source_scope=source_scope,
+                        matched_template="Who is the <Role> of <Org>?",
+                    )
+
         # Standard & Extended WH single-patterns
         single_patterns: List[Tuple[str, str, List[str], str, str, str]] = [
+            # Acronym & explicit definition templates (prioritized above generic What/Who is X?)
+            (r"^(?:what|which)\s+(?:does|do|did)\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+?)\s+stand\s+for$", "definition", ["stands_for"], "What does X stand for?", "attribute_lookup", "text"),
+            (r"^what\s+(?:is|was)\s+(?:the\s+)?(?:full\s+form|expansion)\s+of\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+)$", "definition", ["stands_for"], "What is the full form of X?", "attribute_lookup", "text"),
+            (r"^what\s+(?:is|was)\s+(?:the\s+)?meaning\s+of\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+)$", "definition", ["stands_for", "is_a"], "What is the meaning of X?", "entity_identification", "text"),
+            (r"^what\s+(?:does|do|did)\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+?)\s+mean$", "definition", ["stands_for", "is_a"], "What does X mean?", "entity_identification", "text"),
+            (r"^what\s+(?:is|was)\s+meant\s+by\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+)$", "definition", ["stands_for", "is_a"], "What is meant by X?", "entity_identification", "text"),
+            (r"^define\s+(?:the\s+)?(?:acronym\s+|abbreviation\s+|term\s+)?(.+)$", "definition", ["stands_for", "is_a"], "Define X.", "entity_identification", "text"),
             (r"^(?:what|which\s+equipment)\s+(?:is|are|must|should)\s+(?:the\s+)?(.+?)\s+(?:be\s+)?equipped\s+with$", "usage", ["equipped_with"], "What is X equipped with?", "relationship_lookup", "list"),
             (r"^(?:what|who)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:created|developed|designed|built|authored)\s+by$", "creator", ["created_by"], "What was X created by?", "relationship_lookup", "entity"),
             (r"^what\s+(?:is|are)\s+(?:the\s+)?(.+?)\s+(?:a\s+)?part\s+of$", "membership", ["is_part_of"], "What is X part of?", "relationship_lookup", "entity"),
-            (r"^(?:what|who)\s+(?:is|are)\s+(?:the\s+)?(.+)$", "definition", ["is_a"], "What/Who is X?", "entity_identification", "entity"),
+            (r"^(?:what|who)\s+(?:is|are)\s+(?:the\s+)?(.+)$", "definition", ["stands_for", "is_a"], "What/Who is X?", "entity_identification", "entity"),
             (r"^where\s+(?:is|are)\s+(?:the\s+)?(.+?)(?:\s+(?:located|situated|based|headquartered))?$", "location", ["located_in", "city"], "Where is X located?", "attribute_lookup", "location"),
             (r"^(?:when|where)\s+(?:was|were)\s+(?:the\s+)?(.+?)\s+(?:founded|established|chartered)$", "founded", ["founded_in"], "When/Where was X founded?", "temporal", "year"),
             (r"^who\s+(?:created|developed|designed|built|authored|founded)\s+(?:the\s+)?(.+)$", "creator", ["created_by"], "Who created X?", "relationship_lookup", "entity"),
@@ -1161,6 +1208,61 @@ class QuestionProcessor:
                     source_scope=source_scope,
                     matched_template=tmpl_name,
                 )
+
+        # Passive predicate queries ("Which disciplines are covered [by X]?", "What opportunities are offered [by X]?")
+        m_pass_cov = re.match(
+            r"^(?:which|what)\s+([a-z][a-z\s\-]{1,35}?)\s+(?:are|is)\s+(covered|offered|provided|supported|used)(?:\s+by\s+(?:the\s+)?(.+))?$",
+            q_body,
+            flags=re.IGNORECASE,
+        )
+        if m_pass_cov:
+            verb_low = m_pass_cov.group(2).lower().strip()
+            anchor_raw = (m_pass_cov.group(3) or "").strip()
+            pred_lookup_map = {
+                "covered": "covers",
+                "offered": "provides",
+                "provided": "provides",
+                "supported": "supports",
+                "used": "uses",
+            }
+            mapped_pred = pred_lookup_map[verb_low]
+            if anchor_raw:
+                ent, amb = self._resolve_or_detect_ambiguity(anchor_raw)
+                if amb:
+                    return ParsedQuestion(
+                        raw_question=raw_question,
+                        question_type="ambiguous",
+                        intent="ambiguous",
+                        ambiguous_matches={anchor_raw: amb},
+                        expected_answer_type="clarification",
+                        reasoning_type="abstention",
+                        parser_confidence=0.85,
+                    )
+                return ParsedQuestion(
+                    raw_question=raw_question,
+                    question_type="passive_predicate",
+                    intent="relationship_lookup",
+                    target_entities=[ent or anchor_raw],
+                    goal_predicates=expand_predicate_family(mapped_pred, q_raw_body),
+                    expected_answer_type="list",
+                    reasoning_type="single_hop",
+                    parser_confidence=self._compute_confidence(0.92, bool(ent), True),
+                    unresolved_constraints=[] if ent else [f"entity_not_in_kb:{anchor_raw}"],
+                    source_scope=source_scope,
+                    matched_template="Passive predicate lookup with anchor",
+                )
+            return ParsedQuestion(
+                raw_question=raw_question,
+                question_type="predicate_lookup",
+                intent="list_aggregation",
+                requested_attribute=m_pass_cov.group(1).strip(),
+                goal_predicates=expand_predicate_family(mapped_pred, q_raw_body),
+                expected_answer_type="list",
+                reasoning_type="predicate_lookup",
+                parser_confidence=0.88,
+                source_scope=source_scope,
+                matched_template="Passive predicate KB lookup",
+            )
 
         # ------------------------------------------------------------------
         # 12. Generalized Attribute / Quantitative / Temporal / Table / API Slot Parser

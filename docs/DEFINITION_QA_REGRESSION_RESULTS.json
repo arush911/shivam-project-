@@ -1,0 +1,81 @@
+{
+  "repair_scope": "Deterministic Definition & Acronym Question Extraction, Parsing, Reasoning & Browser Verification",
+  "base_checkpoint": {
+    "tag": "phase-6.4-frontend-repaired",
+    "commit": "0b22d583c206a5e21692607e8fd7b9c91a8dad50",
+    "phase_6_4_final_preserved": "e24431e662635d8c306a1b007c685589d887f041"
+  },
+  "automated_unit_and_integration_suite": {
+    "command": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "total_tests_passed": 104,
+    "failures": 0,
+    "errors": 0,
+    "duration_sec": 45.388,
+    "new_definition_qa_tests_file": "tests/test_definition_qa.py",
+    "new_definition_qa_tests_count": 6,
+    "prohibited_nlp_rag_imports": 0
+  },
+  "real_browser_verification": {
+    "origin": "http://127.0.0.1:8097",
+    "browser_screenshot": "C:/Users/arush/.gemini/antigravity/brain/1e8bc5ff-df89-4c0f-8b89-dcc156f823cb/browser_evidence/bd6a4aed-573d-4379-ae8c-b508781e90e0/final_step_18.png",
+    "console_errors": 0,
+    "network_errors": 0,
+    "scanned_ocr_repro_pdf": {
+      "filename": "impulse_form_scanned_repro.pdf",
+      "upload_http": 200,
+      "extracted_facts": 4,
+      "kb_stands_for_triples": [
+        "(MSRUAS, stands_for, M.S. Ramaiah University of Applied Sciences) [EXT_ACRONYM_PAREN_FWD, Page 1 Paragraph 5]",
+        "(IMPULsE, stands_for, Industry-Mapped Platform for Undergraduate Learning, Skills & Employment) [EXT_ACRONYM_HEADER_EXPANSION, Page 1 Paragraph 3]"
+      ],
+      "queries": {
+        "What does IMPULSE stand for?": {
+          "status": "Directly supported",
+          "answer": "Industry-Mapped Platform for Undergraduate Learning, Skills & Employment.",
+          "confidence": "85%",
+          "inspect_evidence_state": "fully_answerable"
+        },
+        "What does MSRUAS stand for?": {
+          "status": "Directly supported",
+          "answer": "M.S. Ramaiah University of Applied Sciences.",
+          "confidence": "85%"
+        },
+        "What does UNKNOWNXYZ stand for?": {
+          "status": "Abstained (Insufficient Evidence)",
+          "reason": "missing_entity",
+          "supporting_facts": 0
+        }
+      }
+    },
+    "text_pdf": {
+      "filename": "impulse_form_text.pdf",
+      "upload_http": 200,
+      "extracted_facts": 7,
+      "queries": {
+        "What does IMPULSE stand for?": {
+          "status": "Directly supported",
+          "answer": "Industry-Mapped Platform for Undergraduate Learning, Projects, Skills & Employment.",
+          "confidence": "96%",
+          "rule_id": "EXT_ACRONYM_PAREN_REV",
+          "source_doc": "impulse_form_text.pdf"
+        },
+        "What is the full form of IMPULSE?": {
+          "status": "Directly supported",
+          "answer": "Industry-Mapped Platform for Undergraduate Learning, Projects, Skills & Employment.",
+          "confidence": "96%"
+        },
+        "What does IMPULSE mean?": {
+          "status": "Directly supported",
+          "answer": "Industry-Mapped Platform for Undergraduate Learning, Projects, Skills & Employment.",
+          "confidence": "96%",
+          "inspect_evidence_state": "fully_answerable"
+        },
+        "What does UNKNOWNXYZ stand for?": {
+          "status": "Abstained (Insufficient Evidence)",
+          "reason": "missing_entity",
+          "supporting_facts": 0
+        }
+      }
+    }
+  }
+}

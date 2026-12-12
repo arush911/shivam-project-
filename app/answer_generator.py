@@ -149,6 +149,41 @@ class AnswerGenerator:
                 target_object=parsed.secondary_entity,
                 query_text=q_text,
             )
+        elif parsed.question_type == "predicate_lookup" and parsed.goal_predicates:
+            matched_facts = []
+            seen_ids = set()
+            for pred in parsed.goal_predicates:
+                for fact in self.engine.kb.query_facts(predicate=pred):
+                    if getattr(fact, "polarity", "positive") == "positive" and fact.fact_id not in seen_ids:
+                        matched_facts.append(fact)
+                        seen_ids.add(fact.fact_id)
+            if matched_facts:
+                outcome = ReasoningOutcome(
+                    success=True,
+                    answers=self._unique([f.object for f in matched_facts]),
+                    supporting_facts=matched_facts,
+                    reasoning_steps=[
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Predicate Lookup",
+                            description=f"Matched {len(matched_facts)} active positive fact(s) for predicate(s) {', '.join(parsed.goal_predicates)}.",
+                            fact_ids=[f.fact_id for f in matched_facts],
+                        )
+                    ],
+                    origin_mode="extracted",
+                )
+            else:
+                outcome = ReasoningOutcome(
+                    success=False,
+                    reasoning_steps=[
+                        ReasoningStep(
+                            step_number=1,
+                            mechanism="Evidence Guard",
+                            description=f"No active facts found for predicate(s) {', '.join(parsed.goal_predicates)}.",
+                        )
+                    ],
+                    answer_kind="abstention",
+                )
         elif not parsed.target_entities or not parsed.goal_predicates or parsed.reasoning_type == "abstention":
             reason_note = "; ".join(parsed.unresolved_constraints) if parsed.unresolved_constraints else "No matching facts in Knowledge Base."
             outcome = ReasoningOutcome(

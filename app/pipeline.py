@@ -211,6 +211,9 @@ class SymbolicQAPipeline:
                 scoped_kb.enable_conflict_safe_inference = self.kb.enable_conflict_safe_inference
                 scoped_kb.add_facts(self._doc_extracted_facts[doc_id])
                 for alias, canonical in self.kb.alias_to_canonical.items():
+                    sources = self.kb._alias_sources.get(alias)
+                    if sources and doc_id not in sources:
+                        continue
                     if normalize_key(canonical) in scoped_kb.entity_display:
                         scoped_kb.register_alias(alias, scoped_kb.entity_display[normalize_key(canonical)], doc_id=doc_id)
                 scoped_engine = SymbolicReasoningEngine(

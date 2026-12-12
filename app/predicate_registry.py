@@ -33,6 +33,22 @@ class PredicateSpec:
 
 _SPECS: Tuple[PredicateSpec, ...] = (
     PredicateSpec(
+        "stands_for",
+        "Acronym Expansion / Full Form",
+        "text",
+        synonyms=("full_form_of", "expands_to", "acronym_expansion"),
+        cues=("stand for", "stands for", "full form", "acronym", "abbreviation", "meant by"),
+        description="Explicitly extracted expansion or full form of an acronym or abbreviation.",
+    ),
+    PredicateSpec(
+        "benefits",
+        "Documented Benefits",
+        "text",
+        synonyms=("advantage", "advantages"),
+        cues=("benefit", "benefits", "advantage", "advantages"),
+        description="Explicitly documented benefits or advantages of a program or system.",
+    ),
+    PredicateSpec(
         "is_a",
         "Taxonomic Class / Definition",
         "entity",

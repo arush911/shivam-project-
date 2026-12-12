@@ -1,0 +1,57 @@
+{
+  "audited_document": "impulse form .pdf",
+  "ingestion_summary": {
+    "doc_id": "impulse form .pdf",
+    "file_type": ".pdf",
+    "page_count": 1,
+    "ocr_used": true,
+    "ocr_avg_confidence": 0.89,
+    "sentence_count": 30,
+    "extracted_facts_before_repair": 13,
+    "extraction_rules_triggered_before_repair": [
+      "EXT_TABLE_CELL"
+    ]
+  },
+  "observed_kb_facts_before_repair": [
+    "F0001: (UNIVERSITY, ramaiah, IMPULSECOMMITTEE(INDUSTRY-ACADEMIA)",
+    "F0002: (OFAPPLIEDSCIENCES, ramaiah, BRIDGE)",
+    "F0003: (Internshipopportunitiesforundergraduatestudents, expert_lectures_workshops_andknowledge_sharing_sessions, Industryvisits andexposureprograms)",
+    "F0004: (Live industryproblem statements and case studies, expert_lectures_workshops_andknowledge_sharing_sessions, Skill development initiatives aligned with emerging technologies)",
+    "F0005: (Technical mentoring and projectguidance, expert_lectures_workshops_andknowledge_sharing_sessions, Talent identification and recruitment opportunities)",
+    "F0006: (ArushSharma, for_impulsecommittee_lead, Sai GandhiV)",
+    "F0007: (ArushSharma, form_s_ramaiah_univ_of_applied_sciences, Dr.M.C.Murugesh)",
+    "F0008: (IMPULSECoreMember, for_impulsecommittee_lead, Student initiator & iead)",
+    "F0009: (IMPULSECoreMember, form_s_ramaiah_univ_of_applied_sciences, ChiefFacultyMentor,iMpULSECommittee)",
+    "F0010: (Robotics--2ndYear(Sem3), for_impulsecommittee_lead, IMpUiSECommittee(FinalYearMechanical))",
+    "F0011: (Robotics--2ndYear(Sem3), form_s_ramaiah_univ_of_applied_sciences, Assoc.Professor,Dept.of Mech.&Mfg.Engg.)",
+    "F0012: (FacuityofEngineering&Technoiogy,MSRUAS, for_impulsecommittee_lead, Facuityof Engineering &Technoiogy,MSRUAs)",
+    "F0013: (FacuityofEngineering&Technoiogy,MSRUAS, form_s_ramaiah_univ_of_applied_sciences, Facuityof Engineering&Technology,MSRUAs)"
+  ],
+  "acronym_expansion_locations_in_ocr": [
+    {
+      "acronym": "IMPULSE",
+      "segment_location": "Page 1, Paragraph 8, Sentence 1",
+      "raw_ocr_text": "Industry-Mapped Platformfor Undergraduate Learning, Skills&Employment peenya Campus,Bengaluru-560058/impulse.msruas.ac.in",
+      "adjacent_anchor_segments": [
+        "Page 1, Paragraph 6, Sentence 1: UNIVERSITY | IMPULSECOMMITTEE(INDUSTRY-ACADEMIA | UNIVERSITY ORAPPLIEDECWNCO",
+        "Page 1, Paragraph 8, Sentence 1 URL suffix: /impulse.msruas.ac.in"
+      ],
+      "extracted_as_fact_before_repair": false,
+      "registered_as_alias_before_repair": false
+    },
+    {
+      "acronym": "MSRUAS",
+      "segment_location": "Page 1, Paragraph 10, Sentence 1",
+      "raw_ocr_text": "...M.S. Ramaiah University of Applied Sciences (MSRUAS) Bengaluru.",
+      "extracted_as_fact_before_repair": false,
+      "registered_as_alias_before_repair": true
+    }
+  ],
+  "root_cause_gaps": [
+    "No canonical `stands_for` predicate in app/predicate_registry.py",
+    "No deterministic acronym-definition fact extractor (`X stands for Y`, `X (Full)`, `Full (X)`, or anchored initialism-header expansion) generating provenance-tracked Fact triples",
+    "QuestionProcessor had no patterns for `What does X stand for?`, `What is the full form of X?`, `What does X mean?`, `Define X.`, or `What is meant by X?`",
+    "What/Who is X? (question_processor.py line 1127) broke out whenever `of` appeared in `full form of X`",
+    "pipeline.ask() scoped alias copying (`normalize_key(canonical)` check) also only transferred aliases when the long canonical appeared in scoped_kb, and lacked acronym definition facts"
+  ]
+}

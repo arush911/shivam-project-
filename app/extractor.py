@@ -917,6 +917,34 @@ class RuleBasedExtractor:
                 "",
             ),
             (
+                "EXT_STANDS_FOR_1",
+                "stands_for",
+                rf"^{subj}\s+(?:stands\s+for|stand\s+for|is\s+short\s+for|is\s+an\s+acronym\s+for|expands\s+to)\s+{obj}{end}",
+                "Matches explicit acronym or abbreviation definition ('X stands for Y').",
+                "IMPULSE stands for Industry-Mapped Platform for Undergraduate Learning, Projects, Skills & Employment.",
+                False,
+                48,
+                "positive",
+                0.95,
+                False,
+                None,
+                "",
+            ),
+            (
+                "EXT_FULL_FORM_IS_1",
+                "stands_for",
+                rf"^(?:The\s+)?(?:full\s+form|expansion)\s+of\s+(?P<subject>[A-Z][A-Za-z0-9\-]{{1,18}})\s+(?:is|means)\s+{obj}{end}",
+                "Matches explicit full-form definition ('The full form of X is Y').",
+                "The full form of IMPULSE is Industry-Mapped Platform for Undergraduate Learning, Projects, Skills & Employment.",
+                False,
+                48,
+                "positive",
+                0.95,
+                False,
+                None,
+                "",
+            ),
+            (
                 "EXT_IS_A_TYPE_1",
                 "is_a",
                 rf"^{subj}\s+(?:is|are)\s+(?:a\s+type\s+of|a\s+kind\s+of|a\s+category\s+of|a\s+subclass\s+of)\s+{obj}{end}",
@@ -2588,18 +2616,266 @@ class RuleBasedExtractor:
         return facts
 
     @staticmethod
+    def _clean_ocr_expansion_spacing(text: str) -> str:
+        """Deterministically fix OCR-glued connectors/ampersands inside expansion strings without inventing words."""
+        cleaned = re.sub(r"\s+", " ", text or "").strip(" \t\r\n.,;:")
+        cleaned = re.sub(r"([A-Za-z0-9])\s*&\s*([A-Za-z0-9])", r"\1 & \2", cleaned)
+        cleaned = re.sub(r"\b([A-Z][a-z]{4,})(for|of)\s+(?=[A-Z])", lambda m: f"{m.group(1)} {m.group(2).lower()} ", cleaned)
+        return re.sub(r"\s+", " ", cleaned).strip()
+
+    @staticmethod
+    def _expansion_content_initials(expansion: str) -> Tuple[str, str, int]:
+        """Extract ordered uppercase content-word initials and all-token initials from an expansion phrase."""
+        norm = RuleBasedExtractor._clean_ocr_expansion_spacing(expansion)
+        tokens = re.findall(r"[A-Za-z0-9.]+", norm.replace("-", " ").replace("&", " & "))
+        conn_words = {"for", "of", "and", "the", "in", "on", "to", "at", "with", "by", "or", "an", "a"}
+        content_chars: List[str] = []
+        all_chars: List[str] = []
+        content_count = 0
+        for tok in tokens:
+            t_clean = tok.strip(".,:;\"'")
+            if not t_clean:
+                continue
+            low = t_clean.lower()
+            if low in conn_words:
+                all_chars.append(low[0].upper())
+                continue
+            # Handle dotted abbreviations like "M.S." -> ['M', 'S']
+            if "." in t_clean:
+                dotted = [part[0].upper() for part in t_clean.split(".") if part and part[0].isalnum()]
+                if dotted:
+                    content_chars.extend(dotted)
+                    all_chars.extend(dotted)
+                    content_count += 1
+                    continue
+            if not t_clean[0].isupper():
+                return "", "", 0
+            content_chars.append(t_clean[0].upper())
+            all_chars.append(t_clean[0].upper())
+            content_count += 1
+        return "".join(content_chars), "".join(all_chars), content_count
+
+    @staticmethod
+    def _is_valid_acronym_expansion(acronym: str, expansion: str, min_content_words: int = 2) -> bool:
+        """Verify strictly that `acronym` is a valid initialism of `expansion`, rejecting generic notes."""
+        acr_raw = acronym.strip()
+        if not re.match(r"^[A-Z][A-Za-z0-9\-]{1,14}$", acr_raw):
+            return False
+        alpha_chars = [c for c in acr_raw if c.isalpha()]
+        if len(alpha_chars) < 2:
+            return False
+        upper_cnt = sum(1 for c in alpha_chars if c.isupper())
+        # Reject normal PascalCase/TitleCase words like "(CoreMember)" or "(Sem3)"; tolerate 1 OCR-glitched lowercase char
+        if upper_cnt < 2 or (upper_cnt / len(alpha_chars)) < 0.75:
+            return False
+        acr = re.sub(r"[^A-Z0-9]", "", acr_raw.upper())
+        if len(acr) < 2:
+            return False
+        non_acronyms = {
+            "PDF", "DOCX", "TXT", "PNG", "JPG", "UTC", "REF", "DATE", "PAGE", "ID", "NO", "OR", "AND", "THE",
+            "FOR", "WITH", "ON", "OF", "TO", "IN", "AT", "BY", "LOI", "SLA", "OCR", "API", "CPU", "GPU", "SEM",
+            "UNIVERSITY", "FACULTY", "TECHNOLOGY", "ENGINEERING", "SCIENCES", "APPLIED", "BRIDGE", "OFFICIAL",
+            "COMPANY", "SEAL", "STAMP", "SIGNATURE", "ACCEPTED", "CONFIRMED", "PARTNER", "RAMAIAH",
+        }
+        if acr in non_acronyms:
+            return False
+
+        exp_clean = RuleBasedExtractor._clean_ocr_expansion_spacing(expansion)
+        if not exp_clean or len(exp_clean) > 180 or len(exp_clean.split()) < 2:
+            return False
+        if exp_clean.lower() == acr_raw.lower():
+            return False
+        first_word = exp_clean.split()[0].strip(".,:;\"'").lower()
+        if first_word in {"greetings", "subject", "dear", "we", "our", "through", "your", "accepted", "see", "note", "section"}:
+            return False
+        if re.search(r"\b(?:is|are|was|were|uses|supports|provides|has|have|maintains|stands)\b", exp_clean.lower()):
+            return False
+
+        content_init, all_init, content_cnt = RuleBasedExtractor._expansion_content_initials(exp_clean)
+        if content_cnt < min_content_words or not content_init:
+            return False
+        if acr[0] != content_init[0] or acr[-1] != content_init[-1]:
+            return False
+
+        # Ordered subsequence check against content initials (or full token initials), bounded length
+        def _is_subseq(needle: str, hay: str) -> bool:
+            it = iter(hay)
+            return all(ch in it for ch in needle)
+
+        if len(content_init) <= len(acr) + 2 and _is_subseq(acr, content_init):
+            return True
+        if len(all_init) <= len(acr) + 4 and _is_subseq(acr, all_init):
+            return True
+        return False
+
+    @staticmethod
+    def _select_best_forward_expansion(acronym: str, left_text: str) -> Optional[str]:
+        """Find the shortest capitalized suffix before `(<ACRONYM>)` whose initials match `acronym`."""
+        words = left_text.strip().split()
+        max_w = min(len(words), 14)
+        for start in range(len(words) - 2, max(-1, len(words) - max_w - 1), -1):
+            if start < 0:
+                continue
+            cand = " ".join(words[start:]).strip(" ,;:-")
+            if RuleBasedExtractor._is_valid_acronym_expansion(acronym, cand, min_content_words=2):
+                return RuleBasedExtractor._clean_ocr_expansion_spacing(cand)
+        return None
+
+    @staticmethod
     def extract_explicit_aliases(segments: List[DocumentSegment]) -> List[Tuple[str, str]]:
         """Detect explicit parenthetical or acronym alias definitions deterministically."""
         aliases: List[Tuple[str, str]] = []
+        seen: Set[Tuple[str, str]] = set()
+        rev_re = re.compile(r"\b(?P<alias>[A-Z][A-Z0-9\-]{1,14})\s*\(\s*(?P<full>[A-Z][A-Za-z0-9\-\s,&'.]{5,180}?)\s*\)")
         for seg in segments:
             for m in _ACRONYM_DEF_RE.finditer(seg.text):
-                full_name = _clean_phrase(m.group("full"), strip_leading_article=True)
                 short_name = _clean_phrase(m.group("alias"), strip_leading_article=True)
-                # Restrict to genuine abbreviations/short-hands rather than unit parentheses like '(kN)'
+                matched_full = RuleBasedExtractor._select_best_forward_expansion(short_name, m.group("full"))
+                full_name = matched_full or _clean_phrase(m.group("full"), strip_leading_article=True)
                 if len(full_name.split()) >= 2 and 2 <= len(short_name) <= 30 and short_name.lower() not in {"kn", "kw", "mva", "sec", "nm", "um", "days", "weeks"}:
                     if not re.match(r"^\d", short_name):
+                        k = (short_name.lower(), full_name.lower())
+                        if k not in seen:
+                            seen.add(k)
+                            aliases.append((short_name, full_name))
+            for m_rev in rev_re.finditer(seg.text):
+                short_name = m_rev.group("alias").strip()
+                full_name = RuleBasedExtractor._clean_ocr_expansion_spacing(m_rev.group("full"))
+                if RuleBasedExtractor._is_valid_acronym_expansion(short_name, full_name, min_content_words=2):
+                    k = (short_name.lower(), full_name.lower())
+                    if k not in seen:
+                        seen.add(k)
                         aliases.append((short_name, full_name))
         return aliases
+
+    def _extract_acronym_definition_facts(
+        self,
+        segments: List[DocumentSegment],
+        fact_counter_start: int,
+        existing_facts: List[Fact],
+    ) -> List[Fact]:
+        """Extract provenance-tracked `stands_for` facts from parenthetical & document-anchored acronyms."""
+        facts: List[Fact] = []
+        seen_pairs: Set[Tuple[str, str]] = {
+            (f.subject.lower().strip(), f.object.lower().strip())
+            for f in existing_facts
+            if f.predicate == "stands_for"
+        }
+        seen_acronyms: Set[str] = {f.subject.lower().strip() for f in existing_facts if f.predicate == "stands_for"}
+        counter = fact_counter_start
+
+        fwd_paren_re = re.compile(
+            r"(?P<left>[A-Z][A-Za-z0-9\-\s,&'.]{4,140}?)\s*\(\s*(?:noted\s+as\s+(?:the\s+)?)?(?P<alias>[A-Z][A-Za-z0-9\-]{1,14})\s*(?:hereafter)?\s*\)"
+        )
+        rev_paren_re = re.compile(
+            r"\b(?P<alias>[A-Z][A-Za-z0-9\-]{1,14})\s*\(\s*(?P<full>[A-Z][A-Za-z0-9\-\s,&'.]{5,180}?)\s*\)"
+        )
+
+        # Collect eligible uppercase/OCR-normalized acronym anchors across non-quarantined segments
+        anchored_acronyms: List[str] = []
+        seen_anch: Set[str] = set()
+        anchor_re = re.compile(
+            r"\b([A-Z][A-Za-z0-9]{1,11})(?=(?i:committee|center|centre|lab|portal|platform|program|programme|network|institute)?\b)"
+        )
+        for seg in segments:
+            if seg.ocr_extracted and (
+                seg.low_confidence_ocr or (seg.ocr_confidence is not None and seg.ocr_confidence < self.min_ocr_confidence)
+            ):
+                continue
+            for m_tok in anchor_re.finditer(seg.text):
+                raw_cand = m_tok.group(1).strip()
+                alphas = [c for c in raw_cand if c.isalpha()]
+                if len(alphas) < 3 or (sum(1 for c in alphas if c.isupper()) / len(alphas)) < 0.75:
+                    continue
+                cand = raw_cand.upper()
+                if cand not in seen_anch:
+                    if cand not in {
+                        "PDF", "DOCX", "UTC", "REF", "DATE", "PAGE", "LOI", "SLA", "OCR", "API", "CPU", "GPU",
+                        "UNIVERSITY", "FACULTY", "TECHNOLOGY", "ENGINEERING", "SCIENCES", "APPLIED", "BRIDGE",
+                        "OFFICIAL", "COMPANY", "SEAL", "STAMP", "SIGNATURE", "ACCEPTED", "CONFIRMED", "PARTNER", "RAMAIAH",
+                    }:
+                        seen_anch.add(cand)
+                        anchored_acronyms.append(cand)
+
+        def _emit_acronym_fact(seg: DocumentSegment, acronym: str, expansion: str, rule_id: str, rel: float) -> None:
+            nonlocal counter
+            exp_clean = self._clean_ocr_expansion_spacing(expansion)
+            subj_clean = acronym.strip().upper() if any(c.islower() for c in acronym) else acronym.strip()
+            pair_k = (subj_clean.lower(), exp_clean.lower().strip())
+            if pair_k in seen_pairs:
+                return
+            ocr_mult = float(seg.ocr_confidence) if (seg.ocr_extracted and seg.ocr_confidence is not None) else 1.0
+            conf = round(min(1.0, max(0.0, rel * ocr_mult)), 4)
+            f = Fact(
+                fact_id=f"F{counter:04d}",
+                subject=subj_clean,
+                predicate="stands_for",
+                object=exp_clean,
+                source_sentence=seg.text.strip(),
+                doc_id=seg.doc_id,
+                location=seg.location_label,
+                rule_id=rule_id,
+                fact_type="extracted",
+                explanation=f"Extracted acronym expansion ({subj_clean} -> {exp_clean}).",
+                ocr_confidence=float(seg.ocr_confidence) if seg.ocr_confidence is not None else None,
+                polarity="positive",
+                confidence=conf,
+                section_context=seg.section_title,
+                surface_subject=subj_clean,
+                surface_object=exp_clean,
+                voice="copular",
+                uncertainty_status="certain",
+                provenance_valid=True,
+            )
+            ok_b, _ = self._validate_boundary_with_reason(f.subject, f.object, allow_structured_long=True)
+            ok_r, _ = self._validate_candidate_relation(f.subject, f.predicate, f.object, seg, rule_id, polarity="positive", voice="copular")
+            if ok_b and ok_r:
+                facts.append(f)
+                seen_pairs.add(pair_k)
+                seen_acronyms.add(subj_clean.lower())
+                counter += 1
+
+        # Pass 1: Explicit forward & reverse parenthetical definitions
+        for seg in segments:
+            if seg.ocr_extracted and (
+                seg.low_confidence_ocr or (seg.ocr_confidence is not None and seg.ocr_confidence < self.min_ocr_confidence)
+            ):
+                continue
+            for m_rev in rev_paren_re.finditer(seg.text):
+                acr = m_rev.group("alias").strip()
+                exp = self._clean_ocr_expansion_spacing(m_rev.group("full"))
+                if self._is_valid_acronym_expansion(acr, exp, min_content_words=2):
+                    _emit_acronym_fact(seg, acr, exp, "EXT_ACRONYM_PAREN_REV", 0.96)
+            for m_fwd in fwd_paren_re.finditer(seg.text):
+                acr = m_fwd.group("alias").strip()
+                matched_exp = self._select_best_forward_expansion(acr, m_fwd.group("left"))
+                if matched_exp:
+                    _emit_acronym_fact(seg, acr, matched_exp, "EXT_ACRONYM_PAREN_FWD", 0.96)
+
+        # Pass 2: Document-anchored initialism header phrases (e.g. scanned banner subtitles above campus/URL tail)
+        for seg in segments:
+            if seg.ocr_extracted and (
+                seg.low_confidence_ocr or (seg.ocr_confidence is not None and seg.ocr_confidence < self.min_ocr_confidence)
+            ):
+                continue
+            # Trim campus / pin-code / URL tail deterministically from header line
+            trimmed = re.sub(
+                r"\s+(?:[A-Za-z]+\s+campus\b.*|[A-Za-z]+-\d{6}.*|/[a-z0-9.-]+\.[a-z]{2,}.*)$",
+                "",
+                seg.text.strip(),
+                flags=re.IGNORECASE,
+            ).strip()
+            trimmed = self._clean_ocr_expansion_spacing(trimmed)
+            if not trimmed or len(trimmed.split()) < 3:
+                continue
+            for acr in anchored_acronyms:
+                if acr.lower() in seen_acronyms:
+                    continue
+                if len(acr) >= 4 and self._is_valid_acronym_expansion(acr, trimmed, min_content_words=3):
+                    _emit_acronym_fact(seg, acr, trimmed, "EXT_ACRONYM_HEADER_EXPANSION", 0.92)
+                    break
+
+        return facts
 
     def extract_from_ingestion(self, ingestion: DocumentIngestionResult) -> List[Fact]:
         """Extract all prose and table facts from an ingested document with OCR confidence gating."""
@@ -2654,6 +2930,12 @@ class RuleBasedExtractor:
         if ingestion.tables:
             table_facts = self.extract_from_tables(ingestion.tables, ingestion.doc_id, fact_counter_start=next_idx)
             all_facts.extend(table_facts)
+            next_idx += len(table_facts)
+
+        acronym_facts = self._extract_acronym_definition_facts(
+            ingestion.segments, fact_counter_start=next_idx, existing_facts=all_facts
+        )
+        all_facts.extend(acronym_facts)
 
         return all_facts
 
