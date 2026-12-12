@@ -281,15 +281,27 @@ class DeterministicQuestionAnalyzer:
             intent = "attribute" if re.match(r"^(?:what|which)\b", q_low) else "general_search"
             ans_type = "text"
 
-        # 5. Extract requested attribute phrase (`What/Which <attr> ...`)
+        # 5. Extract requested attribute phrase (`What/Which <attr> ...` or `Who is [the] <Role> [of <Org>]`)
         req_attr: Optional[str] = None
+        role_being_sought: Optional[str] = None
         m_attr = re.match(
             r"^(?:what|which|how\s+many|how\s+much)\s+([a-z][a-z0-9\s\-/]{1,42}?)\s+(?:is|are|was|were|does|do|did|can|could|may|will|would|has|have)\b",
             q_body,
             flags=re.IGNORECASE,
         )
+        m_who_role = re.match(
+            r"^who\s+(?:is|was|are|were|serves\s+as)\s+(?:the\s+)?([A-Za-z][A-Za-z0-9\s\-&/]{2,55}?)(?:\s+(?:of|for|at|in)\s+(.+))?$",
+            q_body,
+            flags=re.IGNORECASE,
+        )
         if m_attr:
             req_attr = re.sub(r"\s+", " ", m_attr.group(1)).strip()
+        elif m_who_role:
+            cand_role = re.sub(r"\s+", " ", m_who_role.group(1)).strip()
+            # Treat multi-word titles or lowercase role descriptions as requested_attribute (not given person entity)
+            if cand_role and not re.match(r"^(?:Dr\.|Prof\.|Mr\.|Ms\.)\s", cand_role):
+                req_attr = cand_role
+                role_being_sought = cand_role.lower()
         elif re.match(r"^(?:list|describe|explain)\s+(?:the\s+)?(.+)$", q_body, flags=re.IGNORECASE):
             m_imp = re.match(r"^(?:list|describe|explain)\s+(?:the\s+)?(.+)$", q_body, flags=re.IGNORECASE)
             if m_imp:
@@ -324,8 +336,16 @@ class DeterministicQuestionAnalyzer:
         q_no_lead = re.sub(r"^(?:What|Who|Which|Where|When|Why|How(?:\s+many|\s+much)?|Does|Do|Did|Is|Are|Was|Were|Can|Could|Describe|Explain|List|Compare|Name|Identify)\s+", "", q_body, flags=re.IGNORECASE).strip()
         for m_cap in cls._CAP_PHRASE_RE.finditer(q_no_lead):
             cand = m_cap.group(0).strip()
-            # Avoid adding duplicate sub-phrase if super-phrase already recognized
-            if cand and not any(cand.lower() in existing.lower() for existing in named_entities):
+            if role_being_sought and cand.lower() == role_being_sought:
+                continue
+            # If a longer multi-word capitalized phrase supersedes a bare KB sub-token (e.g. 'Robotics Department' > 'Robotics'), upgrade it
+            cand_low = cand.lower()
+            named_entities = [
+                e for e in named_entities
+                if not (e.lower() != cand_low and re.search(rf"(?<!\w){re.escape(e.lower())}(?!\w)", cand_low))
+            ]
+            seen_ent_low = {e.lower() for e in named_entities}
+            if cand and not any(cand_low in existing.lower() for existing in named_entities):
                 _add_entity(cand)
 
         main_subject: Optional[str] = named_entities[0] if named_entities else None

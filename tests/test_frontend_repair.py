@@ -37,7 +37,7 @@ class TestFrontendAndApiRepair(unittest.TestCase):
         self.assertEqual(ov_res.status_code, 200)
         self.assertIn("no-store", ov_res.headers.get("cache-control", "").lower())
 
-        js_res = self.client.get("/static/app.js?v=2.3")
+        js_res = self.client.get("/static/app.js?v=2.4")
         self.assertEqual(js_res.status_code, 200)
         self.assertIn("no-cache", js_res.headers.get("cache-control", "").lower())
 
@@ -45,8 +45,8 @@ class TestFrontendAndApiRepair(unittest.TestCase):
         html_text = (PROJECT_ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
         js_text = (PROJECT_ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
 
-        self.assertIn("/static/styles.css?v=2.3", html_text)
-        self.assertIn("/static/app.js?v=2.3", html_text)
+        self.assertIn("/static/styles.css?v=2.4", html_text)
+        self.assertIn("/static/app.js?v=2.4", html_text)
         self.assertIn('id="sysTemplatesTitle"', html_text)
         self.assertIn('id="sysRulesTitle"', html_text)
         self.assertNotIn("(15 Deterministic Patterns)", html_text)

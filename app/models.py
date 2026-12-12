@@ -21,6 +21,7 @@ AnswerStatus = Literal[
     "Directly supported",
     "Inferred",
     "Multi-hop derived",
+    "Relevant passage (Tentative)",
     "Conflicting evidence",
     "Ambiguous query",
     "Abstained (Insufficient Evidence)",

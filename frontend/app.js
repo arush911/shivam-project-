@@ -678,16 +678,23 @@ function renderAnswerCard(ans) {
   document.getElementById("askAnswerText").textContent = ans.direct_answer;
   const confLabel = ans.confidence != null ? `${(Number(ans.confidence) * 100).toFixed(0)}% (heuristic)` : "—";
   const reasonPart = ans.abstention_reason ? ` | Reason: ${ans.abstention_reason}` : "";
+  const sourcePart = ans.answer_source ? ` | Source: ${ans.answer_source}` : "";
+  const typePart = ans.answer_type ? ` | Type: ${ans.answer_type}` : "";
+  const uncPart = ans.uncertainty_status && ans.uncertainty_status !== "none" ? ` | Certainty: ${ans.uncertainty_status}` : "";
   document.getElementById("askOriginMeta").textContent =
-    `Fact Origin: ${ans.fact_origin} | State: ${ans.answer_state || "—"} | Confidence: ${confLabel}${reasonPart}`;
+    `Fact Origin: ${ans.fact_origin}${sourcePart}${typePart} | State: ${ans.answer_state || "—"}${uncPart} | Confidence: ${confLabel}${reasonPart}`;
 
   const tag = document.getElementById("askStatusTag");
   tag.outerHTML = `<span id="askStatusTag" class="${statusTagClass(ans.status)}">${esc(ans.status)}</span>`;
 
   const conflictHtml = (ans.conflicts || []).length
     ? ans.conflicts
-        .map((c) => `<div class="notice notice-warn mb-sm"><strong>Conflict Detected:</strong> ${esc(c.description)}</div>`)
+        .map((c) => `<div class="notice notice-warn mb-sm"><strong>Conflict / Discrepancy Detected:</strong> ${esc(c.description)}</div>`)
         .join("")
+    : "";
+
+  const discrepancyHtml = ans.discrepancy_report && ans.discrepancy_report.detected
+    ? `<div class="notice notice-warn mb-sm"><strong>Cross-Path Discrepancy:</strong> KG ('${esc(ans.discrepancy_report.path_a_answer)}') vs Evidence ('${esc(ans.discrepancy_report.path_b_answer)}') &mdash; ${esc(ans.discrepancy_report.reason)}</div>`
     : "";
 
   const evList = document.getElementById("askEvidenceList");
@@ -705,8 +712,29 @@ function renderAnswerCard(ans) {
           </div>`;
         })
         .join("")
-    : `<div class="muted">No supporting triples found for this query.</div>`;
-  evList.innerHTML = conflictHtml + factsHtml;
+    : "";
+
+  const passagesHtml = (ans.supporting_passages || []).length
+    ? ans.supporting_passages
+        .map((p) => {
+          const pScore = p.retrieval_score != null ? `Score ${Number(p.retrieval_score).toFixed(2)}` : "";
+          const pPage = p.page_number != null ? ` &middot; Page ${esc(String(p.page_number))}` : "";
+          const pSec = p.section_title ? ` &middot; Sec: ${esc(p.section_title)}` : "";
+          const pOcr = p.ocr_confidence != null ? ` &middot; OCR ${(Number(p.ocr_confidence) * 100).toFixed(0)}%` : "";
+          return `<div class="ev-card">
+            <span class="tag tag-inf">${esc(p.unit_type || "evidence")}</span>
+            <code class="mono">[${esc(p.unit_id)}]</code>
+            <strong>${esc(p.text)}</strong>
+            <div class="muted">${pScore}${pPage}${pSec}${pOcr} &middot; ${esc(p.doc_id)} &middot; ${esc(p.location || "")}</div>
+          </div>`;
+        })
+        .join("")
+    : "";
+
+  evList.innerHTML =
+    conflictHtml +
+    discrepancyHtml +
+    (factsHtml || passagesHtml ? factsHtml + passagesHtml : `<div class="muted">No supporting triples or evidence passages found for this query.</div>`);
 
   const srcList = document.getElementById("askSourceList");
   srcList.innerHTML = (ans.source_sentences || []).length
@@ -725,7 +753,7 @@ function renderAnswerCard(ans) {
 function statusTagClass(status) {
   if (status === "Directly supported") return "tag tag-ok";
   if (status === "Inferred" || status === "Multi-hop derived") return "tag tag-inf";
-  if (status === "Conflicting evidence" || status === "Ambiguous query") return "tag tag-warn";
+  if (status === "Relevant passage (Tentative)" || status === "Conflicting evidence" || status === "Ambiguous query") return "tag tag-warn";
   return "tag tag-err";
 }
 
