@@ -1,0 +1,116 @@
+{
+  "evaluation_timestamp_utc": "2026-12-12 08:01:14 UTC",
+  "dataset_sha256": "0565dfc8cbe39b8bdec9c6ffa8cd9da824bb8439ee480435d96ab3f35842b22c",
+  "locked_app_sha256_verified_identical": true,
+  "leakage_audit": {
+    "duplicate_questions": 0,
+    "question_overlap_with_prior": 3,
+    "entity_overlap_with_prior_suites": 0
+  },
+  "total_cases": 100,
+  "correct": 97,
+  "qa_accuracy": 0.97,
+  "unsupported_answers": 0,
+  "evidence_grounded_rate": 1.0,
+  "abstention_metrics": {
+    "tp": 38,
+    "fp": 3,
+    "fn": 0,
+    "tn": 59,
+    "precision": 0.9268,
+    "recall": 1.0,
+    "specificity": 0.9516,
+    "f1": 0.962,
+    "coverage": 0.59,
+    "covered_accuracy": 1.0
+  },
+  "latency_ms": {
+    "mean": 3.2001,
+    "median": 3.0192,
+    "p95": 5.0974
+  },
+  "category_breakdown": {
+    "ambiguity": {
+      "correct": 9,
+      "total": 10,
+      "accuracy": 0.9
+    },
+    "comparison": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "conflict": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "insufficient_evidence": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "missing_info": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "multi_hop": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "negation": {
+      "correct": 8,
+      "total": 10,
+      "accuracy": 0.8
+    },
+    "quantitative": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "single_hop": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "temporal": {
+      "correct": 10,
+      "total": 10,
+      "accuracy": 1.0
+    }
+  },
+  "non_passing_cases": [
+    {
+      "id": "IV-NG-03",
+      "category": "negation",
+      "passed": false,
+      "expected_answerable": true,
+      "actual_answerable": false,
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "abstention_reason": "insufficient_evidence",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question."
+    },
+    {
+      "id": "IV-NG-10",
+      "category": "negation",
+      "passed": false,
+      "expected_answerable": true,
+      "actual_answerable": false,
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "abstention_reason": "insufficient_evidence",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question."
+    },
+    {
+      "id": "IV-AM-10",
+      "category": "ambiguity",
+      "passed": false,
+      "expected_answerable": true,
+      "actual_answerable": false,
+      "actual_status": "Abstained (Insufficient Evidence)",
+      "abstention_reason": "missing_entity",
+      "actual_answer": "The provided document does not contain sufficient information in the Knowledge Base to answer this question (unresolved: entity_not_in_kb:lead time when querying Chlorine)."
+    }
+  ]
+}

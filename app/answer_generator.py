@@ -41,6 +41,8 @@ class AnswerGenerator:
                     ).to_dict()
                 ],
                 parsed_question=parsed.to_dict(),
+                abstention_reason="unsupported_operation",
+                answer_state="insufficient_evidence",
             )
             self._last_answer = result
             return result
@@ -66,6 +68,8 @@ class AnswerGenerator:
                     ).to_dict()
                 ],
                 parsed_question=parsed.to_dict(),
+                abstention_reason="ambiguous_entity",
+                answer_state="ambiguous",
             )
             self._last_answer = result
             return result
@@ -180,6 +184,8 @@ class AnswerGenerator:
                 fact_origin="extracted",
                 conflicts=[c.to_dict() for c in outcome.conflicts],
                 parsed_question=parsed.to_dict(),
+                abstention_reason="conflicting_evidence",
+                answer_state="conflicting",
             )
             self._last_answer = result
             return result
@@ -202,6 +208,26 @@ class AnswerGenerator:
                     "The provided document does not contain sufficient information in the "
                     "Knowledge Base to answer this question."
                 )
+            abs_reason = getattr(outcome, "reason_code", None)
+            if not abs_reason:
+                u_str = " ".join(parsed.unresolved_constraints or []).lower()
+                step_blob = " ".join(s.description for s in outcome.reasoning_steps).lower()
+                if "incompatible" in step_blob or "dimension" in step_blob:
+                    abs_reason = "incompatible_units"
+                elif "year" in step_blob or "cutoff" in step_blob or "incomplete tenure" in step_blob:
+                    abs_reason = "unresolved_temporal_constraint"
+                elif "entity_not_" in u_str or "absent from kb" in step_blob or "not present" in step_blob:
+                    abs_reason = "missing_entity"
+                elif "predicate_not_mapped" in u_str or "no_matching_kb_predicate" in u_str:
+                    abs_reason = "missing_predicate"
+                elif "zero" in step_blob or "unparseable" in step_blob:
+                    abs_reason = "unsupported_operation"
+                elif parsed.comparison_operator:
+                    abs_reason = "unresolved_comparison_scope"
+                elif parsed.question_type in {"multihop_chain", "compositional_multihop"}:
+                    abs_reason = "incomplete_reasoning_path"
+                else:
+                    abs_reason = "insufficient_evidence"
             result = AnswerResult(
                 question=q_text,
                 direct_answer=msg,
@@ -213,6 +239,8 @@ class AnswerGenerator:
                 reasoning_steps=[s.to_dict() for s in outcome.reasoning_steps],
                 fact_origin="none",
                 parsed_question=parsed.to_dict(),
+                abstention_reason=abs_reason,
+                answer_state="insufficient_evidence",
             )
             self._last_answer = result
             return result
@@ -278,6 +306,8 @@ class AnswerGenerator:
             reasoning_steps=[s.to_dict() for s in outcome.reasoning_steps],
             fact_origin=outcome.origin_mode,
             parsed_question=parsed.to_dict(),
+            abstention_reason=None,
+            answer_state=getattr(outcome, "answer_state", None) or "fully_answerable",
         )
         self._last_answer = result
         return result

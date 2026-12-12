@@ -242,6 +242,8 @@ class AnswerResult:
     fact_origin: str = "none"  # extracted | inferred | mixed | none
     conflicts: List[Dict[str, Any]] = field(default_factory=list)
     parsed_question: Optional[Dict[str, Any]] = None
+    abstention_reason: Optional[str] = None
+    answer_state: str = "insufficient_evidence"
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

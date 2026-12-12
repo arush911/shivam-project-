@@ -30,6 +30,8 @@ class ReasoningOutcome:
     paths: List[List[Tuple[str, Fact, str]]] = field(default_factory=list)
     answer_kind: str = "direct"  # direct | inferred | calculated | boolean | list | comparison | historical | conflict | abstention
     calculated_summary: Optional[str] = None
+    reason_code: Optional[str] = None
+    answer_state: Optional[str] = None
 
 
 class SymbolicReasoningEngine:
@@ -1132,169 +1134,8 @@ class SymbolicReasoningEngine:
         return outcome
 
     def reason_comparison_or_quantitative(self, parsed: ParsedQuestion) -> ReasoningOutcome:
-        """Perform deterministic numeric comparison, argmax/argmin selection, tenure diff, or unit formatting."""
-        comp = parsed.comparison_operator
-        steps: List[ReasoningStep] = []
-
-        # Case 1: Tenure length comparison across named directors ('longest tenure ... A or B')
-        if comp == "longest" and parsed.goal_predicates and "appointed_on" in parsed.goal_predicates:
-            if len(parsed.target_entities) >= 2:
-                scored: List[Tuple[int, str, List[Fact], str, str]] = []
-                for ent in parsed.target_entities:
-                    disp = self.kb.resolve_entity(ent) or ent
-                    apps = self.kb.query_facts(subject=disp, predicate="appointed_on")
-                    ends = self.kb.query_facts(subject=disp, predicate="retired_on") + self.kb.query_facts(subject=disp, predicate="resigned_on")
-                    if not apps:
-                        continue
-                    app_ord = self._parse_date_to_ordinal(apps[0].object)
-                    if app_ord is None:
-                        continue
-                    # Default reference cutoff 30 June 2011 if ongoing, or exact end date
-                    end_str = ends[0].object if ends else "30 June 2011"
-                    end_ord = self._parse_date_to_ordinal(end_str) or date.today().toordinal()
-                    dur_days = max(0, end_ord - app_ord)
-                    used = [apps[0]] + ([ends[0]] if ends else [])
-                    scored.append((dur_days, disp, used, apps[0].object, end_str))
-                if scored:
-                    scored.sort(key=lambda item: (-item[0], item[1]))
-                    best = scored[0]
-                    all_used = [f for item in scored for f in item[2]]
-                    comp_desc = "; ".join(f"{it[1]} ({it[0]} days, appointed {it[3]})" for it in scored)
-                    steps.append(
-                        ReasoningStep(
-                            step_number=1,
-                            mechanism="Temporal Duration Comparison",
-                            description=f"Compared verified tenure durations: {comp_desc}.",
-                            fact_ids=[f.fact_id for f in all_used],
-                        )
-                    )
-                    return ReasoningOutcome(
-                        success=True,
-                        answers=[f"{best[1]} (appointed {best[3]} vs {scored[-1][1]} appointed {scored[-1][3]})"],
-                        supporting_facts=all_used,
-                        reasoning_steps=steps,
-                        origin_mode="extracted",
-                        answer_kind="comparison",
-                    )
-
-        # Case 2: Global argmax / argmin / earliest / latest across KB facts matching predicate family
-        if comp in {"max", "min", "earliest", "latest"} and parsed.goal_predicates:
-            pred_family: Set[str] = set()
-            for p in parsed.goal_predicates:
-                pred_family.update(expand_predicate_family(p, query_text=parsed.raw_question))
-
-            candidates: List[Tuple[float, str, Fact]] = []
-            for f in self.kb.facts.values():
-                if f.polarity != "positive" or f.predicate not in pred_family:
-                    continue
-                if parsed.target_entities:
-                    norm_targets = {normalize_key(self.kb.resolve_entity(t) or t) for t in parsed.target_entities}
-                    if normalize_key(f.subject) not in norm_targets:
-                        continue
-                score_val: Optional[float]
-                if comp in {"earliest", "latest"}:
-                    ord_v = self._parse_date_to_ordinal(f.object)
-                    score_val = float(ord_v) if ord_v is not None else self._parse_numeric_value(f.object)
-                else:
-                    score_val = self._parse_numeric_value(f.object)
-                if score_val is not None:
-                    candidates.append((score_val, f.subject, f))
-
-            if candidates:
-                reverse_sort = comp in {"max", "latest"}
-                candidates.sort(key=lambda item: item[0], reverse=reverse_sort)
-                top_val, top_subj, top_fact = candidates[0]
-                steps.append(
-                    ReasoningStep(
-                        step_number=1,
-                        mechanism=f"Symbolic {comp.upper()} Comparison",
-                        description=(
-                            f"Ranked {len(candidates)} KB candidate(s) over {sorted(pred_family)}; "
-                            f"selected '{top_subj}' with value '{top_fact.object}' [{top_fact.fact_id}]."
-                        ),
-                        fact_ids=[c[2].fact_id for c in candidates],
-                    )
-                )
-                return ReasoningOutcome(
-                    success=True,
-                    answers=[f"{top_subj} ({top_fact.object})"],
-                    supporting_facts=[c[2] for c in candidates],
-                    reasoning_steps=steps,
-                    origin_mode="extracted",
-                    answer_kind="comparison",
-                )
-
-        # Case 3: Quantitative difference between two explicit entities
-        if comp == "difference" and len(parsed.target_entities) >= 2 and parsed.goal_predicates:
-            e1 = self.kb.resolve_entity(parsed.target_entities[0]) or parsed.target_entities[0]
-            e2 = self.kb.resolve_entity(parsed.target_entities[1]) or parsed.target_entities[1]
-            r1 = self.backward_chain(e1, parsed.goal_predicates, query_text=parsed.raw_question)
-            r2 = self.backward_chain(e2, parsed.goal_predicates, query_text=parsed.raw_question)
-            if r1.success and r2.success:
-                v1 = self._parse_numeric_value(r1.answers[0])
-                v2 = self._parse_numeric_value(r2.answers[0])
-                if v1 is not None and v2 is not None:
-                    diff = round(abs(v1 - v2), 4)
-                    diff_str = str(int(diff)) if diff == int(diff) else str(diff)
-                    used = r1.supporting_facts + r2.supporting_facts
-                    steps.append(
-                        ReasoningStep(
-                            step_number=1,
-                            mechanism="Calculated Difference",
-                            description=f"Computed |{v1} - {v2}| = {diff_str} from [{used[0].fact_id}] and [{used[-1].fact_id}].",
-                            fact_ids=[f.fact_id for f in used],
-                        )
-                    )
-                    return ReasoningOutcome(
-                        success=True,
-                        answers=[f"{diff_str} ({r1.answers[0]} vs {r2.answers[0]})"],
-                        supporting_facts=used,
-                        reasoning_steps=steps,
-                        origin_mode="extracted",
-                        answer_kind="calculated",
-                    )
-
-        # Case 4: Standard quantitative attribute lookup (with year filter + unit preservation)
-        if parsed.target_entities and parsed.goal_predicates:
-            bc = self.backward_chain(
-                parsed.target_entities[0], parsed.goal_predicates, query_text=parsed.raw_question
-            )
-            if bc.conflicts or not bc.success:
-                return bc
-
-            t_c = parsed.temporal_constraint or {}
-            if t_c.get("year") and len(bc.supporting_facts) > 1:
-                yr = t_c["year"]
-                filt = [f for f in bc.supporting_facts if f.valid_from == yr or yr in f.source_sentence]
-                if filt:
-                    bc.supporting_facts = filt
-                    bc.answers = self._unique_preserving_order([f.object for f in filt])
-
-            unit_suffixes = {
-                "power_kw": "kW",
-                "thrust_kn": "kN",
-                "isp_sec": "sec",
-                "lead_time_weeks": "weeks",
-                "calibration_interval_days": "days",
-                "inspection_interval_days": "days",
-            }
-            formatted_ans: List[str] = []
-            for ans_val, fact_obj in zip(bc.answers, bc.supporting_facts):
-                suf = unit_suffixes.get(fact_obj.predicate)
-                if suf and suf.lower() not in ans_val.lower():
-                    formatted_ans.append(f"{ans_val} {suf}")
-                else:
-                    formatted_ans.append(ans_val)
-            if formatted_ans:
-                bc.answers = self._unique_preserving_order(formatted_ans)
-            bc.answer_kind = "calculated" if comp == "difference" else "direct"
-            return bc
-
-        return ReasoningOutcome(
-            success=False,
-            reasoning_steps=[ReasoningStep(1, "Quantitative/Comparison Guard", "Insufficient KB facts or numeric candidates to compute answer.")],
-            answer_kind="abstention",
-        )
+        """Backward-compatible entry point delegating to canonical quantitative/comparison dispatcher."""
+        return self.reason_quantitative_and_comparison(parsed)
 
     _UNIT_TABLE: Dict[str, Tuple[str, str, float]] = {
         "gw": ("power", "kW", 1_000_000.0),
@@ -1409,7 +1250,12 @@ class SymbolicReasoningEngine:
 
         # Case 1: Tenure duration comparison (no invented cutoff date; requires explicit end date or doc 'as at <DATE>')
         if comp == "longest" and "appointed_on" in parsed.goal_predicates:
-            persons = [self.kb.resolve_entity(e) or e for e in parsed.target_entities if (self.kb.resolve_entity(e) or e)]
+            persons = [
+                self.kb.resolve_entity(e) or e
+                for e in parsed.target_entities
+                if (self.kb.resolve_entity(e) or e)
+                and not re.match(r"^\d{1,2}\s+[A-Za-z]+\s+(?:19|20)\d{2}$|^(?:19|20)\d{2}$", e.strip())
+            ]
             if not persons:
                 persons = sorted({f.subject for f in self.kb.facts.values() if f.polarity == "positive" and (f.predicate == "appointed_on" or (f.predicate == "serves_as" and f.valid_from))})
             tenure_rows: List[Tuple[int, str, str, str, List[Fact]]] = []
@@ -1418,7 +1264,7 @@ class SymbolicReasoningEngine:
                 role_facts = [f for f in self.kb.query_facts(subject=p, predicate="serves_as") if f.valid_from]
                 start_f = app_facts[0] if app_facts else (role_facts[0] if role_facts else None)
                 if start_f is None:
-                    return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Tenure Comparison Guard", f"Missing appointment date for '{p}'; abstaining.")], answer_kind="abstention")
+                    return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Tenure Comparison Guard", f"Missing appointment date for '{p}'; abstaining.")], answer_kind="abstention", reason_code="unresolved_temporal_constraint")
                 start_str = start_f.object if start_f.predicate == "appointed_on" else (start_f.valid_from or "")
                 start_ord = self._parse_date_to_ordinal(start_str)
                 end_facts = self.kb.query_facts(subject=p, predicate="retired_on") + self.kb.query_facts(subject=p, predicate="resigned_on")
@@ -1707,7 +1553,9 @@ class SymbolicReasoningEngine:
                     continue
                 seen_s.add(normalize_key(wf.subject))
                 win_facts.append(wf)
-                suf = f" {wpv[4]}" if (wpv[4] and wpv[2] == "" and wpv[4].lower() not in wf.object.lower()) else ""
+                has_obj_unit = bool(re.search(r"(l/s|%|\b(?:gw|mw|kw|w|km|meters?|cm|mm|m|weeks?|days?|sec|tonnes?|tons?|kg|lps|rpm|kn|percent)\b)", wf.object, re.I))
+                unit_lbl = wpv[2] or wpv[4]
+                suf = f" {unit_lbl}" if (unit_lbl and not has_obj_unit) else ""
                 win_labels.append(f"{wf.subject} ({wf.object}{suf})")
 
             steps.append(ReasoningStep(1, f"Unit-Normalized Global Arg{'Max' if pick_max else 'Min'}", f"Evaluated {len(scored)} candidates; winner(s): {', '.join(win_labels)}.", fact_ids=[f.fact_id for f in win_facts]))
@@ -1717,7 +1565,7 @@ class SymbolicReasoningEngine:
         if parsed.target_entities and pred_family:
             subj = self.kb.resolve_entity(parsed.target_entities[0])
             if not subj:
-                return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Entity Guard", f"Entity '{parsed.target_entities[0]}' absent from KB.")], answer_kind="abstention")
+                return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Entity Guard", f"Entity '{parsed.target_entities[0]}' absent from KB.")], answer_kind="abstention", reason_code="missing_entity")
             facts: List[Fact] = []
             if "growth_pct" in pred_family:
                 facts.extend(self.kb.query_facts(subject=subj, predicate="growth_pct"))
@@ -1732,7 +1580,7 @@ class SymbolicReasoningEngine:
                 ty = str(parsed.temporal_constraint["year"])
                 year_matched = [f for f in facts if self._fact_year_tag(f) == ty]
                 if not year_matched:
-                    return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Strict Year Filter", f"No verified '{subj}' measurement recorded for year {ty}.")], answer_kind="abstention")
+                    return ReasoningOutcome(success=False, reasoning_steps=[ReasoningStep(1, "Strict Year Filter", f"No verified '{subj}' measurement recorded for year {ty}.")], answer_kind="abstention", reason_code="unresolved_temporal_constraint")
                 facts = year_matched
             else:
                 confs = self._conflicts_for_scope([subj], non_pct)
@@ -1748,15 +1596,19 @@ class SymbolicReasoningEngine:
             formatted: List[str] = []
             for f in facts:
                 pv = self._extract_val_unit(f.object, f.predicate)
-                suf = f" {pv[4]}" if (pv and pv[4] and pv[2] == "" and pv[4].lower() not in f.object.lower()) else ""
+                has_obj_unit = bool(re.search(r"(l/s|%|\b(?:gw|mw|kw|w|km|meters?|cm|mm|m|weeks?|days?|sec|tonnes?|tons?|kg|lps|rpm|kn|percent)\b)", f.object, re.I))
+                unit_lbl = (pv[2] or pv[4]) if pv else ""
+                suf = f" {unit_lbl}" if (unit_lbl and not has_obj_unit) else ""
                 formatted.append(f"{f.object}{suf}")
             steps.append(ReasoningStep(1, "Quantitative Lookup", f"Retrieved {len(facts)} fact(s) for '{subj}': {', '.join(formatted)}.", fact_ids=[f.fact_id for f in facts]))
             return ReasoningOutcome(success=True, answers=self._unique_preserving_order(formatted), supporting_facts=facts, reasoning_steps=steps, origin_mode="extracted", answer_kind="direct")
 
+        reason_c = "missing_predicate" if not pred_family else ("unresolved_comparison_scope" if comp else "insufficient_evidence")
         return ReasoningOutcome(
             success=False,
             reasoning_steps=[ReasoningStep(1, "Quantitative/Comparison Guard", "Insufficient KB facts or numeric candidates to compute answer.")],
             answer_kind="abstention",
+            reason_code=reason_c,
         )
 
     def reason_compositional_multihop(self, parsed: ParsedQuestion) -> ReasoningOutcome:

@@ -606,6 +606,8 @@ _STATIC_EXTRA_CUES: Tuple[Tuple[str, str, int], ...] = (
     ("manages", "managed_by", 7),
     ("manage", "managed_by", 6),
     ("owns", "owned_by", 4),
+    ("location", "located_in", 8),
+    ("inspection period", "calibration_interval_days", 17),
     ("percentage change", "growth_pct", 17),
     ("percent change", "growth_pct", 14),
     ("power rating", "power_kw", 12),

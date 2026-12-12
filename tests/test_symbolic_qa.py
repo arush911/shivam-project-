@@ -1175,5 +1175,105 @@ class TestPhase51GeneralizationAndQuantitative(unittest.TestCase):
         self.assertIn("Bengaluru", ans.direct_answer)
 
 
+class TestPhase51CorrectiveReliabilityAndDispatch(unittest.TestCase):
+    """Corrective audit tests: dispatch uniqueness, abstention reasons, unit labels, and tenure date guards."""
+
+    def test_answer_generator_single_dispatch_no_overwrite(self) -> None:
+        from unittest.mock import patch
+
+        _, eng, qp, ag = TestPhase51GeneralizationAndQuantitative._build_p51_fixture()
+        parsed = qp.parse("Which equipment model has the highest power rating?")
+        with patch.object(eng, "reason_quantitative_and_comparison", wraps=eng.reason_quantitative_and_comparison) as spy_new:
+            ans = ag.answer(parsed)
+            self.assertEqual(spy_new.call_count, 1)
+        self.assertTrue(ans.answerable)
+        self.assertIn("Turbine Unit A", ans.direct_answer)
+
+        # Legacy method delegates cleanly to canonical dispatcher with identical output
+        legacy_out = eng.reason_comparison_or_quantitative(parsed)
+        self.assertEqual(legacy_out.answers, [ans.direct_answer.rstrip(".")])
+
+    def test_unit_suffix_preserved_on_bare_numeric_table_cells(self) -> None:
+        kb = KnowledgeBase()
+        kb.add_facts([
+            Fact("U1", "Impeller A", "lead_time_weeks", "18", "Impeller A | Lead Time (Weeks) -> 18", "d1", "T1", "EXT_TABLE_CELL"),
+            Fact("U2", "Liner B", "lead_time_weeks", "10", "Liner B | Lead Time (Weeks) -> 10", "d1", "T2", "EXT_TABLE_CELL"),
+            Fact("U3", "MRI X", "power_kw", "68.0", "MRI X | Power (kW) -> 68.0", "d1", "T3", "EXT_TABLE_CELL"),
+            Fact("U4", "MRI Y", "power_kw", "14.2", "MRI Y | Power (kW) -> 14.2", "d1", "T4", "EXT_TABLE_CELL"),
+        ])
+        eng = SymbolicReasoningEngine(kb)
+        qp = QuestionProcessor(kb)
+        ag = AnswerGenerator(eng)
+
+        a_weeks = ag.answer(qp.parse("Which component has the longest procurement lead time?"))
+        self.assertTrue(a_weeks.answerable)
+        self.assertIn("18 weeks", a_weeks.direct_answer)
+
+        a_kw = ag.answer(qp.parse("Which equipment model has the highest power rating?"))
+        self.assertTrue(a_kw.answerable)
+        self.assertIn("68.0 kW", a_kw.direct_answer)
+
+    def test_tenure_date_node_excluded_from_person_entities(self) -> None:
+        kb = KnowledgeBase()
+        kb.add_facts([
+            Fact("D1", "Paul Scully", "appointed_on", "30 May 2002", "Paul Scully appointed 30 May 2002 and retired 30 June 2011.", "d1", "P1", "EXT_APP"),
+            Fact("D2", "Paul Scully", "retired_on", "30 June 2011", "Paul Scully retired 30 June 2011.", "d1", "P1", "EXT_RET"),
+            Fact("D3", "Kevin McCann", "appointed_on", "23 September 2010", "Kevin McCann appointed 23 September 2010 and retired 30 June 2011.", "d1", "P2", "EXT_APP"),
+            Fact("D4", "Kevin McCann", "retired_on", "30 June 2011", "Kevin McCann retired 30 June 2011.", "d1", "P2", "EXT_RET"),
+        ])
+        eng = SymbolicReasoningEngine(kb)
+        qp = QuestionProcessor(kb)
+        ag = AnswerGenerator(eng)
+        parsed = qp.parse("Which director served the longest tenure prior to 30 June 2011 retirement: Paul Scully or Kevin McCann?")
+        self.assertNotIn("30 June 2011", parsed.target_entities)
+        ans = ag.answer(parsed)
+        self.assertTrue(ans.answerable)
+        self.assertIn("Paul Scully", ans.direct_answer)
+
+    def test_compare_ambiguity_not_hijacked_into_comparison(self) -> None:
+        _, _, qp, ag = TestPhase51GeneralizationAndQuantitative._build_p51_fixture()
+        parsed = qp.parse("Compare NorthBridge and their management.")
+        self.assertNotEqual(parsed.intent, "comparison")
+        ans = ag.answer(parsed)
+        self.assertFalse(ans.answerable)
+        self.assertEqual(ans.abstention_reason, "ambiguous_entity")
+        self.assertEqual(ans.answer_state, "ambiguous")
+
+    def test_explicit_abstention_reasons_and_answer_states(self) -> None:
+        _, _, qp, ag = TestPhase51GeneralizationAndQuantitative._build_p51_fixture()
+
+        a_empty = ag.answer(qp.parse(""))
+        self.assertEqual(a_empty.abstention_reason, "unsupported_operation")
+        self.assertEqual(a_empty.answer_state, "insufficient_evidence")
+
+        a_conf = ag.answer(qp.parse("What is the load limit of NorthBridge Tunnel?"))
+        self.assertEqual(a_conf.abstention_reason, "conflicting_evidence")
+        self.assertEqual(a_conf.answer_state, "conflicting")
+
+        a_inc = ag.answer(qp.parse("What is the total of Turbine Unit A power output and rotor speed?"))
+        self.assertEqual(a_inc.abstention_reason, "incompatible_units")
+
+        a_yr = ag.answer(qp.parse("What was the power consumption of Stepper Unit B in 2010?"))
+        self.assertEqual(a_yr.abstention_reason, "unresolved_temporal_constraint")
+
+        a_ok = ag.answer(qp.parse("What is the cleanroom class of Optics Cleanroom?"))
+        self.assertIsNone(a_ok.abstention_reason)
+        self.assertEqual(a_ok.answer_state, "fully_answerable")
+
+    def test_inspection_period_cue_and_api_schema_compat(self) -> None:
+        client = TestClient(app)
+        resp = client.post("/api/ask", json={"question": "Where is Aster University located?"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertIn("abstention_reason", body)
+        self.assertIn("answer_state", body)
+        self.assertEqual(body["answer_state"], "fully_answerable")
+
+        _, _, qp, ag = TestPhase51GeneralizationAndQuantitative._build_p51_fixture()
+        a_insp = ag.answer(qp.parse("What inspection period applies to Stepper Unit B?"))
+        self.assertTrue(a_insp.answerable)
+        self.assertIn("28 days", a_insp.direct_answer)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

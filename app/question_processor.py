@@ -521,7 +521,10 @@ class QuestionProcessor:
             "percentage_difference", "percentage_change", "greater_than", "less_than",
             "equal_to", "compare", "direct_unit_compare", "ratio", "sum",
         }:
-            kb_ents = self._find_kb_entities_in_text(q_body)
+            kb_ents = [
+                e for e in self._find_kb_entities_in_text(q_body)
+                if not re.match(r"^\d{1,2}\s+[A-Za-z]+\s+(?:19|20)\d{2}$|^(?:19|20)\d{2}$", e.strip())
+            ]
             cue_src = q_body
             for e in kb_ents:
                 cue_src = re.sub(re.escape(e), " ", cue_src, flags=re.IGNORECASE)
@@ -543,24 +546,28 @@ class QuestionProcessor:
             if cues and "uses" in cues and any(c != "uses" for c in cues):
                 cues = [c for c in cues if c != "uses"]
 
-            is_bool_cmp = comp_op in {"greater_than", "less_than", "equal_to", "direct_unit_compare"}
-            is_num_cmp = comp_op in {"difference", "percentage_difference", "percentage_change", "ratio", "sum"}
-            return ParsedQuestion(
-                raw_question=raw_question,
-                question_type="comparison",
-                intent="quantitative" if comp_op in {"sum", "ratio", "percentage_change"} else "comparison",
-                target_entities=kb_ents,
-                goal_predicates=cues,
-                requested_attribute=cues[0] if cues else None,
-                temporal_constraint=temp_c,
-                quantitative_constraint=quant_c,
-                comparison_operator=comp_op,
-                expected_answer_type="boolean" if is_bool_cmp else ("number" if is_num_cmp else ("comparison" if len(kb_ents) >= 2 else "entity")),
-                reasoning_type="comparison",
-                parser_confidence=self._compute_confidence(0.92, True, bool(cues)),
-                source_scope=source_scope,
-                matched_template=f"Comparison ({comp_op})",
-            )
+            # Do NOT hijack underspecified/ambiguous "compare X and Y" when fewer than 2 resolved entities exist without two explicit years
+            years_q = re.findall(r"\b(?:19|20)\d{2}\b", q_body)
+            is_valid_compare = not (comp_op == "compare" and len(kb_ents) < 2 and len(years_q) < 2)
+            if is_valid_compare:
+                is_bool_cmp = comp_op in {"greater_than", "less_than", "equal_to", "direct_unit_compare"}
+                is_num_cmp = comp_op in {"difference", "percentage_difference", "percentage_change", "ratio", "sum"}
+                return ParsedQuestion(
+                    raw_question=raw_question,
+                    question_type="comparison",
+                    intent="quantitative" if comp_op in {"sum", "ratio", "percentage_change"} else "comparison",
+                    target_entities=kb_ents,
+                    goal_predicates=cues,
+                    requested_attribute=cues[0] if cues else None,
+                    temporal_constraint=temp_c,
+                    quantitative_constraint=quant_c,
+                    comparison_operator=comp_op,
+                    expected_answer_type="boolean" if is_bool_cmp else ("number" if is_num_cmp else ("comparison" if len(kb_ents) >= 2 else "entity")),
+                    reasoning_type="comparison",
+                    parser_confidence=self._compute_confidence(0.92, True, bool(cues)),
+                    source_scope=source_scope,
+                    matched_template=f"Comparison ({comp_op})",
+                )
 
         # ------------------------------------------------------------------
         # 5. Negation / Prohibition queries
@@ -1203,7 +1210,7 @@ class QuestionProcessor:
             return False
         has_rel_clause = bool(
             re.search(
-                r"(?<=.{3})\s+\b(?:that|which|whose)\b|\b(?:indirectly|via|through|shares\s+its|belonging\s+to|used\s+by)\b|^where\s+(?:is|are)\s+(?:the\s+)?(?:supplier|vendor|manufacturer)\s+of\b",
+                r"(?<=.{3})\s+\b(?:that|which|whose)\b|\b(?:indirectly|via|through|shares\s+its|belonging\s+to)\b|\bused\s+(?:by|at)\b|\bfor\s+[a-z\s]+\s+located\s+in\b|^where\s+(?:is|are)\s+(?:the\s+)?(?:supplier|vendor|manufacturer)\s+of\b",
                 q_body,
                 flags=re.IGNORECASE,
             )
@@ -1232,7 +1239,7 @@ class QuestionProcessor:
         # Check ambiguous or partial KB entity reference inside general patterns (e.g. 'Who manages NorthBridge?', 'when querying CoreLab')
         if not kb_ents:
             for cand_m in re.finditer(
-                r"\b(?:querying|of|for|at|by|does|do|did|is|are|was|were|in|scanned|manages|manage|owns|own|operates|leads|supplies|manufactures|uses|supports|provides)\s+(?:the\s+)?([A-Z][A-Za-z0-9\-&.]{2,35}(?:\s+[A-Z][A-Za-z0-9\-&.]{2,35}){0,2})",
+                r"\b(?i:querying|of|for|at|by|does|do|did|is|are|was|were|in|scanned|manages|manage|owns|own|operates|leads|supplies|manufactures|uses|supports|provides|compare|between)\s+(?:the\s+)?([A-Z][A-Za-z0-9\-&.]{2,35}(?:\s+[A-Z][A-Za-z0-9\-&.]{2,35}){0,2})",
                 q_body,
             ):
                 cand_raw = cand_m.group(1).strip()

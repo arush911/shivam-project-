@@ -1,0 +1,701 @@
+{
+  "evaluation_timestamp_utc": "2026-12-12 08:00:38 UTC",
+  "phase": "Phase 5.1 Corrective Audit & Reliability Verification",
+  "baseline_tag": "phase-5.1-validation",
+  "locked_app_sha256": {
+    "app\\__init__.py": "7be91cc4ad9730991efae24543fd1a344da602ff502330c41e61be4c350492bb",
+    "app\\answer_generator.py": "8fb7913d75184a008f4e5a8f8896c48f39ff4feb2a65524081cc47f744485e7e",
+    "app\\cli.py": "8f75548a1b47c57a2377a3b15a914d5f50c8e744510d66454189cc4fcd577dbf",
+    "app\\evaluation.py": "55b7ab7e098b990ee7b9da71460ffb3905a65b1c5bbbcd8d3ca44e21a0f70efd",
+    "app\\extractor.py": "f63059faf9fdbabd1f741728777680968683907f7e5476b1a7968adf87df4486",
+    "app\\ingestion.py": "ae0f4a6a24b9f521c60bbc1aa867878987fcbd58554face5e38cc59aa6d0a723",
+    "app\\knowledge_base.py": "7afa302a057e2705318ac89fe96ba3abdf2e32175628357622c908ef805dec61",
+    "app\\main.py": "7c47d2b42083347acfa2df62064db2fb6343550726be90617c350adb9740f4bd",
+    "app\\models.py": "b6bb824454a29aae33b46220555748a5724cc753fadfff0e0cfc7eeca881a69b",
+    "app\\ocr_extractor.py": "304fd90c7b753f0a09221b4870734ed388f130b2eb5bc0cb30001b1066f2e41a",
+    "app\\pipeline.py": "af8bdd3ddbf983b65c2e26c44b939d13782cfb7fd31f10bdefbdbc737788b256",
+    "app\\predicate_registry.py": "273733ed59dd9b53298bf9ab4e960efb1fe2b6949c907289723c05df9d6e7ee4",
+    "app\\question_processor.py": "d20e7c720b991cae9cdcb1ae7b0f18f927aeab79015cb43d0397f998d710dd49",
+    "app\\reasoning.py": "9337d308d2bd22a40db9337c517c60ff0ad6e1a0934ec8dc63a4ed8fdb41a572",
+    "app\\visual_document_classifier.py": "d20fff72d62e8751307aaa3bc9b126eb4ebee0ec5d39d1c421f832e4acf460d3"
+  },
+  "reproducibility": {
+    "capability_122_two_run_exact_match": true,
+    "capability_122_latency_run1_ms": {
+      "mean": 1.0254,
+      "median": 0.9685,
+      "p95": 1.9583
+    },
+    "capability_122_latency_run2_ms": {
+      "mean": 1.1615,
+      "median": 1.014,
+      "p95": 2.04
+    },
+    "dev_360_scoped_two_run_exact_match": true,
+    "dev_360_latency_run1_ms": {
+      "mean": 3.2188,
+      "median": 1.0644,
+      "p95": 14.2603
+    },
+    "dev_360_latency_run2_ms": {
+      "mean": 2.287,
+      "median": 0.9358,
+      "p95": 10.7809
+    }
+  },
+  "phase1_fixed_20": {
+    "total_questions": 20,
+    "correct_answers": 20,
+    "incorrect_answers": 0,
+    "overall_accuracy": 1.0,
+    "answerable_questions": 15,
+    "answerable_accuracy": 1.0,
+    "unsupported_or_ambiguous_questions": 5,
+    "abstention_accuracy": 1.0,
+    "multihop_questions": 3,
+    "multihop_accuracy": 1.0,
+    "evidence_validity": 1.0,
+    "extraction_tp": 22,
+    "extraction_fp": 0,
+    "extraction_fn": 0,
+    "extraction_precision": 1.0,
+    "extraction_recall": 1.0,
+    "extraction_f1": 1.0,
+    "qa_precision": 1.0,
+    "qa_recall": 1.0,
+    "qa_f1": 1.0
+  },
+  "phase5_capability_23": {
+    "total_cases": 23,
+    "capability_qa_accuracy": {
+      "correct": 22,
+      "total": 23,
+      "rate": 0.9565
+    },
+    "unsupported_answers": 0,
+    "non_passing_cases": [
+      {
+        "id": "CAP-14",
+        "category": "temporal",
+        "intent_predicted": "comparison",
+        "intent_expected": "comparison",
+        "status": "Abstained (Insufficient Evidence)",
+        "qa_passed": false
+      }
+    ]
+  },
+  "phase5_1_regression_suite_122": {
+    "total_cases": 122,
+    "correct": 122,
+    "qa_accuracy": 1.0,
+    "intent_accuracy": {
+      "correct": 109,
+      "total": 122,
+      "rate": 0.8934
+    },
+    "entity_identification_accuracy": {
+      "correct": 108,
+      "total": 108,
+      "rate": 1.0
+    },
+    "predicate_identification_accuracy": {
+      "correct": 106,
+      "total": 106,
+      "rate": 1.0
+    },
+    "evidence_grounded_answer_rate": {
+      "grounded": 82,
+      "answerable_responses": 82,
+      "rate": 1.0
+    },
+    "unsupported_answers": {
+      "count": 0,
+      "total": 122,
+      "rate": 0.0
+    },
+    "abstention_metrics": {
+      "tp": 40,
+      "fp": 0,
+      "fn": 0,
+      "tn": 82,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0,
+      "f1": 1.0,
+      "legacy_p5_swapped_precision": 1.0,
+      "legacy_p5_swapped_recall": 1.0
+    },
+    "latency_ms": {
+      "mean": 1.0254,
+      "median": 0.9685,
+      "p95": 1.9583
+    },
+    "category_breakdown": {
+      "comparison": {
+        "correct": 22,
+        "total": 22,
+        "accuracy": 1.0
+      },
+      "conflict_ambiguity": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "missing_insufficient": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "multi_hop": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "negation_polarity": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "quantitative": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "single_hop": {
+        "correct": 16,
+        "total": 16,
+        "accuracy": 1.0
+      },
+      "temporal": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "dev_corpus_360": {
+    "scoped": {
+      "total_questions": 360,
+      "correct_answers": 297,
+      "qa_accuracy": 0.825,
+      "exact_match_count": 176,
+      "exact_match_accuracy": 0.4889,
+      "canonical_comparison_accuracy": {
+        "correct": 9,
+        "total": 10,
+        "rate": 0.9
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 9,
+        "total": 12,
+        "rate": 0.75
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 9,
+        "total": 10,
+        "rate": 0.9
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 247,
+        "answerable_responses": 247,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 50,
+        "fn": 0,
+        "tn": 247,
+        "precision": 0.5575,
+        "recall": 1.0,
+        "specificity": 0.8316,
+        "f1": 0.7159,
+        "coverage": 0.6861,
+        "covered_questions": 247,
+        "covered_correct": 234,
+        "covered_accuracy": 0.9474
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 14,
+        "conflicting_evidence": 11,
+        "incomplete_reasoning_path": 6,
+        "insufficient_evidence": 22,
+        "missing_entity": 31,
+        "missing_predicate": 21,
+        "unresolved_temporal_constraint": 1,
+        "unsupported_operation": 7
+      },
+      "answer_state_distribution": {
+        "ambiguous": 14,
+        "conflicting": 11,
+        "fully_answerable": 247,
+        "insufficient_evidence": 88
+      },
+      "latency_ms": {
+        "mean": 3.2188,
+        "median": 1.0644,
+        "p95": 14.2603
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 11,
+          "total": 11,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 8,
+          "total": 19,
+          "accuracy": 0.4211
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 24,
+          "total": 33,
+          "accuracy": 0.7273
+        },
+        "scanned": {
+          "correct": 10,
+          "total": 20,
+          "accuracy": 0.5
+        },
+        "single_hop": {
+          "correct": 97,
+          "total": 113,
+          "accuracy": 0.8584
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 32,
+          "total": 36,
+          "accuracy": 0.8889
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      },
+      "failures_count": 63,
+      "failures_reason_summary": {
+        "missing_predicate": 12,
+        "missing_entity": 15,
+        "insufficient_evidence": 11,
+        "null": 13,
+        "unsupported_operation": 5,
+        "incomplete_reasoning_path": 6,
+        "conflicting_evidence": 1
+      }
+    },
+    "global": {
+      "total_questions": 360,
+      "correct_answers": 292,
+      "qa_accuracy": 0.8111,
+      "exact_match_count": 170,
+      "exact_match_accuracy": 0.4722,
+      "canonical_comparison_accuracy": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 8,
+        "total": 12,
+        "rate": 0.6667
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 8,
+        "total": 10,
+        "rate": 0.8
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 242,
+        "answerable_responses": 242,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 360,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 63,
+        "fp": 55,
+        "fn": 0,
+        "tn": 242,
+        "precision": 0.5339,
+        "recall": 1.0,
+        "specificity": 0.8148,
+        "f1": 0.6961,
+        "coverage": 0.6722,
+        "covered_questions": 242,
+        "covered_correct": 229,
+        "covered_accuracy": 0.9463
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 15,
+        "conflicting_evidence": 18,
+        "incomplete_reasoning_path": 4,
+        "insufficient_evidence": 20,
+        "missing_entity": 31,
+        "missing_predicate": 21,
+        "unresolved_temporal_constraint": 2,
+        "unsupported_operation": 7
+      },
+      "answer_state_distribution": {
+        "ambiguous": 15,
+        "conflicting": 18,
+        "fully_answerable": 242,
+        "insufficient_evidence": 85
+      },
+      "latency_ms": {
+        "mean": 13.5538,
+        "median": 8.4547,
+        "p95": 33.7805
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 11,
+          "total": 11,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 18,
+          "total": 18,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 8,
+          "total": 19,
+          "accuracy": 0.4211
+        },
+        "multi_hop": {
+          "correct": 22,
+          "total": 35,
+          "accuracy": 0.6286
+        },
+        "quantitative": {
+          "correct": 22,
+          "total": 33,
+          "accuracy": 0.6667
+        },
+        "scanned": {
+          "correct": 12,
+          "total": 20,
+          "accuracy": 0.6
+        },
+        "single_hop": {
+          "correct": 94,
+          "total": 113,
+          "accuracy": 0.8319
+        },
+        "table": {
+          "correct": 41,
+          "total": 41,
+          "accuracy": 1.0
+        },
+        "temporal": {
+          "correct": 30,
+          "total": 36,
+          "accuracy": 0.8333
+        },
+        "unanswerable": {
+          "correct": 17,
+          "total": 17,
+          "accuracy": 1.0
+        }
+      },
+      "failures_count": 68,
+      "failures_reason_summary": {
+        "conflicting_evidence": 8,
+        "missing_predicate": 12,
+        "missing_entity": 15,
+        "insufficient_evidence": 9,
+        "null": 13,
+        "unsupported_operation": 5,
+        "incomplete_reasoning_path": 4,
+        "ambiguous_entity": 1,
+        "unresolved_temporal_constraint": 1
+      }
+    }
+  },
+  "frozen_test_240_historical_reconciled_aggregate_only": {
+    "disclosure": "Reprocessed strictly post-lock for aggregate denominator and scoping reconciliation; not a fresh blind benchmark and not used for rule tuning.",
+    "scoped": {
+      "total_questions": 240,
+      "correct_answers": 152,
+      "qa_accuracy": 0.6333,
+      "exact_match_count": 90,
+      "exact_match_accuracy": 0.375,
+      "canonical_comparison_accuracy": {
+        "correct": 3,
+        "total": 10,
+        "rate": 0.3
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 130,
+        "answerable_responses": 130,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 77,
+        "fn": 0,
+        "tn": 130,
+        "precision": 0.3,
+        "recall": 1.0,
+        "specificity": 0.628,
+        "f1": 0.4615,
+        "coverage": 0.5417,
+        "covered_questions": 130,
+        "covered_correct": 119,
+        "covered_accuracy": 0.9154
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 5,
+        "conflicting_evidence": 6,
+        "incomplete_reasoning_path": 7,
+        "insufficient_evidence": 17,
+        "missing_entity": 21,
+        "missing_predicate": 31,
+        "unresolved_comparison_scope": 5,
+        "unresolved_temporal_constraint": 2,
+        "unsupported_operation": 16
+      },
+      "answer_state_distribution": {
+        "ambiguous": 5,
+        "conflicting": 6,
+        "fully_answerable": 130,
+        "insufficient_evidence": 99
+      },
+      "latency_ms": {
+        "mean": 6.4711,
+        "median": 4.6753,
+        "p95": 18.9112
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 15,
+          "total": 21,
+          "accuracy": 0.7143
+        },
+        "quantitative": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 9,
+          "total": 14,
+          "accuracy": 0.6429
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    },
+    "global": {
+      "total_questions": 240,
+      "correct_answers": 147,
+      "qa_accuracy": 0.6125,
+      "exact_match_count": 80,
+      "exact_match_accuracy": 0.3333,
+      "canonical_comparison_accuracy": {
+        "correct": 3,
+        "total": 10,
+        "rate": 0.3
+      },
+      "legacy_or_union_comparison_accuracy": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "predicted_intent_comparison_count": {
+        "correct": 5,
+        "total": 12,
+        "rate": 0.4167
+      },
+      "evidence_grounded_answer_rate": {
+        "grounded": 125,
+        "answerable_responses": 125,
+        "rate": 1.0
+      },
+      "unsupported_answer_rate": {
+        "unsupported": 0,
+        "total": 240,
+        "rate": 0.0
+      },
+      "abstention_metrics": {
+        "tp": 33,
+        "fp": 82,
+        "fn": 0,
+        "tn": 125,
+        "precision": 0.287,
+        "recall": 1.0,
+        "specificity": 0.6039,
+        "f1": 0.4459,
+        "coverage": 0.5208,
+        "covered_questions": 125,
+        "covered_correct": 114,
+        "covered_accuracy": 0.912
+      },
+      "abstention_reason_distribution": {
+        "ambiguous_entity": 5,
+        "conflicting_evidence": 11,
+        "incomplete_reasoning_path": 7,
+        "insufficient_evidence": 17,
+        "missing_entity": 20,
+        "missing_predicate": 30,
+        "unresolved_comparison_scope": 5,
+        "unresolved_temporal_constraint": 4,
+        "unsupported_operation": 16
+      },
+      "answer_state_distribution": {
+        "ambiguous": 5,
+        "conflicting": 11,
+        "fully_answerable": 125,
+        "insufficient_evidence": 99
+      },
+      "latency_ms": {
+        "mean": 6.6652,
+        "median": 6.8896,
+        "p95": 12.3402
+      },
+      "category_breakdown": {
+        "ambiguity": {
+          "correct": 9,
+          "total": 9,
+          "accuracy": 1.0
+        },
+        "conflict": {
+          "correct": 6,
+          "total": 6,
+          "accuracy": 1.0
+        },
+        "missing_info": {
+          "correct": 10,
+          "total": 10,
+          "accuracy": 1.0
+        },
+        "multi_doc": {
+          "correct": 7,
+          "total": 19,
+          "accuracy": 0.3684
+        },
+        "multi_hop": {
+          "correct": 14,
+          "total": 21,
+          "accuracy": 0.6667
+        },
+        "quantitative": {
+          "correct": 5,
+          "total": 19,
+          "accuracy": 0.2632
+        },
+        "scanned": {
+          "correct": 8,
+          "total": 18,
+          "accuracy": 0.4444
+        },
+        "single_hop": {
+          "correct": 54,
+          "total": 76,
+          "accuracy": 0.7105
+        },
+        "table": {
+          "correct": 19,
+          "total": 40,
+          "accuracy": 0.475
+        },
+        "temporal": {
+          "correct": 7,
+          "total": 14,
+          "accuracy": 0.5
+        },
+        "unanswerable": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      }
+    }
+  }
+}
