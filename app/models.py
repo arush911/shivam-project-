@@ -8,6 +8,15 @@ from typing import Any, Dict, List, Literal, Optional
 
 FactType = Literal["extracted", "inferred"]
 Polarity = Literal["positive", "negative"]
+CandidateOutcome = Literal[
+    "ACCEPTED",
+    "REJECTED_NO_PATTERN",
+    "REJECTED_BOUNDARY",
+    "REJECTED_AMBIGUOUS",
+    "REJECTED_LOW_CONFIDENCE",
+    "REJECTED_INVALID_STRUCTURE",
+    "OTHER_EXPLICIT_REASON",
+]
 AnswerStatus = Literal[
     "Directly supported",
     "Inferred",
@@ -178,6 +187,32 @@ class ReasoningStep:
     description: str
     rule_id: Optional[str] = None
     fact_ids: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class CandidateClause:
+    """Explicit deterministic representation of a candidate clause during Phase 6.1 extraction."""
+
+    clause_id: str
+    original_sentence: str
+    normalized_sentence: str
+    candidate_clause: str
+    start_offset: int
+    end_offset: int
+    clause_type: str = "main"  # main | subordinate | coordinated | relative | framing | independent
+    parent_clause_id: Optional[str] = None
+    coordination_relationship: Optional[str] = None
+    candidate_subject: Optional[str] = None
+    candidate_predicate: Optional[str] = None
+    candidate_object: Optional[str] = None
+    normalization_operations: List[str] = field(default_factory=list)
+    framing_qualifiers: List[str] = field(default_factory=list)
+    outcome: CandidateOutcome = "REJECTED_NO_PATTERN"
+    rejection_reason: Optional[str] = None
+    rule_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

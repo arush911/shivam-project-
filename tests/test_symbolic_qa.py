@@ -1275,5 +1275,214 @@ class TestPhase51CorrectiveReliabilityAndDispatch(unittest.TestCase):
         self.assertIn("28 days", a_insp.direct_answer)
 
 
+class TestPhase61ClauseUnderstanding(unittest.TestCase):
+    """Phase 6.1 targeted tests covering all 20 sentence/clause/coordination/boundary/observability cases."""
+
+    @staticmethod
+    def _seg(text: str, seg_id: str = "s1", doc_id: str = "doc_p61.txt", ocr: bool = False, ocr_conf: float | None = None):
+        from app.models import DocumentSegment
+
+        return DocumentSegment(
+            segment_id=seg_id,
+            doc_id=doc_id,
+            text=text,
+            page_number=1,
+            paragraph_number=1,
+            sentence_index=1,
+            ocr_extracted=ocr,
+            ocr_confidence=ocr_conf,
+            low_confidence_ocr=bool(ocr and ocr_conf is not None and ocr_conf < 0.55),
+        )
+
+    def test_01_simple_declarative_sentence(self) -> None:
+        ext = RuleBasedExtractor()
+        facts = ext.extract_from_segment(self._seg("Aster University is located in Bengaluru."))
+        self.assertEqual(len(facts), 1)
+        self.assertEqual((facts[0].subject, facts[0].predicate, facts[0].object), ("Aster University", "located_in", "Bengaluru"))
+        self.assertEqual(ext.candidate_diagnostics[0].outcome, "ACCEPTED")
+
+    def test_02_subordinate_clause(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Although Vision Lab uses Old Sensor, Robotics Lab uses New Sensor."
+        facts = ext.extract_from_segment(self._seg(sent))
+        triples = {(f.subject, f.predicate, f.object) for f in facts}
+        self.assertIn(("Vision Lab", "uses", "Old Sensor"), triples)
+        self.assertIn(("Robotics Lab", "uses", "New Sensor"), triples)
+        self.assertTrue(all(f.source_sentence == sent for f in facts))
+
+    def test_03_introductory_framing_clause(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "According to the 2024 audit registry, MedCore Clinical Network uses HL7 FHIR Gateway."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertEqual(len(facts), 1)
+        self.assertEqual((facts[0].subject, facts[0].predicate, facts[0].object), ("MedCore Clinical Network", "uses", "HL7 FHIR Gateway"))
+        self.assertEqual(facts[0].source_sentence, sent)
+        self.assertTrue(any("2024 audit registry" in q for q in ext.candidate_diagnostics[0].framing_qualifiers))
+
+    def test_04_multiple_coordinated_predicates(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Orion Lab uses Optical Sensors and supplies Cryogenic Controllers."
+        facts = ext.extract_from_segment(self._seg(sent))
+        triples = {(f.subject, f.predicate, f.object) for f in facts}
+        self.assertEqual(triples, {("Orion Lab", "uses", "Optical Sensors"), ("Orion Lab", "provides", "Cryogenic Controllers")})
+        self.assertTrue(all(c.coordination_relationship == "shared_subject" for c in ext.candidate_diagnostics))
+
+    def test_05_shared_subject_with_different_objects(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Orion Lab provides Vibration Testing and offers Acoustic Calibration."
+        facts = ext.extract_from_segment(self._seg(sent))
+        objs = {f.object for f in facts}
+        self.assertEqual(objs, {"Vibration Testing", "Acoustic Calibration"})
+
+    def test_06_shared_predicate_with_coordinated_objects_and_protected_compound(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Lot 3 covers Asset and Liabilities Management, Liquidity Risk including ILAAP, and Repos."
+        facts = ext.extract_from_segment(self._seg(sent))
+        objs = [f.object for f in facts]
+        self.assertEqual(objs, ["Asset and Liabilities Management", "Liquidity Risk including ILAAP", "Repos"])
+
+    def test_07_relative_clause_trimming_and_qualifier_preservation(self) -> None:
+        ext = RuleBasedExtractor()
+        non_ess = "Orion Lab uses Laser Tracker, which was discussed earlier."
+        f_trim = ext.extract_from_segment(self._seg(non_ess, seg_id="s_trim"))
+        self.assertEqual(f_trim[0].object, "Laser Tracker")
+
+        prot = "Orion Lab uses Cryo Rig, which operates at 45 kW."
+        f_prot = ext.extract_from_segment(self._seg(prot, seg_id="s_prot"))
+        self.assertIn("45 kW", f_prot[0].object)
+
+    def test_08_long_valid_object_phrase_not_rejected_at_15_words(self) -> None:
+        ext = RuleBasedExtractor()
+        long_sent = (
+            "Lot 9 provides Comprehensive Enterprise Treasury Risk Analytics Governance Controls "
+            "Framework Training Services with Multi-Currency Portfolio Calibration Modules for Global Banks."
+        )
+        facts = ext.extract_from_segment(self._seg(long_sent))
+        self.assertEqual(len(facts), 1)
+        self.assertGreater(len(facts[0].object.split()), 15)
+
+    def test_09_multiple_independent_clauses(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "CoreLab Alpha uses Tandem Mass Spectrometer; CoreLab Beta uses X-Ray Diffractometer."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertEqual(
+            {(f.subject, f.object) for f in facts},
+            {("CoreLab Alpha", "Tandem Mass Spectrometer"), ("CoreLab Beta", "X-Ray Diffractometer")},
+        )
+
+    def test_10_multiple_clauses_with_different_subjects(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Orion Diagnostics uses Mass Spectrometer, and Nova Compliance supports Audit Verification."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertEqual(
+            {(f.subject, f.predicate, f.object) for f in facts},
+            {
+                ("Orion Diagnostics", "uses", "Mass Spectrometer"),
+                ("Nova Compliance", "supports", "Audit Verification"),
+            },
+        )
+
+    def test_11_nested_subordinate_clause(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Because Cooling Unit, which monitors temperatures, uses Coolant, Pump Alpha supports Cooling Unit."
+        facts = ext.extract_from_segment(self._seg(sent))
+        triples = {(f.subject, f.predicate, f.object) for f in facts}
+        self.assertIn(("Pump Alpha", "supports", "Cooling Unit"), triples)
+        self.assertIn(("Cooling Unit", "uses", "Coolant"), triples)
+
+    def test_12_clause_containing_date(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "On 15 May 2021, Aster University was founded in Bengaluru."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertEqual(len(facts), 1)
+        self.assertEqual(facts[0].object, "Bengaluru")
+        self.assertIn("On 15 May 2021", ext.candidate_diagnostics[0].framing_qualifiers)
+        self.assertEqual(facts[0].source_sentence, sent)
+
+    def test_13_clause_containing_quantitative_value(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Although Legacy Portal used Batch Jobs, MedCore Clinical Network maintains an uptime SLA of 99.4%."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertTrue(any(f.predicate == "uptime_sla" and f.object == "99.4%" for f in facts))
+
+    def test_14_clause_containing_negated_statement(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Cryogenic Valve Testbed does not use Optical Lasers, although Hall Thruster Chamber uses Xenon Feed."
+        facts = ext.extract_from_segment(self._seg(sent))
+        neg = [f for f in facts if f.subject == "Cryogenic Valve Testbed"]
+        pos = [f for f in facts if f.subject == "Hall Thruster Chamber"]
+        self.assertEqual(len(neg), 1)
+        self.assertEqual(neg[0].polarity, "negative")
+        self.assertEqual(neg[0].object, "Optical Lasers")
+        self.assertEqual(len(pos), 1)
+        self.assertEqual(pos[0].polarity, "positive")
+
+    def test_15_clause_containing_condition_is_guarded(self) -> None:
+        ext = RuleBasedExtractor()
+        for cond_sent in [
+            "Unless safety interlocks are verified, Valve Assembly uses Emergency Bypass.",
+            "If chamber pressure rises, Pump Rig supports Venting Protocol.",
+        ]:
+            facts = ext.extract_from_segment(self._seg(cond_sent))
+            self.assertEqual(facts, [])
+            self.assertEqual(ext.candidate_diagnostics[-1].outcome, "REJECTED_INVALID_STRUCTURE")
+            self.assertEqual(ext.candidate_diagnostics[-1].rejection_reason, "conditional_clause_not_asserted_unconditionally")
+
+    def test_16_sentence_with_no_proposition_explicit_diagnostic(self) -> None:
+        ext = RuleBasedExtractor()
+        facts = ext.extract_from_segment(self._seg("Engineers inspected the facility schematics carefully."))
+        self.assertEqual(facts, [])
+        self.assertEqual(ext.candidate_diagnostics[0].outcome, "REJECTED_NO_PATTERN")
+        self.assertEqual(ext.get_candidate_diagnostics_summary()["silent_drop_count"], 0)
+
+    def test_17_ambiguous_pronoun_clause(self) -> None:
+        ext = RuleBasedExtractor()
+        facts = ext.extract_from_segment(self._seg("It uses High-Speed Optical Cameras."))
+        self.assertEqual(facts, [])
+        self.assertEqual(ext.candidate_diagnostics[0].outcome, "REJECTED_AMBIGUOUS")
+
+    def test_18_ocr_corrupted_and_low_conf_clause(self) -> None:
+        from app.models import DocumentIngestionResult
+
+        ext = RuleBasedExtractor(min_ocr_confidence=0.55)
+        seg_noise = self._seg("•| MedCore Clinical Network is located in Bengaluru,,", seg_id="s_noise", ocr=True, ocr_conf=0.91)
+        seg_low = self._seg("Optical Lab uses Broken Sensor.", seg_id="s_low", ocr=True, ocr_conf=0.41)
+        ing = DocumentIngestionResult(
+            doc_id="scan_p61.png",
+            filename="scan_p61.png",
+            file_type=".png",
+            success=True,
+            segments=[seg_noise, seg_low],
+        )
+        facts = ext.extract_from_ingestion(ing)
+        self.assertEqual(len(facts), 1)
+        self.assertEqual(facts[0].object, "Bengaluru")
+        outcomes = {c.outcome for c in ext.candidate_diagnostics}
+        self.assertEqual(outcomes, {"ACCEPTED", "REJECTED_LOW_CONFIDENCE"})
+
+    def test_19_clause_with_punctuation_errors_and_unbalanced_delimiters(self) -> None:
+        ext = RuleBasedExtractor()
+        f_ok = ext.extract_from_segment(self._seg("Aster University   is located in   Bengaluru .,"))
+        self.assertEqual(len(f_ok), 1)
+        self.assertEqual(f_ok[0].object, "Bengaluru")
+
+        f_bad = ext.extract_from_segment(self._seg("Aster University uses (Unclosed Sensor Array"))
+        self.assertEqual(f_bad, [])
+        self.assertEqual(ext.candidate_diagnostics[-1].outcome, "REJECTED_BOUNDARY")
+        self.assertEqual(ext.candidate_diagnostics[-1].rejection_reason, "unbalanced_delimiters")
+
+    def test_20_multiple_clauses_with_distinct_evidence_offsets(self) -> None:
+        ext = RuleBasedExtractor()
+        sent = "Lab Alpha uses Sensor X; Lab Beta uses Sensor Y."
+        facts = ext.extract_from_segment(self._seg(sent))
+        self.assertEqual(len(facts), 2)
+        c1, c2 = ext.candidate_diagnostics[0], ext.candidate_diagnostics[1]
+        self.assertLess(c1.start_offset, c1.end_offset)
+        self.assertLessEqual(c1.end_offset, c2.start_offset)
+        self.assertIn("Lab Alpha", c1.normalized_sentence[c1.start_offset : c1.end_offset])
+        self.assertIn("Lab Beta", c2.normalized_sentence[c2.start_offset : c2.end_offset])
+        self.assertTrue(all(f.source_sentence == sent for f in facts))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
