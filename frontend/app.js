@@ -15,7 +15,79 @@ const appState = {
   documents: [],
   systemLoaded: false,
   evalLoaded: false,
+  isUploading: false,
+  isQuerying: false,
+  isEvaluating: false,
 };
+
+async function safeFetchJson(url, options = {}) {
+  const { timeoutMs = 45000, ...fetchOpts } = options;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let timerId = null;
+  if (controller && timeoutMs > 0) {
+    timerId = setTimeout(() => controller.abort(), timeoutMs);
+  }
+  try {
+    const res = await fetch(url, {
+      cache: "no-store",
+      ...fetchOpts,
+      signal: controller ? controller.signal : fetchOpts.signal,
+    });
+    const rawText = await res.text();
+    let data = null;
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch (_) {
+        data = null;
+      }
+    }
+    const errMsg =
+      (data && (data.error || data.detail)) ||
+      (!res.ok ? (rawText && rawText.length < 300 ? rawText.trim() : `HTTP ${res.status} ${res.statusText}`) : null);
+    return { ok: res.ok, status: res.status, data, error: errMsg || "Unknown error" };
+  } catch (err) {
+    const isAbort = err && err.name === "AbortError";
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      error: isAbort
+        ? `Request timed out after ${Math.round(timeoutMs / 1000)}s.`
+        : err?.message || "Network request failed.",
+    };
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
+}
+
+function syncCrossPageNotices(source) {
+  if (source === "documents") {
+    const ovNotice = document.getElementById("ovActionNotice");
+    if (ovNotice) {
+      ovNotice.classList.add("hidden");
+      ovNotice.textContent = "";
+    }
+  } else if (source === "overview") {
+    const docNotice = document.getElementById("docUploadNotice");
+    if (docNotice) {
+      docNotice.classList.add("hidden");
+      docNotice.textContent = "";
+    }
+  }
+}
+
+function renderAskError(title, detail) {
+  document.getElementById("askResultPanel").classList.remove("hidden");
+  document.getElementById("askAnswerText").textContent = detail;
+  document.getElementById("askOriginMeta").textContent = `State: request_error | Reason: ${title}`;
+  const tag = document.getElementById("askStatusTag");
+  tag.outerHTML = `<span id="askStatusTag" class="tag tag-err">${esc(title)}</span>`;
+  document.getElementById("askEvidenceList").innerHTML = `<div class="notice notice-err">${esc(detail)}</div>`;
+  document.getElementById("askSourceList").innerHTML = `<li class="muted">No source citations available.</li>`;
+  document.getElementById("askTraceCount").textContent = "0";
+  document.getElementById("askTraceList").innerHTML = `<li class="muted">${esc(detail)}</li>`;
+}
 
 function esc(val) {
   return String(val ?? "")
@@ -57,29 +129,38 @@ function navigateTo(page) {
   document.getElementById("topbarPageDesc").textContent = desc;
 
   if (page === "kb") {
-    loadKB();
-    loadGraph();
+    loadKB().catch(() => {});
+    loadGraph().catch(() => {});
   } else if (page === "documents") {
-    loadDocuments();
+    loadDocuments().catch(() => {});
   } else if (page === "reasoning") {
-    loadReasoningExplorer();
+    loadReasoningExplorer().catch(() => {});
   } else if (page === "visual") {
-    loadVisualStatus();
+    loadVisualStatus().catch(() => {});
   } else if (page === "evaluation" && !appState.evalLoaded) {
-    loadExperimentBOnly();
+    loadExperimentBOnly().catch(() => {});
   } else if (page === "system" && !appState.systemLoaded) {
-    loadSystemInfo();
+    loadSystemInfo().catch(() => {});
   }
 }
 
 async function refreshCore() {
-  await Promise.all([loadOverview(), loadDocuments(), loadKB()]);
+  await Promise.all([loadOverview(), loadDocuments()]);
+  await loadKB();
 }
 
 // 1. OVERVIEW
 async function loadOverview() {
-  const res = await fetch("/api/overview");
-  const d = await res.json();
+  const { ok, data: d, error } = await safeFetchJson("/api/overview");
+  if (!ok || !d) {
+    const notice = document.getElementById("ovActionNotice");
+    if (notice && !notice.classList.contains("notice-err")) {
+      notice.className = "notice notice-err mb-sm";
+      notice.textContent = `Unable to refresh overview telemetry: ${error}`;
+      notice.classList.remove("hidden");
+    }
+    return;
+  }
 
   document.getElementById("ovDocs").textContent = d.ingested_documents;
   document.getElementById("ovDocsSub").textContent = `${d.total_document_records} total record(s)`;
@@ -112,7 +193,10 @@ async function loadSample(variant) {
     document.getElementById("ovLoadConflict"),
   ];
   const notice = document.getElementById("ovActionNotice");
-  btns.forEach((b) => (b.disabled = true));
+  btns.forEach((b) => {
+    b.disabled = true;
+    b.setAttribute("aria-busy", "true");
+  });
   notice.className = "notice notice-warn mb-sm";
   notice.textContent =
     variant === "scanned"
@@ -120,22 +204,29 @@ async function loadSample(variant) {
       : "Ingesting sample document and executing symbolic forward chaining...";
   notice.classList.remove("hidden");
   try {
-    const res = await fetch("/api/load-sample", {
+    const { ok, data, error } = await safeFetchJson("/api/load-sample", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ variant, append: false }),
+      timeoutMs: 180000,
     });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      notice.className = "notice notice-ok mb-sm";
+    if (ok && data && data.success) {
+      notice.className = data.extracted_count > 0 ? "notice notice-ok mb-sm" : "notice notice-warn mb-sm";
       notice.textContent = `Loaded '${data.ingestion.filename}': ${data.extracted_count} extracted facts, ${data.inferred_count} inferred facts (${data.processing_ms} ms).`;
+      syncCrossPageNotices("overview");
     } else {
       notice.className = "notice notice-err mb-sm";
-      notice.textContent = `Failed to load sample: ${data.error || "Unknown error"}`;
+      notice.textContent = `Failed to load sample: ${error}`;
     }
     await refreshCore();
+  } catch (err) {
+    notice.className = "notice notice-err mb-sm";
+    notice.textContent = `Failed to load sample: ${err?.message || "Unexpected error"}`;
   } finally {
-    btns.forEach((b) => (b.disabled = false));
+    btns.forEach((b) => {
+      b.disabled = false;
+      b.removeAttribute("aria-busy");
+    });
   }
 }
 
@@ -145,19 +236,35 @@ document.getElementById("ovLoadConflict").addEventListener("click", () => loadSa
 
 // 2. DOCUMENTS
 async function loadDocuments() {
-  const res = await fetch("/api/documents");
-  const data = await res.json();
+  const { ok, data, error } = await safeFetchJson("/api/documents");
+  if (!ok || !data) {
+    const notice = document.getElementById("docUploadNotice");
+    if (notice) {
+      notice.className = "notice notice-err";
+      notice.textContent = `Failed to load document registry: ${error}`;
+      notice.classList.remove("hidden");
+    }
+    return;
+  }
   appState.documents = data.documents || [];
   document.getElementById("docCountLabel").textContent = `${data.count} document(s)`;
 
+  const kbDocSel = document.getElementById("kbFilterDoc");
+  const askDocSel = document.getElementById("askDocScope");
+  const prevKbDoc = kbDocSel.value || "all";
+  const prevAskDoc = askDocSel.value || "all";
+
   // Populate document selectors in KB & Ask Questions
+  const ingestedDocs = appState.documents.filter((d) => d.status === "ingested");
+  const validIds = new Set(ingestedDocs.map((d) => d.doc_id));
   const docOptions = `<option value="all">All Ingested Documents</option>` +
-    appState.documents
-      .filter((d) => d.status === "ingested")
+    ingestedDocs
       .map((d) => `<option value="${esc(d.doc_id)}">${esc(d.filename)} (${d.extracted_facts} facts)</option>`)
       .join("");
-  document.getElementById("kbFilterDoc").innerHTML = docOptions;
-  document.getElementById("askDocScope").innerHTML = docOptions;
+  kbDocSel.innerHTML = docOptions;
+  askDocSel.innerHTML = docOptions;
+  kbDocSel.value = validIds.has(prevKbDoc) ? prevKbDoc : "all";
+  askDocSel.value = validIds.has(prevAskDoc) ? prevAskDoc : "all";
 
   const body = document.getElementById("docRegistryBody");
   if (!appState.documents.length) {
@@ -193,33 +300,65 @@ document.getElementById("docRegistryBody").addEventListener("click", async (e) =
   const insp = e.target.closest(".doc-inspect-btn");
   if (insp) {
     const id = insp.dataset.id;
-    const res = await fetch(`/api/documents/${encodeURIComponent(id)}`);
-    if (!res.ok) return;
-    const doc = await res.json();
-    document.getElementById("docInspectorPanel").classList.remove("hidden");
-    document.getElementById("docInspectorTitle").textContent = doc.filename;
-    const warns = (doc.warnings || []).length ? ` | Warnings: ${doc.warnings.join("; ")}` : "";
-    document.getElementById("docInspectorMeta").textContent =
-      `Format: ${doc.file_type} | Sentences: ${doc.sentence_count} | Extracted Facts: ${doc.extracted_facts}${warns}`;
-    const segs = doc.segments || [];
-    document.getElementById("docInspectorText").textContent = segs.length
-      ? segs.map((s) => `[${s.location_label}${s.visual_region_class ? ` | Visual: ${s.visual_region_class}` : ""}] ${s.text}`).join("\n")
-      : (doc.error || doc.raw_text || "No text segments.");
+    insp.disabled = true;
+    try {
+      const { ok, data: doc, error } = await safeFetchJson(`/api/documents/${encodeURIComponent(id)}`);
+      if (!ok || !doc) {
+        const notice = document.getElementById("docUploadNotice");
+        if (notice) {
+          notice.className = "notice notice-err";
+          notice.textContent = `Could not inspect '${id}': ${error}`;
+          notice.classList.remove("hidden");
+        }
+        return;
+      }
+      document.getElementById("docInspectorPanel").classList.remove("hidden");
+      document.getElementById("docInspectorTitle").textContent = doc.filename;
+      const warns = (doc.warnings || []).length ? ` | Warnings: ${doc.warnings.join("; ")}` : "";
+      document.getElementById("docInspectorMeta").textContent =
+        `Format: ${doc.file_type} | Sentences: ${doc.sentence_count} | Extracted Facts: ${doc.extracted_facts}${warns}`;
+      const segs = doc.segments || [];
+      document.getElementById("docInspectorText").textContent = segs.length
+        ? segs.map((s) => `[${s.location_label}${s.visual_region_class ? ` | Visual: ${s.visual_region_class}` : ""}] ${s.text}`).join("\n")
+        : (doc.error || doc.raw_text || "No text segments.");
+    } finally {
+      insp.disabled = false;
+    }
     return;
   }
 
   const del = e.target.closest(".doc-delete-btn");
   if (del) {
     const id = del.dataset.id;
-    await fetch(`/api/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
-    document.getElementById("docInspectorPanel").classList.add("hidden");
+    del.disabled = true;
     const notice = document.getElementById("docUploadNotice");
-    if (notice) {
-      notice.className = "notice notice-ok";
-      notice.textContent = `Deleted '${id}' and rebuilt the Knowledge Base.`;
-      notice.classList.remove("hidden");
+    try {
+      const { ok, error } = await safeFetchJson(`/api/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!ok) {
+        if (notice) {
+          notice.className = "notice notice-err";
+          notice.textContent = `Failed to delete '${id}': ${error}`;
+          notice.classList.remove("hidden");
+        }
+        return;
+      }
+      document.getElementById("docInspectorPanel").classList.add("hidden");
+      syncCrossPageNotices("documents");
+      if (notice) {
+        notice.className = "notice notice-ok";
+        notice.textContent = `Deleted '${id}' and rebuilt the Knowledge Base.`;
+        notice.classList.remove("hidden");
+      }
+      await refreshCore();
+    } catch (err) {
+      if (notice) {
+        notice.className = "notice notice-err";
+        notice.textContent = `Failed to delete '${id}': ${err?.message || "Unexpected error"}`;
+        notice.classList.remove("hidden");
+      }
+    } finally {
+      del.disabled = false;
     }
-    await refreshCore();
   }
 });
 
@@ -229,30 +368,71 @@ document.getElementById("docInspectorClose").addEventListener("click", () => {
 
 document.getElementById("docUploadForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (appState.isUploading) return;
+
+  const formEl = e.currentTarget;
+  const submitBtn = formEl.querySelector('button[type="submit"]');
+  const origBtnText = submitBtn ? submitBtn.textContent : "Ingest Document";
   const fileInput = document.getElementById("docFileInput");
-  if (!fileInput.files.length) return;
   const notice = document.getElementById("docUploadNotice");
+
+  if (!fileInput.files.length) {
+    notice.className = "notice notice-err";
+    notice.textContent = "Please choose a TXT, DOCX, PDF, or image file before ingesting.";
+    notice.classList.remove("hidden");
+    return;
+  }
+
+  appState.isUploading = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.textContent = "Ingesting...";
+  }
   notice.className = "notice notice-warn";
   notice.textContent = "Ingesting document, classifying layout regions (if applicable), and running forward chaining...";
   notice.classList.remove("hidden");
 
-  const form = new FormData();
-  form.append("file", fileInput.files[0]);
-  form.append("append", document.getElementById("docAppendCheck").checked ? "true" : "false");
-  form.append("enable_visual", document.getElementById("docVisualCheck").checked ? "true" : "false");
-  form.append("enable_ocr", document.getElementById("docOcrCheck").checked ? "true" : "false");
+  try {
+    const form = new FormData();
+    form.append("file", fileInput.files[0]);
+    form.append("append", document.getElementById("docAppendCheck").checked ? "true" : "false");
+    form.append("enable_visual", document.getElementById("docVisualCheck").checked ? "true" : "false");
+    form.append("enable_ocr", document.getElementById("docOcrCheck").checked ? "true" : "false");
 
-  const res = await fetch("/api/upload", { method: "POST", body: form });
-  const data = await res.json();
-  if (res.ok && data.success) {
-    const visReg = data.ingestion.visual_summary?.total_regions ?? 0;
-    notice.className = "notice notice-ok";
-    notice.textContent = `Ingested '${data.ingestion.filename}': ${data.extracted_count} extracted facts, ${data.inferred_count} inferred facts, ${visReg} visual regions (${data.processing_ms} ms).`;
-  } else {
+    const { ok, data, error } = await safeFetchJson("/api/upload", {
+      method: "POST",
+      body: form,
+      timeoutMs: 180000,
+    });
+    if (ok && data && data.success) {
+      const visReg = data.ingestion?.visual_summary?.total_regions ?? 0;
+      const extCount = data.extracted_count ?? 0;
+      const infCount = data.inferred_count ?? 0;
+      if (extCount === 0) {
+        notice.className = "notice notice-warn";
+        notice.textContent = `Ingested '${data.ingestion.filename}': 0 extracted facts, ${infCount} inferred facts, ${visReg} visual regions (${data.processing_ms} ms). Document text is indexed, but no symbolic SPO triples matched extraction patterns.`;
+      } else {
+        notice.className = "notice notice-ok";
+        notice.textContent = `Ingested '${data.ingestion.filename}': ${extCount} extracted facts, ${infCount} inferred facts, ${visReg} visual regions (${data.processing_ms} ms).`;
+      }
+      syncCrossPageNotices("documents");
+    } else {
+      notice.className = "notice notice-err";
+      notice.textContent = `Ingestion failed: ${error}`;
+    }
+    await refreshCore();
+  } catch (err) {
     notice.className = "notice notice-err";
-    notice.textContent = `Ingestion failed: ${data.error || "Unknown error"}`;
+    notice.textContent = `Ingestion error: ${err?.message || "Unexpected browser error"}`;
+  } finally {
+    appState.isUploading = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.textContent = origBtnText;
+    }
   }
-  await refreshCore();
 });
 
 // 3. KNOWLEDGE BASE
@@ -277,8 +457,12 @@ async function loadKB() {
   if (pred) params.set("predicate", pred);
   if (docId && docId !== "all") params.set("doc_id", docId);
 
-  const res = await fetch(`/api/kb?${params.toString()}`);
-  const data = await res.json();
+  const { ok, data, error } = await safeFetchJson(`/api/kb?${params.toString()}`);
+  if (!ok || !data) {
+    document.getElementById("kbTriplesBody").innerHTML =
+      `<tr><td colspan="7" class="muted">Failed to load Knowledge Base: ${esc(error)}</td></tr>`;
+    return;
+  }
   appState.kb = data;
 
   const predSelect = document.getElementById("kbFilterPred");
@@ -306,7 +490,7 @@ async function loadKB() {
       const typeTag = f.fact_type === "inferred"
         ? `<span class="tag tag-inf">inferred</span>`
         : `<span class="tag tag-ok">extracted</span>`;
-      const premises = f.premise_ids && f.premise_ids.length ? ` &larr; [${f.premise_ids.join(", ")}]` : "";
+      const premises = f.premise_ids && f.premise_ids.length ? ` \u2190 [${f.premise_ids.join(", ")}]` : "";
       return `<tr>
         <td class="mono">${esc(f.fact_id)}</td>
         <td>${typeTag}</td>
@@ -323,8 +507,12 @@ async function loadKB() {
 document.getElementById("kbApplyFilter").addEventListener("click", loadKB);
 
 async function loadGraph() {
-  const res = await fetch("/api/kb/graph");
-  const graph = await res.json();
+  const { ok, data: graph, error } = await safeFetchJson("/api/kb/graph");
+  if (!ok || !graph) {
+    document.getElementById("kbSvg").innerHTML =
+      `<text x="500" y="250" text-anchor="middle" fill="#b91c1c" font-size="14">Failed to load Knowledge Graph: ${esc(error)}</text>`;
+    return;
+  }
   appState.graph = graph;
   renderGraph(graph);
 }
@@ -436,16 +624,50 @@ document.getElementById("kbResetGraph").addEventListener("click", loadGraph);
 
 // 4. ASK QUESTIONS
 async function submitQuery(q) {
-  document.getElementById("askInput").value = q;
+  const cleaned = String(q || "").trim();
+  if (!cleaned) {
+    renderAskError("Question required", "Please enter a non-empty natural-language question before executing a query.");
+    return;
+  }
+  if (appState.isQuerying) return;
+
+  const submitBtn = document.querySelector('#askForm button[type="submit"]');
+  const evBtn = document.getElementById("askEvidenceBtn");
+  const origSubmitText = submitBtn ? submitBtn.textContent : "Execute Query";
+  appState.isQuerying = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.textContent = "Querying...";
+  }
+  if (evBtn) evBtn.disabled = true;
+
+  document.getElementById("askInput").value = cleaned;
   const docId = document.getElementById("askDocScope").value;
-  const res = await fetch("/api/ask", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: q, doc_id: docId === "all" ? null : docId }),
-  });
-  const ans = await res.json();
-  renderAnswerCard(ans);
-  loadOverview();
+
+  try {
+    const { ok, data: ans, error } = await safeFetchJson("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: cleaned, doc_id: docId === "all" ? null : docId }),
+    });
+    if (!ok || !ans || typeof ans.direct_answer !== "string") {
+      renderAskError("Query Failed", error);
+      return;
+    }
+    renderAnswerCard(ans);
+    await loadOverview();
+  } catch (err) {
+    renderAskError("Query Failed", err?.message || "Unexpected error while executing query.");
+  } finally {
+    appState.isQuerying = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.textContent = origSubmitText;
+    }
+    if (evBtn) evBtn.disabled = false;
+  }
 }
 
 function renderAnswerCard(ans) {
@@ -507,7 +729,7 @@ function statusTagClass(status) {
 document.getElementById("askForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = document.getElementById("askInput").value.trim();
-  if (q) submitQuery(q);
+  submitQuery(q);
 });
 
 document.getElementById("askEvidenceBtn").addEventListener("click", () => {
@@ -521,8 +743,12 @@ document.getElementById("askPresets").addEventListener("click", (e) => {
 
 // 5. REASONING EXPLORER
 async function loadReasoningExplorer() {
-  const res = await fetch("/api/reasoning/explorer");
-  const d = await res.json();
+  const { ok, data: d, error } = await safeFetchJson("/api/reasoning/explorer");
+  if (!ok || !d) {
+    document.getElementById("reDerivationsBody").innerHTML =
+      `<tr><td colspan="5" class="muted">Failed to load reasoning explorer: ${esc(error)}</td></tr>`;
+    return;
+  }
   document.getElementById("reInitCount").textContent = d.initial_fact_count;
   document.getElementById("reInfCount").textContent = d.inferred_fact_count;
   document.getElementById("reRuleCount").textContent = (d.rules || []).length;
@@ -561,28 +787,43 @@ document.getElementById("reRefreshBtn").addEventListener("click", loadReasoningE
 document.getElementById("reTraceForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const q = document.getElementById("reTraceInput").value.trim();
-  if (!q) return;
-  const res = await fetch("/api/ask", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: q }),
-  });
-  const ans = await res.json();
-  const stepsHtml = (ans.reasoning_steps || [])
-    .map((s) => `<li><strong>[${esc(s.mechanism)}]</strong> ${esc(s.description)}</li>`)
-    .join("");
-  document.getElementById("reTraceOutput").innerHTML = `
-    <div class="ev-card">
-      <div><strong>Conclusion:</strong> ${esc(ans.direct_answer)} ${statusTagHtml(ans.status)}</div>
-      <ol class="trace-steps">${stepsHtml}</ol>
-    </div>
-  `;
+  const out = document.getElementById("reTraceOutput");
+  if (!q) {
+    out.innerHTML = `<div class="notice notice-warn">Please enter a question to trace its symbolic proof.</div>`;
+    return;
+  }
+  const btn = e.currentTarget.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+  try {
+    const { ok, data: ans, error } = await safeFetchJson("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: q }),
+    });
+    if (!ok || !ans || typeof ans.direct_answer !== "string") {
+      out.innerHTML = `<div class="notice notice-err">Trace error: ${esc(error)}</div>`;
+      return;
+    }
+    const stepsHtml = (ans.reasoning_steps || [])
+      .map((s) => `<li><strong>[${esc(s.mechanism)}]</strong> ${esc(s.description)}</li>`)
+      .join("");
+    out.innerHTML = `
+      <div class="ev-card">
+        <div><strong>Conclusion:</strong> ${esc(ans.direct_answer)} ${statusTagHtml(ans.status)}</div>
+        <ol class="trace-steps">${stepsHtml}</ol>
+      </div>
+    `;
+  } catch (err) {
+    out.innerHTML = `<div class="notice notice-err">Trace error: ${esc(err?.message || "Unexpected error")}</div>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 
 // 6. VISUAL ANALYSIS
 async function loadVisualStatus() {
-  const res = await fetch("/api/visual/status");
-  const s = await res.json();
+  const { ok, data: s } = await safeFetchJson("/api/visual/status");
+  if (!ok || !s) return;
   document.getElementById("visArch").textContent = s.architecture;
   document.getElementById("visStatus").innerHTML = statusTagHtml(s.model_status);
   document.getElementById("visDevice").textContent = `${s.device_info.device} (${s.device_info.device_name})`;
@@ -647,44 +888,72 @@ function renderVisualPages(pages) {
 document.getElementById("visClassifyForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = document.getElementById("visFileInput").files[0];
-  if (!f) return;
   const notice = document.getElementById("visNotice");
+  if (!f) {
+    notice.className = "notice notice-err";
+    notice.textContent = "Please choose a PNG, JPG, or PDF file before running visual classification.";
+    notice.classList.remove("hidden");
+    return;
+  }
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
   notice.className = "notice notice-warn";
   notice.textContent = "Running OpenCV region segmentation and ResNet-18 visual inference...";
   notice.classList.remove("hidden");
 
-  const form = new FormData();
-  form.append("file", f);
-  form.append("segment_regions", document.getElementById("visSegmentCheck").checked ? "true" : "false");
+  try {
+    const form = new FormData();
+    form.append("file", f);
+    form.append("segment_regions", document.getElementById("visSegmentCheck").checked ? "true" : "false");
 
-  const res = await fetch("/api/visual/classify", { method: "POST", body: form });
-  const data = await res.json();
-  if (res.ok) {
-    notice.className = "notice notice-ok";
-    notice.textContent = `Classified '${data.filename}' on ${data.device_used} (${data.device_name}).`;
-    renderVisualPages(data.pages);
-    loadOverview();
-  } else {
+    const { ok, data, error } = await safeFetchJson("/api/visual/classify", {
+      method: "POST",
+      body: form,
+      timeoutMs: 180000,
+    });
+    if (ok && data) {
+      notice.className = "notice notice-ok";
+      notice.textContent = `Classified '${data.filename}' on ${data.device_used} (${data.device_name}).`;
+      renderVisualPages(data.pages);
+      await loadOverview();
+    } else {
+      notice.className = "notice notice-err";
+      notice.textContent = `Visual classification error: ${error}`;
+    }
+  } catch (err) {
     notice.className = "notice notice-err";
-    notice.textContent = `Visual classification error: ${data.detail || "Failed"}`;
+    notice.textContent = `Visual classification error: ${err?.message || "Unexpected error"}`;
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 
 document.getElementById("visFromIngestedBtn").addEventListener("click", async () => {
-  const res = await fetch("/api/visual/results");
-  const data = await res.json();
-  const docs = data.documents_with_visual_analysis || [];
+  const btn = document.getElementById("visFromIngestedBtn");
   const notice = document.getElementById("visNotice");
-  if (!docs.length) {
-    notice.className = "notice notice-warn";
-    notice.textContent = "No ingested PDF or image documents currently have visual analysis stored. Upload an image/PDF or load the Scanned Sample from Overview.";
+  btn.disabled = true;
+  try {
+    const { ok, data, error } = await safeFetchJson("/api/visual/results");
+    if (!ok || !data) {
+      notice.className = "notice notice-err";
+      notice.textContent = `Failed to load stored visual analysis: ${error}`;
+      notice.classList.remove("hidden");
+      return;
+    }
+    const docs = data.documents_with_visual_analysis || [];
+    if (!docs.length) {
+      notice.className = "notice notice-warn";
+      notice.textContent = "No ingested PDF or image documents currently have visual analysis stored. Upload an image/PDF or load the Scanned Sample from Overview.";
+      notice.classList.remove("hidden");
+      return;
+    }
+    notice.className = "notice notice-ok";
+    notice.textContent = `Loaded stored visual analysis for '${docs[0].filename}'.`;
     notice.classList.remove("hidden");
-    return;
+    renderVisualPages(docs[0].pages);
+  } finally {
+    btn.disabled = false;
   }
-  notice.className = "notice notice-ok";
-  notice.textContent = `Loaded stored visual analysis for '${docs[0].filename}'.`;
-  notice.classList.remove("hidden");
-  renderVisualPages(docs[0].pages);
 });
 
 // 7. EVALUATION
@@ -728,18 +997,30 @@ function renderExperimentB(expB) {
 }
 
 async function loadExperimentBOnly() {
-  const res = await fetch("/api/visual/evaluation");
-  const expB = await res.json();
+  const { ok, data: expB, error } = await safeFetchJson("/api/visual/evaluation");
+  if (!ok) {
+    renderExperimentB({ available: false, message: error });
+    return;
+  }
   renderExperimentB(expB);
 }
 
 document.getElementById("evRunBtn").addEventListener("click", async () => {
+  if (appState.isEvaluating) return;
   const btn = document.getElementById("evRunBtn");
+  appState.isEvaluating = true;
   btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
   btn.textContent = "Running Experiments...";
   try {
-    const res = await fetch("/api/evaluate", { method: "POST" });
-    const data = await res.json();
+    const { ok, data, error } = await safeFetchJson("/api/evaluate", {
+      method: "POST",
+      timeoutMs: 180000,
+    });
+    if (!ok || !data) {
+      document.getElementById("evExpABody").innerHTML = `<div class="notice notice-err">Evaluation failed: ${esc(error)}</div>`;
+      return;
+    }
     appState.evalLoaded = true;
 
     const exps = data.experiments || {};
@@ -781,16 +1062,24 @@ document.getElementById("evRunBtn").addEventListener("click", async () => {
         </tr>`
       )
       .join("");
+  } catch (err) {
+    document.getElementById("evExpABody").innerHTML = `<div class="notice notice-err">Evaluation error: ${esc(err?.message || "Unexpected error")}</div>`;
   } finally {
+    appState.isEvaluating = false;
     btn.disabled = false;
+    btn.removeAttribute("aria-busy");
     btn.textContent = "Run Full Experiments (A, B, C)";
   }
 });
 
 // 8. SYSTEM INFORMATION
 async function loadSystemInfo() {
-  const res = await fetch("/api/system-info");
-  const d = await res.json();
+  const { ok, data: d, error } = await safeFetchJson("/api/system-info");
+  if (!ok || !d) {
+    document.getElementById("sysEnvBody").innerHTML =
+      `<tr><td colspan="2"><div class="notice notice-err">Failed to load system info: ${esc(error)}</div></td></tr>`;
+    return;
+  }
   appState.systemLoaded = true;
 
   const dev = d.device_info;
@@ -816,11 +1105,18 @@ async function loadSystemInfo() {
     : `<tr><td colspan="2" class="muted">Dataset manifest not present on disk.</td></tr>`;
 
   const tr = d.transparency;
-  document.getElementById("sysTemplatesBody").innerHTML = (tr.question_templates || [])
+  const tplList = tr.question_templates || [];
+  const ruleList = tr.extraction_rules || [];
+  const tplTitle = document.getElementById("sysTemplatesTitle");
+  const ruleTitle = document.getElementById("sysRulesTitle");
+  if (tplTitle) tplTitle.textContent = `Supported Question Templates (${tplList.length} Deterministic Patterns)`;
+  if (ruleTitle) ruleTitle.textContent = `Rule-Based Extraction Grammar (${ruleList.length} Rules)`;
+
+  document.getElementById("sysTemplatesBody").innerHTML = tplList
     .map((t) => `<tr><td class="mono">${esc(t.type)}</td><td>${esc(t.pattern)}</td><td class="mono">${esc(t.goal)}</td></tr>`)
     .join("");
 
-  document.getElementById("sysRulesBody").innerHTML = (tr.extraction_rules || [])
+  document.getElementById("sysRulesBody").innerHTML = ruleList
     .map((r) => `<tr><td class="mono">${esc(r.rule_id)}</td><td class="mono">${esc(r.predicate)}</td><td>${esc(r.description)}</td><td>${esc(r.example)}</td></tr>`)
     .join("");
 
@@ -830,5 +1126,5 @@ async function loadSystemInfo() {
 }
 
 // Initial bootstrap
-refreshCore();
-loadVisualStatus();
+refreshCore().catch(() => {});
+loadVisualStatus().catch(() => {});

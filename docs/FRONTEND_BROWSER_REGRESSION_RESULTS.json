@@ -1,0 +1,145 @@
+{
+  "audit_phase": "Post-Phase 6.4 Frontend Debugging & End-to-End Repair",
+  "base_accepted_checkpoint": {
+    "tag": "phase-6.4-final",
+    "commit": "e24431e662635d8c306a1b007c685589d887f041"
+  },
+  "execution_environment": {
+    "server": "uvicorn app.main:app --host 127.0.0.1 --port 8097",
+    "browser": "Chromium webview automation against live http://127.0.0.1:8097/",
+    "visited_origins": [
+      "http://127.0.0.1:8097"
+    ],
+    "blocked_origins": [],
+    "latest_screenshot": "C:/Users/arush/.gemini/antigravity/brain/1e8bc5ff-df89-4c0f-8b89-dcc156f823cb/browser_evidence/2b8b89a1-fbb8-4035-9fc9-bfd63d4bc4a8/final_step_57.png"
+  },
+  "summary": {
+    "tests_executed": 10,
+    "tests_passed": 10,
+    "console_errors": 0,
+    "page_errors": 0,
+    "unexpected_http_failures": 0,
+    "expected_negative_upload_http_400_cases": 2
+  },
+  "fixture_disclosure": {
+    "missing_external_file": "impulse form.pdf (does not exist anywhere inside workspace)",
+    "controlled_fixtures_used": [
+      "browser_test_form.pdf (valid PDF with 4 sentences yielding 3 extracted triples)",
+      "form_no_triples.pdf (valid text PDF with form fields yielding 0 matching SPO triples)",
+      "blank_scan_form.pdf (blank image-only PDF failing readable-text extraction cleanly with HTTP 400)",
+      "corrupt_form.pdf (invalid PDF bytes failing PDF parser cleanly with HTTP 400)",
+      "vis_test_page.png (synthetic visual layout PNG for ResNet-18 classification test)"
+    ]
+  },
+  "tests": {
+    "Test_A_Overview_Headers_Samples_Sync": {
+      "status": "PASS",
+      "root_cache_control": "no-store, no-cache, must-revalidate, max-age=0",
+      "overview_cache_control": "no-store, no-cache, must-revalidate, max-age=0",
+      "ovLoadScanned": {
+        "status": 200,
+        "ovActionNotice": "Loaded 'sample_university_scanned.png': 16 extracted facts, 6 inferred facts (19187.57 ms).",
+        "ovDocs": "1",
+        "ovFacts": "22",
+        "ovVisual": "6"
+      },
+      "ovLoadSample": {
+        "status": 200,
+        "ovActionNotice": "Loaded 'sample_university_profile.txt': 22 extracted facts, 14 inferred facts (1.91 ms).",
+        "ovDocs": "1",
+        "ovFacts": "36"
+      }
+    },
+    "Test_B_Documents_Upload_Inspect_Delete": {
+      "status": "PASS",
+      "notes": "Empty file submit blocked natively by HTML5 required attribute on #docFileInput; JS check also handles programmatic submits.",
+      "uploads": {
+        "browser_test_form.pdf": {
+          "http_status": 200,
+          "notice_class": "notice notice-ok",
+          "notice_text": "Ingested 'browser_test_form.pdf': 3 extracted facts, 0 inferred facts, 1 visual regions (2296.49 ms).",
+          "ovActionNotice_cleared": true,
+          "inspector_opened": true
+        },
+        "form_no_triples.pdf": {
+          "http_status": 200,
+          "notice_class": "notice notice-warn",
+          "notice_text": "Ingested 'form_no_triples.pdf': 0 extracted facts, 0 inferred facts, 1 visual regions (439.08 ms). Document text is indexed, but no symbolic SPO triples matched extraction patterns."
+        },
+        "blank_scan_form.pdf": {
+          "http_status": 400,
+          "notice_class": "notice notice-err",
+          "notice_text": "Ingestion failed: No readable text could be extracted from PDF 'blank_scan_form.pdf' across 1 page(s)."
+        },
+        "corrupt_form.pdf": {
+          "http_status": 400,
+          "notice_class": "notice notice-err",
+          "notice_text": "Ingestion failed: Failed to parse PDF 'corrupt_form.pdf': file may be corrupted or encrypted (EOF marker not found)."
+        }
+      },
+      "sequential_deletes_verified": 4,
+      "final_doc_count_after_deletes": "0 document(s)"
+    },
+    "Test_C_Ask_Questions_Guard_Evidence": {
+      "status": "PASS",
+      "whitespace_guard_tag": "Question required",
+      "direct_query_answer": "Industrial Robotic Arms, Force Torque Sensors, Servo Controllers.",
+      "inspect_evidence_meta": "Fact Origin: extracted | State: fully_answerable | Confidence: 93% (heuristic)",
+      "preset_query_answer": "Bengaluru, India.",
+      "doc_scope_filtered_answer": "Bengaluru, India."
+    },
+    "Test_D_Knowledge_Base_Table_Filters_Unicode_Arrow": {
+      "status": "PASS",
+      "uses_filter_rows": 6,
+      "rule_column_sample": "R5_TAXONOMIC_INHERITANCE \u2190 [F0016, F0017]",
+      "unicode_arrow_rendered": true,
+      "reset_all_rows": 36
+    },
+    "Test_E_Knowledge_Base_Graph_View": {
+      "status": "PASS",
+      "svg_text_label_count": 60,
+      "clicked_node": "Robotics Laboratory (degree 11)",
+      "reset_graph_verified": true
+    },
+    "Test_F_Conflict_Detection_Flow": {
+      "status": "PASS",
+      "ovLoadConflict_http": 200,
+      "entities_conflicts": "7 entities / 2 conflict(s)",
+      "kbConflictNotice_visible": true
+    },
+    "Test_G_Reasoning_Explorer": {
+      "status": "PASS",
+      "whitespace_trace_warning": true,
+      "valid_trace_conclusion": "Conclusion: Bengaluru, India. Inferred",
+      "trace_step_count": 219,
+      "reRefreshBtn_counts": {
+        "initial_extracted_facts": 22,
+        "forward_chained_inferences": 14,
+        "active_inference_rules": 5
+      }
+    },
+    "Test_H_Visual_Analysis": {
+      "status": "PASS",
+      "visFromIngestedBtn_no_visual_docs_warn": true,
+      "vis_test_page_png": {
+        "http_status": 200,
+        "notice_text": "Classified 'vis_test_page.png' on cpu (CPU).",
+        "annotated_image_size": "512x336",
+        "region_cards": 2
+      }
+    },
+    "Test_I_Evaluation": {
+      "status": "PASS",
+      "auto_loaded_expB": "85.7% (154 held-out crops)",
+      "evRunBtn_expA": "100.0% (20/20)",
+      "evRunBtn_expC": "Text Doc QA: 100.0% | Scanned Image (ResNet-18 + OCR): 45.0% QA",
+      "qa_rows_rendered": 20
+    },
+    "Test_J_System_Information_and_Cleanup": {
+      "status": "PASS",
+      "sysTemplatesTitle": "Supported Question Templates (19 Deterministic Patterns)",
+      "sysRulesTitle": "Rule-Based Extraction Grammar (43 Rules)",
+      "restored_default_sample": "sample_university_profile.txt"
+    }
+  }
+}

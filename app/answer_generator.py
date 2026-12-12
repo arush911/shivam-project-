@@ -104,6 +104,8 @@ class AnswerGenerator:
                 question=q_text,
                 direct_answer=f"Evidence for previous question ('{prev.question}'): {ev_summary}",
                 status=prev.status,
+                answer_state="fully_answerable",
+                confidence=prev.confidence,
                 answerable=True,
                 supporting_facts=prev.supporting_facts,
                 source_sentences=prev.source_sentences,
