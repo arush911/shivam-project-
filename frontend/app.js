@@ -9,6 +9,61 @@ const PAGE_META = {
   system: ["System Information", "Compute environment, dataset provenance, rules, and compliance"],
 };
 
+const THEME_STORAGE_KEY = "symbolic_dqa_theme";
+const SUN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>';
+const MOON_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+function getSavedTheme() {
+  try {
+    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    return val === "dark" ? "dark" : "light";
+  } catch (_) {
+    return "light";
+  }
+}
+
+function getActiveTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme, persist = false) {
+  const normalized = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", normalized);
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    } catch (_) {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+  const btn = document.getElementById("themeToggleBtn");
+  const iconEl = document.getElementById("themeToggleIcon");
+  const labelEl = document.getElementById("themeToggleLabel");
+  if (btn) {
+    const isDark = normalized === "dark";
+    const nextAction = isDark ? "Switch to Light Mode" : "Switch to Dark Mode";
+    btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+    btn.setAttribute("aria-label", `Theme: ${isDark ? "Dark" : "Light"} Mode. ${nextAction}`);
+    btn.setAttribute("title", nextAction);
+    if (iconEl) iconEl.innerHTML = isDark ? MOON_ICON_SVG : SUN_ICON_SVG;
+    if (labelEl) labelEl.textContent = isDark ? "Dark" : "Light";
+  }
+}
+
+function toggleTheme() {
+  const next = getActiveTheme() === "dark" ? "light" : "dark";
+  applyTheme(next, true);
+}
+
+function initTheme() {
+  applyTheme(getSavedTheme(), false);
+  const btn = document.getElementById("themeToggleBtn");
+  if (btn && !btn.dataset.themeBound) {
+    btn.dataset.themeBound = "1";
+    btn.addEventListener("click", toggleTheme);
+  }
+}
+
 const appState = {
   kb: null,
   graph: null,
@@ -105,7 +160,7 @@ function statusTagHtml(status) {
   if (s === "Inferred" || s === "Multi-hop derived") {
     return `<span class="tag tag-inf">${esc(s)}</span>`;
   }
-  if (s === "Conflicting evidence" || s === "Ambiguous query") {
+  if (s === "Relevant passage (Tentative)" || s === "Conflicting evidence" || s === "Ambiguous query") {
     return `<span class="tag tag-warn">${esc(s)}</span>`;
   }
   if (s.includes("Abstained") || s === "failed" || s === "error") {
@@ -513,7 +568,7 @@ async function loadGraph() {
   const { ok, data: graph, error } = await safeFetchJson("/api/kb/graph");
   if (!ok || !graph) {
     document.getElementById("kbSvg").innerHTML =
-      `<text x="500" y="250" text-anchor="middle" fill="#b91c1c" font-size="14">Failed to load Knowledge Graph: ${esc(error)}</text>`;
+      `<text x="500" y="250" text-anchor="middle" style="fill:var(--err-fg);" font-size="14">Failed to load Knowledge Graph: ${esc(error)}</text>`;
     return;
   }
   appState.graph = graph;
@@ -528,7 +583,7 @@ function renderGraph(graph) {
   const edges = graph.edges || [];
 
   if (!nodes.length) {
-    svg.innerHTML = `<text x="500" y="250" text-anchor="middle" fill="#78716c" font-size="14">Knowledge Base is empty. Ingest a document to visualize entities.</text>`;
+    svg.innerHTML = `<text x="500" y="250" text-anchor="middle" style="fill:var(--ink-muted);" font-size="14">Knowledge Base is empty. Ingest a document to visualize entities.</text>`;
     return;
   }
 
@@ -575,10 +630,10 @@ function renderGraph(graph) {
   let html = `
     <defs>
       <marker id="arr-ext" viewBox="0 0 10 10" refX="18" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 0 L 10 5 L 0 10 z" fill="#57534e" />
+        <path d="M 0 0 L 10 5 L 0 10 z" style="fill:var(--graph-arrow-default);" />
       </marker>
       <marker id="arr-inf" viewBox="0 0 10 10" refX="18" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309" />
+        <path d="M 0 0 L 10 5 L 0 10 z" style="fill:var(--graph-arrow-inferred);" />
       </marker>
     </defs>
   `;
@@ -588,25 +643,26 @@ function renderGraph(graph) {
     const p2 = pos[e.target];
     if (!p1 || !p2) return;
     const isInf = e.fact_type === "inferred";
-    const stroke = isInf ? "#b45309" : "#78716c";
+    const strokeVar = isInf ? "var(--graph-edge-inferred)" : "var(--graph-edge-default)";
+    const labelVar = isInf ? "var(--graph-label-inf)" : "var(--graph-edge-label)";
     const dash = isInf ? 'stroke-dasharray="5,4"' : "";
     const marker = isInf ? "url(#arr-inf)" : "url(#arr-ext)";
     const t = 0.45 + ((idx % 3) - 1) * 0.07;
     const mx = p1.x + (p2.x - p1.x) * t;
     const my = p1.y + (p2.y - p1.y) * t;
-    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${stroke}" stroke-width="1.35" ${dash} marker-end="${marker}" opacity="0.72" />`;
-    html += `<text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" font-size="9" fill="${isInf ? "#92400e" : "#44403c"}" style="paint-order:stroke;stroke:#fcfcfa;stroke-width:3px;stroke-linejoin:round;">${esc(e.predicate)}</text>`;
+    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" style="stroke:${strokeVar};" stroke-width="1.35" ${dash} marker-end="${marker}" opacity="0.82" />`;
+    html += `<text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" font-size="9" style="fill:${labelVar};paint-order:stroke;stroke:var(--graph-halo);stroke-width:3px;stroke-linejoin:round;">${esc(e.predicate)}</text>`;
   });
 
   sorted.forEach((n) => {
     const p = pos[n.id];
     const r = Math.min(18, 9 + n.degree * 1.25);
-    const fill = n.degree >= 4 ? "#1e3a5f" : "#292524";
+    const fillVar = n.degree >= 4 ? "var(--graph-node-hub)" : "var(--graph-node-default)";
     const label = n.label.length > 26 ? n.label.slice(0, 24) + "..." : n.label;
     html += `<g class="g-node" data-nid="${esc(n.id)}" style="cursor:pointer;">
       <title>${esc(n.label)}</title>
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" stroke="#ffffff" stroke-width="1.8" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1c1917" style="paint-order:stroke;stroke:#fcfcfa;stroke-width:4px;stroke-linejoin:round;">${esc(label)}</text>
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" style="fill:${fillVar};stroke:var(--graph-node-stroke);" stroke-width="1.8" />
+      <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" style="fill:var(--graph-label-fg);paint-order:stroke;stroke:var(--graph-halo);stroke-width:4px;stroke-linejoin:round;">${esc(label)}</text>
     </g>`;
   });
 
@@ -1051,7 +1107,7 @@ function renderExperimentB(expB) {
     const hdr = `<tr><th>True \\ Pred</th>${labels.map((l) => `<th>${esc(l.split("/")[0].trim())}</th>`).join("")}</tr>`;
     const rows = cm
       .map(
-        (row, idx) => `<tr><th>${esc(labels[idx].split("/")[0].trim())}</th>${row.map((v, c) => `<td class="mono" style="${idx === c ? "font-weight:700;background:#eef3f8;" : ""}">${v}</td>`).join("")}</tr>`
+        (row, idx) => `<tr><th>${esc(labels[idx].split("/")[0].trim())}</th>${row.map((v, c) => `<td class="mono${idx === c ? " matrix-diag" : ""}">${v}</td>`).join("")}</tr>`
       )
       .join("");
     document.getElementById("evConfusionBox").innerHTML = `<table class="clean-table"><thead>${hdr}</thead><tbody>${rows}</tbody></table>`;
@@ -1188,5 +1244,6 @@ async function loadSystemInfo() {
 }
 
 // Initial bootstrap
+initTheme();
 refreshCore().catch(() => {});
 loadVisualStatus().catch(() => {});
