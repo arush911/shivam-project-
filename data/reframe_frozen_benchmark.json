@@ -1,0 +1,60 @@
+{
+  "benchmark_name": "Project Reframe Frozen Holdout Evaluation Benchmark",
+  "split": "frozen_holdout",
+  "authoring_source": "internally_authored",
+  "description": "Unseen multi-format holdout benchmark (TXT, PDF, DOCX, scanned PNG) covering all 12 evaluation categories without any overlap with DEV.",
+  "documents": [
+    {
+      "doc_id": "holdout_hospital.pdf",
+      "format": "pdf",
+      "text": "St. Jude Clinical Operations Brief\n\nSt. Jude Trauma Center is located in Kochi. Emergency Telemetry Wing is part of St. Jude Trauma Center.\n\nCARE (Clinical Alert and Rapid Escalation) protocol improves triage accuracy.\n\nCARE connects emergency responders across Cardiology, Neurology, Orthopedics and Pediatrics departments.\n\nDr. Asha Nair serves as Chief Clinical Coordinator.\n\nEquipment Calibration Interval: 14 days.\nCleanroom Positive Pressure Threshold: 15 Pa.\nUnsupervised override of infusion pumps is strictly forbidden.\n"
+    },
+    {
+      "doc_id": "holdout_grant.docx",
+      "format": "docx",
+      "paragraphs": [
+        "Aurora Clean Energy Grant Notice",
+        "Issued by Solstice Institute of Technology (SIT) under the APEX Grid Modernization Program.",
+        "APEX (Autonomous Power Exchange) supports municipal microgrids.",
+        "Minimum matching contribution must be 20% of total project cost submitted prior to 31 October 2026.",
+        "- Grid frequency telemetry logs",
+        "- Inverter fault test summary",
+        "- Feeder protection schematic"
+      ],
+      "tables": [
+        [
+          ["Grant Tier", "Ceiling Allocation", "Review Window"],
+          ["Seed Pilot", "USD 45000", "3 months"],
+          ["Regional Scale", "USD 120000", "9 months"]
+        ]
+      ]
+    },
+    {
+      "doc_id": "holdout_scan.png",
+      "format": "png",
+      "lines": [
+        "Harbor Logistics Safety Bulletin",
+        "Neptune Freight Terminal is located in Visakhapatnam.",
+        "Automated Crane Bay uses Laser LiDAR Scanners."
+      ]
+    }
+  ],
+  "questions": [
+    {"id": "FRZ-01", "doc_id": "holdout_hospital.pdf", "category": "direct", "question": "Where is St. Jude Trauma Center located?", "expected_answerable": true, "expected_contains": ["Kochi"], "expected_exact": "Kochi", "expected_evidence_contains": "located in Kochi"},
+    {"id": "FRZ-02", "doc_id": "holdout_hospital.pdf", "category": "paraphrased", "question": "Who holds the position of Chief Clinical Coordinator?", "expected_answerable": true, "expected_contains": ["Dr. Asha Nair"], "expected_exact": "Dr. Asha Nair", "expected_evidence_contains": "Chief Clinical Coordinator"},
+    {"id": "FRZ-03", "doc_id": "holdout_grant.docx", "category": "entity", "question": "Which institute issued the Aurora Clean Energy Grant Notice?", "expected_answerable": true, "expected_contains": ["Solstice Institute of Technology"], "expected_exact": "Solstice Institute of Technology (SIT)", "expected_evidence_contains": "Solstice Institute of Technology"},
+    {"id": "FRZ-04", "doc_id": "holdout_scan.png", "category": "relationship", "question": "What does Automated Crane Bay use?", "expected_answerable": true, "expected_contains": ["Laser LiDAR Scanners"], "expected_exact": "Laser LiDAR Scanners", "expected_evidence_contains": "Laser LiDAR Scanners"},
+    {"id": "FRZ-05", "doc_id": "holdout_grant.docx", "category": "acronym", "question": "What does APEX stand for?", "expected_answerable": true, "expected_contains": ["Autonomous Power Exchange"], "expected_exact": "Autonomous Power Exchange", "expected_evidence_contains": "APEX (Autonomous Power Exchange)"},
+    {"id": "FRZ-06", "doc_id": "holdout_hospital.pdf", "category": "list", "question": "Which disciplines are covered by CARE?", "expected_answerable": true, "expected_contains": ["Cardiology", "Neurology", "Orthopedics", "Pediatrics"], "expected_exact": null, "expected_evidence_contains": "departments"},
+    {"id": "FRZ-07", "doc_id": "holdout_grant.docx", "category": "table", "question": "What is the ceiling allocation for Seed Pilot?", "expected_answerable": true, "expected_contains": ["USD 45000"], "expected_exact": "USD 45000", "expected_evidence_contains": "Seed Pilot"},
+    {"id": "FRZ-08", "doc_id": "holdout_grant.docx", "category": "quantitative", "question": "What percentage minimum matching contribution is required?", "expected_answerable": true, "expected_contains": ["20%"], "expected_exact": null, "expected_evidence_contains": "20%"},
+    {"id": "FRZ-09", "doc_id": "holdout_hospital.pdf", "category": "quantitative", "question": "What is the Equipment Calibration Interval?", "expected_answerable": true, "expected_contains": ["14 days"], "expected_exact": "14 days", "expected_evidence_contains": "14 days"},
+    {"id": "FRZ-10", "doc_id": "holdout_grant.docx", "category": "temporal", "question": "When must the Aurora Clean Energy Grant Notice submission occur?", "expected_answerable": true, "expected_contains": ["31 October 2026"], "expected_exact": null, "expected_evidence_contains": "31 October 2026"},
+    {"id": "FRZ-11", "doc_id": "holdout_hospital.pdf", "category": "multihop", "question": "Where is Emergency Telemetry Wing located?", "expected_answerable": true, "expected_contains": ["Kochi"], "expected_exact": "Kochi", "expected_evidence_contains": "St. Jude Trauma Center is located in Kochi"},
+    {"id": "FRZ-12", "doc_id": "holdout_hospital.pdf", "category": "paraphrased", "question": "Is unsupervised override of infusion pumps allowed?", "expected_answerable": true, "expected_contains": ["No"], "expected_exact": null, "expected_evidence_contains": "forbidden"},
+    {"id": "FRZ-13", "doc_id": "holdout_scan.png", "category": "direct", "question": "Where is Neptune Freight Terminal located?", "expected_answerable": true, "expected_contains": ["Visakhapatnam"], "expected_exact": "Visakhapatnam", "expected_evidence_contains": "Visakhapatnam"},
+    {"id": "FRZ-14", "doc_id": "holdout_hospital.pdf", "category": "unanswerable", "question": "What is the annual insurance premium of St. Jude Trauma Center?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""},
+    {"id": "FRZ-15", "doc_id": "holdout_grant.docx", "category": "unanswerable", "question": "Who is the Lead Reactor Safety Engineer for APEX?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""},
+    {"id": "FRZ-16", "doc_id": "holdout_scan.png", "category": "ambiguous", "question": "Who is the director?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""}
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "benchmark_name": "Project Reframe DEV Evaluation Benchmark",
+  "split": "development",
+  "authoring_source": "internally_authored",
+  "description": "Multi-format realistic development set covering all 12 Project Reframe categories with verified ground-truth evidence spans.",
+  "documents": [
+    {
+      "doc_id": "dev_fellowship.docx",
+      "format": "docx",
+      "paragraphs": [
+        "Horizon Fellowship & Industry Capstone Guide",
+        "Greetings from the Faculty of Computing, Meridian University of Science (MUS) regarding the NOVA (Network for Open Validation and Automation) initiative.",
+        "NOVA connects graduate students across Embedded Systems, Autonomous Control, Power Electronics and Edge Computing disciplines.",
+        "Eligibility & Submission Policy",
+        "Applicants must maintain at least 8.0 CGPA and submit two faculty endorsements before 15 August 2026.",
+        "Remote attendance during laboratory hardware calibration is strictly prohibited.",
+        "Final Proposal Deadline: 30 June 2026",
+        "- Hardware prototype report",
+        "- Safety verification checklist",
+        "- Benchmark dataset release"
+      ],
+      "tables": [
+        [
+          ["Track", "Monthly Stipend", "Duration"],
+          ["Hardware Systems", "INR 30000", "6 months"],
+          ["Control Algorithms", "INR 28000", "4 months"]
+        ]
+      ]
+    },
+    {
+      "doc_id": "dev_lab_network.txt",
+      "format": "txt",
+      "text": "Kestrel Aerospace Institute is located in Hyderabad. Aeronautical Propulsion Lab is part of Kestrel Aerospace Institute. Thrust Stand Alpha is part of Aeronautical Propulsion Lab.\n\nAeronautical Propulsion Lab uses High-Speed Pressure Transducers, Cryogenic Flow Meters, and Infrared Thermal Cameras. Dr. Vikram Menon serves as Chief Propulsion Advisor.\n\nAnnual Safety Audit Score: 96% (2025).\nBackup Generator Reserve Duration: 48 hours."
+    }
+  ],
+  "questions": [
+    {"id": "DEV-01", "doc_id": "dev_lab_network.txt", "category": "direct", "question": "Where is Kestrel Aerospace Institute located?", "expected_answerable": true, "expected_contains": ["Hyderabad"], "expected_exact": "Hyderabad", "expected_evidence_contains": "located in Hyderabad"},
+    {"id": "DEV-02", "doc_id": "dev_lab_network.txt", "category": "paraphrased", "question": "Who holds the role of Chief Propulsion Advisor?", "expected_answerable": true, "expected_contains": ["Dr. Vikram Menon"], "expected_exact": "Dr. Vikram Menon", "expected_evidence_contains": "Chief Propulsion Advisor"},
+    {"id": "DEV-03", "doc_id": "dev_fellowship.docx", "category": "entity", "question": "Which university is associated with NOVA?", "expected_answerable": true, "expected_contains": ["Meridian University of Science"], "expected_exact": "Meridian University of Science (MUS)", "expected_evidence_contains": "Meridian University of Science"},
+    {"id": "DEV-04", "doc_id": "dev_lab_network.txt", "category": "relationship", "question": "What does Aeronautical Propulsion Lab use?", "expected_answerable": true, "expected_contains": ["High-Speed Pressure Transducers", "Cryogenic Flow Meters", "Infrared Thermal Cameras"], "expected_exact": null, "expected_evidence_contains": "Aeronautical Propulsion Lab uses"},
+    {"id": "DEV-05", "doc_id": "dev_fellowship.docx", "category": "acronym", "question": "What does NOVA stand for?", "expected_answerable": true, "expected_contains": ["Network for Open Validation and Automation"], "expected_exact": "Network for Open Validation and Automation", "expected_evidence_contains": "NOVA (Network for Open Validation and Automation)"},
+    {"id": "DEV-06", "doc_id": "dev_fellowship.docx", "category": "list", "question": "Which disciplines are covered by NOVA?", "expected_answerable": true, "expected_contains": ["Embedded Systems", "Autonomous Control", "Power Electronics", "Edge Computing"], "expected_exact": null, "expected_evidence_contains": "disciplines"},
+    {"id": "DEV-07", "doc_id": "dev_fellowship.docx", "category": "table", "question": "What is the monthly stipend for Hardware Systems?", "expected_answerable": true, "expected_contains": ["INR 30000"], "expected_exact": "INR 30000", "expected_evidence_contains": "Hardware Systems"},
+    {"id": "DEV-08", "doc_id": "dev_fellowship.docx", "category": "quantitative", "question": "How much CGPA must applicants maintain?", "expected_answerable": true, "expected_contains": ["8.0 CGPA"], "expected_exact": null, "expected_evidence_contains": "8.0 CGPA"},
+    {"id": "DEV-09", "doc_id": "dev_fellowship.docx", "category": "temporal", "question": "When is the final proposal deadline?", "expected_answerable": true, "expected_contains": ["30 June 2026"], "expected_exact": "30 June 2026", "expected_evidence_contains": "30 June 2026"},
+    {"id": "DEV-10", "doc_id": "dev_lab_network.txt", "category": "multihop", "question": "Where is Thrust Stand Alpha located?", "expected_answerable": true, "expected_contains": ["Hyderabad"], "expected_exact": "Hyderabad", "expected_evidence_contains": "Kestrel Aerospace Institute is located in Hyderabad"},
+    {"id": "DEV-11", "doc_id": "dev_fellowship.docx", "category": "paraphrased", "question": "What is the submission cut-off date for proposals?", "expected_answerable": true, "expected_contains": ["30 June 2026"], "expected_exact": null, "expected_evidence_contains": "30 June 2026"},
+    {"id": "DEV-12", "doc_id": "dev_fellowship.docx", "category": "quantitative", "question": "Is remote attendance allowed during laboratory hardware calibration?", "expected_answerable": true, "expected_contains": ["No"], "expected_exact": null, "expected_evidence_contains": "prohibited"},
+    {"id": "DEV-13", "doc_id": "dev_lab_network.txt", "category": "table", "question": "What is the Backup Generator Reserve Duration?", "expected_answerable": true, "expected_contains": ["48 hours"], "expected_exact": "48 hours", "expected_evidence_contains": "48 hours"},
+    {"id": "DEV-14", "doc_id": "dev_lab_network.txt", "category": "unanswerable", "question": "What is the annual operating budget of Kestrel Aerospace Institute?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""},
+    {"id": "DEV-15", "doc_id": "dev_fellowship.docx", "category": "unanswerable", "question": "Which microscope model does NOVA supply?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""},
+    {"id": "DEV-16", "doc_id": "dev_fellowship.docx", "category": "ambiguous", "question": "Who is the mentor?", "expected_answerable": false, "expected_contains": [], "expected_exact": null, "expected_evidence_contains": ""}
+  ]
+}

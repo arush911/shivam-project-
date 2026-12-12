@@ -430,9 +430,11 @@ class ExtractiveEvidenceAnswerer:
                 matched_pairs.append(f"{val}" if len(unit.col_headers) >= 2 else f"{hdr}: {val}")
         if matched_pairs:
             return "; ".join(matched_pairs)
-        # Stacked profile column fallback (`Dr. M.C. Murugesh | Chief Faculty Mentor, ...`)
+        # Stacked profile column fallback (`Dr. M.C. Murugesh | Chief Faculty Mentor, ...`) — only for person queries
         if unit.metadata.get("table_kind") == "stacked_profile_columns" and unit.cell_values:
-            return unit.cell_values[0]
+            if analysis.question_intent == "person_role" and not re.search(r"\b(?:university|institute|college)\b", analysis.raw_question, re.I):
+                return unit.cell_values[0]
+            return None
         if unit.cell_values:
             return " | ".join(
                 f"{unit.col_headers[k]}: {unit.cell_values[k]}"
