@@ -4,6 +4,9 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
+    libgl1 \
+    libglib2.0-0 \
+    libxcb1 \
     fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
@@ -24,8 +27,10 @@ RUN pip install --no-cache-dir \
     "pillow>=10.0.0" \
     "numpy>=1.26.0" \
     "pymupdf>=1.24.0" \
-    "opencv-python-headless>=4.8.0" \
-    "rapidocr-onnxruntime>=1.2.0"
+    "rapidocr-onnxruntime>=1.2.0" \
+    && (pip uninstall -y opencv-python || true) \
+    && pip install --no-cache-dir --force-reinstall "opencv-python-headless>=4.8.0" \
+    && python -c "import cv2, torch, torchvision, rapidocr_onnxruntime, pymupdf; print('DOCKER_ML_OK')"
 
 COPY . /app
 
