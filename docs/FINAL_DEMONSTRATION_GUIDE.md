@@ -60,9 +60,14 @@
   - Note supporting inferred & premise triples (`is_part_of` -> `uses`) and bounded heuristic confidence (`<= 0.90 * min premise`).
 
 ### Step 6 — Inspect Forward & Backward Traces (`Reasoning Explorer` Tab)
-- Navigate to **Reasoning Explorer**.
-- Review the `R1`–`R6` symbolic inference rules table and materialized premise-to-conclusion derivations (`[F...] ∧ [F...] ⇒ INF...`).
+- Return to **Reasoning Explorer**.
+- Review the `R1`–`R5` symbolic inference rules table and materialized premise-to-conclusion derivations (`[F...] ∧ [F...] ⇒ INF...`).
 - Run a live trace query in the **Live Question Trace** box to show step-by-step `Backward Rule Decomposition` / `Multi-Hop BFS`.
+
+### Step 6b — Demonstrate Path B Evidence Retrieval (`Ask Questions` Tab)
+- Upload an unseen formatted document (or test `dev_fellowship.docx` / `impulse form.pdf`) and ask a question covered by prose/lists outside Path A's 46 triple rules (e.g., `"Which university is associated with IMPULSE?"` or eligibility criteria).
+- Observe the answer returning cleanly via `answer_source: evidence_repository` (`Path B` scoped BM25 + `ExtractiveEvidenceAnswerer`), and click **Show Evidence** to verify source sentence/paragraph coordinates.
+- Toggle the top-right **Light / Dark Mode** header switcher to demonstrate persistent dark theming across charts, tables, and SVG knowledge graphs.
 
 ### Step 7 — Upload Contradictory Document (Conflict Detection)
 - Return to **Overview -> Load Conflict Sample** (`data/sample_conflict_doc.txt`) OR upload it under **Documents** with **`Append = true`** (`merge` into active KB).

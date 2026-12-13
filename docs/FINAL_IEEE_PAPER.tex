@@ -1,4 +1,4 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[a4paper,conference]{IEEEtran}
 \IEEEoverridecommandlockouts
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
@@ -13,7 +13,7 @@
 
 \begin{document}
 
-\title{A Deterministic Knowledge Graph-Based Framework for Document Question Answering Using Visual Layout Analysis and Symbolic Reasoning}
+\title{A Hybrid Dual-Path Deterministic Document Question Answering System Integrating Visual Layout Analysis, Symbolic Reasoning, and Structured Lexical Evidence Retrieval}
 
 \author{
 \IEEEauthorblockN{Shivam Gupta}
@@ -26,127 +26,168 @@ Bengaluru, India}
 \maketitle
 
 \begin{abstract}
-Question answering over heterogeneous documents requires recovering structured facts from digital and scanned layouts while ensuring that every answer remains grounded in verifiable source evidence. Modern neural Retrieval-Augmented Generation (RAG) and transformer pipelines often obscure provenance and risk unsupported hallucination; moreover, the academic constraints of this project strictly exclude pretrained Natural Language Processing (NLP) pipelines, embeddings, vector databases, RAG, and Large Language Models (LLMs). This paper presents a deterministic, fully inspectable Document Question Answering (DQA) system integrating ResNet-18 visual document-layout classification, preprocessed Optical Character Recognition (OCR), table and section normalization, rule-based triple extraction, provenance-tracked Knowledge Graph (KG) construction, conflict-safe forward and backward chaining, and BFS multi-hop reasoning. Evaluated under CPU execution across heterogeneous formats (TXT, DOCX, PDF, and PNG scans), the system achieves 20/20 on a baseline smoke benchmark, reduces scanned-page CER from 0.2643 to 0.0755 while improving scanned QA from 55.0\% to 80.0\% on the 20-question scanned set, reaches 298/360 (82.78\%) on a 360-question development (DEV) benchmark with 2/2 conflicted inferred derivations suppressed to zero, and attains 152/240 (63.33\%) with 0/240 unsupported answers on a 240-question frozen holdout. Key limitations---including heuristic uncalibrated confidence scores, CPU-only validation (CUDA untested), lack of third-party blind auditing, and rule-coverage gaps on unseen linguistic phrasings---are explicitly disclosed.
+Question answering over heterogeneous institutional documents requires both structured logical inference and resilient coverage of arbitrary document phrasing, while preserving verifiable source provenance. Under strict academic constraints prohibiting pretrained Natural Language Processing (NLP) pipelines, dense embeddings, vector databases, Retrieval-Augmented Generation (RAG), and Large Language Models (LLMs), rule-only Knowledge Graph (KG) pipelines fail whenever unseen linguistic constructions fall outside finite extraction grammars. We present a dual-path deterministic Document Question Answering (DQA) architecture that unites ResNet-18 visual document-layout classification, OpenCV-preprocessed Optical Character Recognition (OCR), and KG symbolic reasoning (Path~A) with a Parallel Original Evidence Repository, scoped BM25 lexical evidence indexing, and deterministic extractive span selection (Path~B), governed by a 5-tier provenance-verifying arbitrator. On unseen development documents ($N=16$), dual-path arbitration increases answer accuracy from 56.25\% (Path~A only) to 93.75\% (+37.50 percentage points) with 100\% retrieval Recall@5. On a locked frozen holdout set spanning PDF, DOCX, and scanned image documents ($N=16$), accuracy improves from 50.00\% to 81.25\% (+31.25 percentage points) with 92.31\% Recall@5, 100\% abstention recall, and 0.00\% unsupported answers. ResNet-18 achieves 85.71\% accuracy and 0.8697 macro-F1 on 154 held-out DocLayNet test crops, while an end-to-end case study on a real multi-table scanned admission PDF recovers answers missed by KG rules alone. All 133 automated tests pass on CPU; limitations including heuristic uncalibrated scores, untested CUDA execution, small evaluation sample size, and internal benchmark authorship are explicitly disclosed.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Document question answering, visual document-layout analysis, ResNet-18, knowledge graphs, symbolic reasoning, forward chaining, backward chaining, conflict-safe inference, explainable AI.
+Document question answering, visual document-layout analysis, ResNet-18, knowledge graphs, symbolic reasoning, BM25 lexical search, extractive QA, evidence provenance, safe abstention.
 \end{IEEEkeywords}
 
 \section{Introduction}
-Reliable Document Question Answering (DQA) across real-world institutional documents---spanning technical specifications, compliance handbooks, tables, and scanned certificates---must extract accurate structured facts and justify every response with explicit provenance \cite{russell2021aima,hogan2021knowledge}. Simple text-extraction or pure OCR-to-keyword scripts suffer from two recurring failure modes: (i) scanned pages and multi-column tables lose structural boundaries or introduce noise into downstream rules, and (ii) ungrounded pattern matching or opaque generative models can fabricate claims when evidence is conflicting, ambiguous, or absent.
+Institutional Document Question Answering (DQA) over digital documents (TXT, DOCX, PDF) and noisy scanned forms requires high factual precision and transparent source justification \cite{russell2021aima,hogan2021knowledge}. Under strict academic requirements forbidding pretrained NLP toolkits, dense embeddings, vector databases, RAG, and LLMs, purely rule-based KG extraction suffers from structural brittleness: any fact expressed outside finite extraction patterns cannot enter the triple store, causing false abstentions on visibly present eligibility rules, deadlines, roles, or multi-item lists. Conversely, plain full-text search without typed relations cannot perform transitive inference, conflict quarantine, or logical path proofs.
 
-To enforce strict explainability under explicit academic constraints excluding NLP libraries, dense vector stores, RAG, and LLMs, we design an end-to-end hybrid architecture combining computer vision layout analysis with classical symbolic AI. Visual layout perception via ResNet-18 is strictly decoupled from semantic interpretation: the convolutional model classifies visual regions while deterministic parsers, predicate registries, and symbolic inference chains generate every answer. The main contributions are:
+To resolve both limitations without violating symbolic and vision-based constraints, we replace the brittle linear extraction funnel with a \textbf{dual-path hybrid DQA architecture}:
 \begin{enumerate}
-\item An integrated multi-format ingestion pipeline (TXT, DOCX, PDF, PNG/JPG/TIFF) combining 5-class ResNet-18 layout segmentation, evidence-aware Figure overrides, page deskewing, RapidOCR confidence gating, repeated table-header deduplication, and multi-column OCR table reconstruction.
-\item A deterministic clause normalization, entity-boundary, order-independent surname disambiguation, active/passive voice, negation, and temporal/quantitative triple extractor feeding a provenance-tracked Knowledge Graph.
-\item Conflict-safe forward chaining, side-effect-free backward chaining, BFS path discovery, heuristic certainty bounds, and deterministic template answer generation with explicit conflict and abstention states.
-\item A longitudinal experimental reconciliation across smoke, DEV, internal precision audit, and frozen holdout evaluations under strict reproducibility checks.
+    \item \textbf{Decoupled Visual-OCR Ingestion:} OpenCV preprocessing, ResNet-18 5-class layout segmentation, and RapidOCR extract structure-aware segments, column-sorted tables, and bounded character offsets without leaking semantic assumptions into visual classification \cite{he2016deep,pfitzmann2022doclaynet}.
+    \item \textbf{Parallel Dual Store:} Every ingested document populates both a canonical symbolic KG (\texttt{KnowledgeBase}) for Path~A reasoning and a \texttt{Parallel Evidence Repository} (\texttt{EvidenceRepository}) retaining 100\% of lossless sentences, paragraphs, headings, key-value pairs, consolidated lists, and table rows linked via \texttt{linked\_fact\_ids}.
+    \item \textbf{Deterministic Lexical \& Extractive Path~B:} A rule-based \texttt{DeterministicQuestionAnalyzer}, inverted scoped BM25 scorer \cite{robertson2009bm25}, and \texttt{ExtractiveEvidenceAnswerer} answer unseen document phrasings using same-unit entity/topic coherence without neural models.
+    \item \textbf{5-Tier Arbitration \& Traceable UI:} \texttt{AnswerArbitrator} merges Path~A and Path~B via explicit precedence, hard symbolic refusal preservation, cross-path discrepancy alerts, and an 8-workspace FastAPI web interface with persistent Light/Dark theming.
 \end{enumerate}
 
 \section{Related Work}
-\subsection{Document Layout Analysis and OCR}
-Structured document understanding distinguishes headings, prose paragraphs, lists, tables, and figures prior to text parsing. Standard deep vision backbones such as ResNet-18 \cite{he2016deep} enable transfer-learned layout classification over benchmark corpora including DocLayNet \cite{pfitzmann2022doclaynet} and PubLayNet \cite{zhong2019publaynet}. In symbolic DQA, pairing convolutional layout classification with geometric reading-order reconstruction preserves table cell headers and isolates non-textual figures without relying on language-model tokenizers.
+\textbf{Visual Layout Segmentation.} CNN backbones pretrained on natural images transfer cleanly to physical region classification across scientific and administrative pages. Pfitzmann et al.~\cite{pfitzmann2022doclaynet} introduced DocLayNet for diverse multi-domain document segmentation, complementing PubLayNet~\cite{zhong2019publaynet}. Using ResNet-18~\cite{he2016deep} solely as a coarse layout discriminator keeps semantic interpretation deterministic and inspectable.
 
-\subsection{Knowledge Graphs and Symbolic Reasoning}
-Classical AI systems represent domain assertions as labeled directed multigraphs of Subject-Predicate-Object (SPO) triples with explicit schema and provenance links \cite{sowa2000knowledge,brachman2004knowledge,hogan2021knowledge}. Forward chaining derives transitive closure via Horn-like inference rules until fixpoint, whereas backward chaining performs goal-driven recursive subgoal decomposition with cycle prevention \cite{russell2021aima,genesereth1987logical}. Extending deterministic chaining with premise-conflict blocking and strict abstention prevents contradicting assertions from propagating unverified multi-hop conclusions.
+\textbf{Symbolic Knowledge Graphs and Lexical Retrieval.} Classical knowledge representation formalisms~\cite{brachman2004knowledge,sowa2000knowledge,genesereth1987logical} emphasize explicit predicates, typed entities, and rule-based forward and backward chaining with traceable derivations~\cite{russell2021aima,hogan2021knowledge}. Because finite symbolic patterns inevitably exhibit recall gaps on open document prose, probabilistic lexical scoring via BM25~\cite{robertson2009bm25} combined with explicit phrase, heading, and table structure matching offers an explainable fallback free of dense embeddings or generative models.
 
-\section{Proposed System Architecture}
-As illustrated in Fig.~\ref{fig:arch}, document ingestion decouples visual structure perception from symbolic knowledge construction and logical inference across ten deterministic stages.
+\section{System Architecture}
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.96\textwidth]{fig1_final_architecture.png}
-\caption{End-to-end hybrid visual layout and deterministic symbolic Document QA pipeline (Zero NLP / Zero RAG / Zero LLM).}
+\includegraphics[width=0.92\textwidth]{fig1_hybrid_architecture.png}
+\caption{Hybrid Dual-Path Deterministic DQA Architecture uniting visual layout classification (ResNet-18), preprocessed OCR, structured triple extraction (Path~A), Parallel Evidence Repository + BM25 extractive retrieval (Path~B), 5-tier arbitration, and FastAPI Light/Dark UI.}
 \label{fig:arch}
 \end{figure*}
 
-Input files enter \texttt{DocumentIngestor}, which routes TXT, DOCX, text PDF, and scanned PDF/image pages through format-specific parsers. Images and embedded-text-free PDF pages are deskewed via OpenCV projection geometry, segmented morphologically, classified by ResNet-18, and transcribed once via RapidOCR. Structured tables (from DOCX, PyMuPDF, or reconstructed multi-column OCR rows) and section headers attach metadata cleanly to each \texttt{DocumentSegment}. Next, \texttt{RuleBasedExtractor} enforces OCR confidence thresholding, normalizes clauses, resolves relation direction and negation polarity, and emits provenance-complete \texttt{Fact} records into \texttt{KnowledgeBase}. The KG indexes canonical entity identifiers, handles cross-document aliases and collisions, and detects functional and polarity contradictions. Finally, \texttt{SymbolicReasoningEngine}, \texttt{QuestionProcessor}, and \texttt{AnswerGenerator} compute traceable answers, heuristic certainty bounds, conflict refusals, and classified abstentions served over a FastAPI backend and 8-workspace web interface.
+As illustrated in Fig.~\ref{fig:arch}, the FastAPI application orchestrates 19 modular Python components under \texttt{app/} strictly compliant with non-NLP/non-RAG constraints.
+
+\textbf{Ingestion, Visual Layout, and OCR Pipeline.} \texttt{DocumentIngestor} (\texttt{app/ingestion.py}) routes TXT, DOCX, digital PDF, scanned PDF, and image files. For scanned pages and bitmaps, \texttt{VisualDocumentClassifier} segments candidate regions via OpenCV contours, maps layout classes via a 5-class ResNet-18 model, and sorts regions into human reading order. \texttt{OCRExtractor} stabilizes geometry through projection skew deskewing ($|\theta| \ge 0.35^\circ$), conditional denoising/CLAHE contrast enhancement, adaptive \texttt{INTER\_AREA} scaling ($\le 2400$\,px long side), 20\,px white border padding, RapidOCR detection/recognition, and CRNN single-line recovery over uncovered ink bands. Table structures, sibling list continuations, and key-value blocks are parsed with geometric coordinates and character offsets.
+
+\textbf{Path~A (Symbolic KG Reasoning).} Validated segments pass through \texttt{RuleBasedExtractor} (46 deterministic grammar patterns spanning active/passive relations, acronym definitions, coordination, negation polarity, temporal/quantitative bounds, and vertical tabular profiles) normalized against 73 canonical predicate specifications in \texttt{PredicateRegistry}. \texttt{KnowledgeBase} resolves aliases, assigns canonical identifiers (\texttt{ENT0001}\dots), isolates functional/polarity contradictions (\texttt{ConflictRecord}), and indexes multi-document provenance. \texttt{QuestionProcessor} (20 symbolic templates) maps user queries to \texttt{SymbolicReasoningEngine}, executing conflict-safe forward chaining (rules \texttt{R1}--\texttt{R5}), side-effect-free backward chaining, and bounded Breadth-First Search (BFS) multi-hop traversal.
+
+\textbf{Path~B (Parallel Evidence \& Extractive QA).} Independently of extraction rules, \texttt{DocumentIngestor} mirrors all raw sentences, multi-sentence paragraphs, section headings, \texttt{key\_value} pairs, sibling/consolidated \texttt{list\_item}s, \texttt{table\_header}s, and \texttt{table\_row}s into \texttt{EvidenceRepository} (\texttt{app/evidence\_repository.py}). Unmatched clauses (e.g., eligibility criteria, institution associations, deadlines) remain searchable with \texttt{linked\_fact\_ids=[]}. \texttt{LexicalEvidenceIndex} indexes normalized, suffix-stemmed tokens and controlled query synonyms to score evidence units for \texttt{ExtractiveEvidenceAnswerer}.
+
+\textbf{Web Platform and Theme Architecture.} A FastAPI server (\texttt{app/main.py}) exposes document upload, scoped QA, auto-suggestions, evidence inspection (\texttt{/api/evidence}), lexical search (\texttt{/api/search}), KG SVG visualization, visual layout inspection, and evaluation views across an 8-workspace web interface supporting dynamic CSS custom-property Light/Dark theme switching persisted in \texttt{localStorage}.
 
 \section{Methodology}
-\subsection{Visual Document-Layout Classification}
-Pages and OpenCV morphological crops are resized to $224 \times 224$ RGB tensors and evaluated by a two-stage transfer-learned ResNet-18 \cite{he2016deep} trained on five DocLayNet \cite{pfitzmann2022doclaynet} classes: \emph{Paragraph/Text}, \emph{Heading/Title}, \emph{Table}, \emph{Figure/Image}, and \emph{List/Structured Block}. Predictions below threshold $0.45$ map to \emph{Other/Unknown} fallback. To prevent accidental suppression when a framed text page is visually misclassified as \emph{Figure/Image}, ingestion applies an evidence-aware override retaining the region if full-page OCR finds $\ge 2$ high-confidence ($\ge 0.78$) multi-word prose lines inside its bounding box. Although Phase~2 expanded an analytical 9-class layout corpus, the active production checkpoint remains the 5-class DocLayNet model.
+\subsection{Decoupled Visual Perception and OCR Confidence Gating}
+ResNet-18 is initialized with ImageNet-1K weights (\texttt{ResNet18\_Weights.DEFAULT}) and fine-tuned across five coarse layout classes (\textit{Heading / Title}, \textit{Paragraph / Text}, \textit{Table}, \textit{List / Structured Block}, \textit{Figure / Image}) using two-stage training (3 frozen backbone epochs followed by 3 full fine-tuning epochs, seed 42). At inference, regions below softmax confidence $\tau_{\text{vis}} = 0.45$ revert to conservative rule heuristics, while text-rich regions identified by RapidOCR override spurious \textit{Figure} classifications.
 
-\subsection{OCR Preprocessing and Table/Section Integration}
-Scanned pages undergo affine deskewing ($|\hat{\theta}| \ge 0.35^\circ$), conditional median denoising and CLAHE contrast enhancement for low-contrast scans, resolution scaling, and a 20\,px white quiet border to reduce border character truncation. Multi-column OCR items are grouped along shared baselines by \texttt{\_sort\_column\_aware}; horizontally aligned short cell blocks are kept intact as tabular rows rather than split into vertical prose columns, and contiguous multi-row OCR tables reconstruct column headers and row arrays cleanly. Repeated identical header rows in DOCX and PDF tables are deduplicated, and strict heading checks isolate section context without letting bullet points overwrite section titles.
-
-\subsection{Deterministic Extraction, Entities, and Relations}
-Text segments below $\tau_{\text{ocr}} = 0.55$ are quarantined (\texttt{REJECTED\_LOW\_CONFIDENCE}) rather than emitted as triples. Accepted sentences undergo clause splitting (subordinate openers, relative-clause guards, shared-subject coordination) preserving source offsets. Ordered grammar patterns extract entities and predicates mapped through an asymmetric \texttt{predicate\_registry} (enforcing non-equivalence such as $\text{owns} \neq \text{manages}$ and $\text{supplied\_by} \neq \text{created\_by}$).
-
-\texttt{KnowledgeBase} implements order-independent person surname resolution across document insertion orders: unique multi-token capitalized names (\emph{Paul Scully}) retroactively consolidate earlier honorific mentions (\emph{Mr Scully}), whereas colliding surnames (\emph{John Smith} and \emph{Mary Smith}) revoke tentative bindings, restore original surface strings, and quarantine ambiguous surname tokens. Active vs.\ passive voice rules invert patient-agent roles and reject speculative uncertainty hedges (\emph{possibly}, \emph{allegedly}) prior to KG admission. Table cell extractor \texttt{EXT\_TABLE\_CELL} attaches \texttt{"Structured Data Table"} context and scales certainty when sourced from OCR tables.
-
-\subsection{Conflict-Safe Symbolic Inference and Heuristic Confidence}
-Each extracted fact $f$ receives an uncalibrated deterministic heuristic certainty score combining rule reliability $r_{\text{rule}}$ and OCR attenuation:
+To block OCR noise from corrupting symbolic facts, extracted segments require line-mean confidence $\ge 0.55$; weak OCR segments are quarantined rather than promoted to KG triples. Each admitted extracted triple $f$ computes OCR-attenuated confidence:
 \begin{equation}
-c(f) = \min\!\big(1.0,\; r_{\text{rule}} \cdot m_{\text{ocr}}(s)\big),
-\label{eq:ext_conf}
+c(f) = \operatorname{clip}_{[0,1]}\!\left(c_{\text{rule}}(f) \cdot m_{\text{ocr}}(s)\right),
 \end{equation}
-where $m_{\text{ocr}}(s) = c_{\text{ocr}}(s)$ for OCR-derived prose or table rows ($c_{\text{ocr}} \ge 0.55$) and $1.0$ for digital text.
+where $c_{\text{rule}}(f)$ denotes base grammar reliability and $m_{\text{ocr}}(s) = c_{\text{ocr}}(s)$ for OCR-derived segments $s$ ($1.0$ otherwise).
 
-Forward chaining applies six transitive/inheritance rules ($R_1$--$R_6$, e.g., \emph{is\_a} transitivity and spatial containment via \emph{is\_part\_of} + \emph{located\_in}) iteratively to fixpoint. To prevent derived beliefs from exceeding weaker evidence or propagating contradictions, an inferred fact $f_{\text{inf}}$ derived from premise set $\mathcal{P}(f_{\text{inf}})$ is admitted only if every premise is uncontested in positive and polarity conflict indices, and receives bounded certainty:
+\subsection{Conflict-Safe Symbolic Chaining and Provenance}
+Fig.~\ref{fig:kg_ev} depicts bidirectional provenance across the dual store. Canonical entity resolution consolidates aliases independently of insertion order and quarantines ambiguous surnames. Forward chaining applies rules \texttt{R1}--\texttt{R5} until fixpoint while excluding disputed or conflicted premises:
 \begin{equation}
-c(f_{\text{inf}}) = 0.90 \cdot \min_{p \in \mathcal{P}(f_{\text{inf}})} c(p),
-\label{eq:inf_conf}
+c(f_{\text{inf}}) = \max\!\left(0.0,\, 0.90 \cdot \min_{p \in P(f_{\text{inf}})} c(p)\right),
 \end{equation}
-inheriting premise OCR minimums and section context. Backward chaining executes recursive subgoal proofs read-only without mutating \texttt{kb.facts} during question answering. \texttt{AnswerGenerator} filters any unverified premises, invokes negative-triple refutation for boolean queries directly negated in the KG, enforces $c_{\text{ans}} = 0.0$ on abstentions/conflicts, and outputs $c_{\text{ans}} = \min_{f \in \mathcal{S}} c(f)$ over supporting evidence $\mathcal{S}$.
+preserving monotonic decay across multi-hop derivations. Incremental document deletion removes associated triples, recomputes inferences without stale closure artifacts, and purges corresponding \texttt{EvidenceUnit}s and lexical postings atomically.
 
-\section{Experimental Setup}
-Evaluation uses four complementary datasets constructed under document-level split isolation without cross-split page overlap:
-\begin{itemize}
-\item \textbf{Visual Layout Data:} 1,215 5-class DocLayNet-small \cite{pfitzmann2022doclaynet} crops (900 train, 161 val, 154 held-out test across 49 unique pages, CDLA-Permissive-1.0) plus a Phase~2 expanded 6,851-crop analytical set (6,351 9-class DocLayNet + 500 PubLayNet \cite{zhong2019publaynet} crops).
-\item \textbf{Phase 1 Baseline Suite:} 20 fixed questions over 22 triples (both digital text and scanned PNG variants).
-\item \textbf{DEV Corpus (360 Questions):} 15 multi-format documents (TXT, DOCX, PDF, clean and skewed/noisy PNG scans) spanning 11 categories, 212 unique gold triples, and 182 document segments.
-\item \textbf{Historical Frozen Holdout (240 Questions):} 11 disjoint test documents covering unseen domains, run strictly \emph{once} after final Phase~6.3 lock with aggregate reporting only (zero rule tuning against frozen items).
-\end{itemize}
-All tests executed on Windows CPU (\texttt{PyTorch 2.15.0+cpu}, RapidOCR ONNX); NVIDIA CUDA paths exist in code but remain untested. Precision is audited internally using seeded stratification ($N=107$ at Stage~3) reported with 95\% Wilson confidence intervals \cite{wilson1927probable}; true external third-party validation remains pending.
-
-\section{Results and Discussion}
-\subsection{Visual Classification and Scanned OCR Gains}
-On the 154-crop held-out DocLayNet test split, ResNet-18 achieves 85.71\% accuracy and 0.8697 macro-F1 (Table/Figure F1 = 1.000) at 43.60\,ms/image on CPU. Fig.~\ref{fig:eval}(a) shows that Phase~3 deskewing, quiet-border padding, and confidence gating reduced CER from 0.2643 to 0.0755 and WER from 0.2817 to 0.0753 on the Phase~1 scanned benchmark, boosting scanned extraction F1 from 0.7368 to 0.8780 and scanned QA accuracy from 55.0\% (11/20) to 80.0\% (16/20).
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{fig2_evaluation_summary.png}
-\caption{Verified experimental results: (a) Phase 1 vs.\ Phase 3 scanned pipeline gains on the 20-question scanned set; (b) Phase 6.1 vs.\ Phase 6.3 longitudinal progression across DEV (360), strict gold-triple recovery (212), and locked frozen holdout (240).}
+\includegraphics[width=0.90\textwidth]{fig3_kg_evidence_provenance.png}
+\caption{Dual-store provenance model synchronizing canonical Knowledge Graph triples (left) with lossless EvidenceRepository units (right) via \texttt{doc\_id}, geometric bounding locations, OCR confidence, and \texttt{linked\_fact\_ids}.}
+\label{fig:kg_ev}
+\end{figure*}
+
+\subsection{Scoped BM25 Lexical Retrieval and Extractive Span Selection}
+\texttt{DeterministicQuestionAnalyzer} tokenizes queries deterministically without pretrained NLP taggers, performing UK/US spelling folding, suffix normalization, entity detection, interrogative intent classification (\texttt{definition}, \texttt{person\_role}, \texttt{location}, \texttt{list}, \texttt{temporal}, \texttt{quantity}, \texttt{table\_lookup}, \texttt{boolean}, \texttt{eligibility}), and focus-term weighting. \texttt{LexicalEvidenceIndex} ranks every \texttt{EvidenceUnit} $u$ using scoped BM25~\cite{robertson2009bm25} ($k_1 = 1.4, b = 0.65$) plus explicit structural and phrase signals:
+\begin{equation}
+S(q,u) = \max\!\left(0,\, B_{\text{cov}}(q,u) + \Phi_{\text{struct}}(q,u)\right) \cdot f_{\text{ocr}}(u) \cdot \rho_{\text{role}}(u),
+\end{equation}
+where $B_{\text{cov}}(q,u) = \text{BM25}(q,u)\cdot(0.45 + 0.55\,\text{cov}(q,u))$ scales BM25 by query stem coverage, $\Phi_{\text{struct}}$ sums exact entity boundary bonuses, contiguous phrase/bigram hits, parent-heading overlap (non-heading units only), table header overlap, and specificity bias, $f_{\text{ocr}}(u) = 0.85 + 0.15\,c_{\text{ocr}}(u)$ adjusts for OCR reliability, and $\rho_{\text{role}}(u) = 0.30$ down-weights bare section headers relative to answer-bearing prose, key-values, lists, and table rows ($\rho_{\text{role}}=1.0$).
+
+\texttt{ExtractiveEvidenceAnswerer} inspects top-ranked units via same-unit entity and topic coherence gates (e.g., preventing a question about entity $X$ from extracting a paragraph about entity $Y$ merely via generic topic keywords). Specialized deterministic extractors isolate parenthetical acronym expansions, key-value targets, aligned table cells, consolidated list items, dated values, quantities with units, boolean polarity indicators, and institution affiliations.
+
+\subsection{5-Tier Arbitration and Safe Abstention}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\columnwidth]{fig2_qa_workflow.png}
+\caption{End-to-end deterministic QA execution workflow with parallel Path~A / Path~B processing, conflict guards, and fail-safe abstention.}
+\label{fig:workflow}
+\end{figure}
+
+As shown in Fig.~\ref{fig:workflow}, \texttt{AnswerArbitrator} (\texttt{app/answer\_arbitrator.py}) enforces strict 5-tier precedence:
+\begin{enumerate}
+    \item \textbf{Symbolic Refusal Preservation:} KG conflicts (\texttt{Conflicting evidence}), entity ambiguity (\texttt{Ambiguous query}), unit mismatches, and unresolved temporal constraints immediately block unsafe Path~B override.
+    \item \textbf{Priority 1--2 (Verified KG Direct / Inferred / Multi-Hop):} Retained when Path~A succeeds; additionally, \texttt{AnswerArbitrator} checks top Path~B spans for disjoint scalars or entity tokens and attaches a visible \texttt{CROSS\_PATH\_DISCREPANCY} alert whenever Path~A and direct Path~B disagree.
+    \item \textbf{Priority 3 (\texttt{direct\_extractive}):} When Path~A lacks a matching rule/triple, a clean Path~B extracted span (acronym, role, organization, list, quantity, date, table cell) returns as \texttt{Directly supported} with \texttt{answer\_source="evidence\_repository"}.
+    \item \textbf{Priority 4 (\texttt{Relevant passage (Tentative)}):} High-coherence evidence passages whose concise span cannot be isolated return explicitly labeled tentative answers citing exact document locations.
+    \item \textbf{Priority 5 (Safe Abstention):} Queries failing coherence, minimum score, or entity gates abstain at 0\% confidence with inspectable reasoning traces.
+\end{enumerate}
+
+\section{Experimental Setup}
+All experiments ran deterministically on Windows CPU (Python 3.14; PyTorch 2.15.0+cpu; \textbf{CUDA hardware untested}). Two distinct non-overlapping evaluation tracks are reported strictly separately so historical Path~A metrics are never conflated with Reframe dual-path metrics:
+\begin{itemize}
+    \item \textbf{Visual Layout Dataset:} 1,215 balanced DocLayNet-derived crops (900 train, 161 validation, 154 document-disjoint held-out test crops across 5 classes, CDLA-Permissive-1.0~\cite{pfitzmann2022doclaynet}).
+    \item \textbf{Reframe Dual-Path Benchmark:} Two unseen multi-format corpora authored independently of historical Path~A development: (a)~\textbf{DEV} ($N=16$: 13 answerable, 3 unanswerable across \texttt{dev\_fellowship.docx} and \texttt{dev\_lab\_network.txt}), and (b)~\textbf{Frozen Holdout} ($N=16$: 13 answerable, 3 unanswerable across \texttt{holdout\_hospital.pdf}, \texttt{holdout\_grant.docx}, and scanned \texttt{holdout\_scan.png}), evaluated once on locked parameters. Historical Phase 1--6.3 KG-only benchmarks ($N=20$, $N=360$, $N=240$) are summarized only for legacy baseline traceability.
+    \item \textbf{Real Scanned Form Case Study:} Actual university admission prospectus scan (\texttt{impulse form.pdf}) evaluated on five representative user questions plus university affiliation lookup.
+\end{itemize}
+
+\section{Results and Discussion}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig4_reframe_evaluation.png}
+\caption{Empirical evaluation summary: (a) Dual-Path Hybrid accuracy vs.\ Path~A KG-Only across DEV and Frozen Holdout sets ($N=16$ each); (b) ResNet-18 held-out test per-class F1 across 154 DocLayNet crops.}
 \label{fig:eval}
 \end{figure*}
 
-\subsection{Reconciled Extraction, QA, and Conflict-Safe Inference}
-Table~\ref{tab:consolidated} reconciles verified outcomes across all phases using consistent metric definitions:
+\subsection{Visual Layout Classification and Preprocessing}
+On the 154 held-out DocLayNet crops (Fig.~\ref{fig:eval}b), ResNet-18 achieves \textbf{85.71\% accuracy}, 0.8707 macro-precision, 0.8859 macro-recall, and \textbf{0.8697 macro-F1} at 43.60\,ms/crop CPU latency (\textit{Figure/Image}: 1.000 F1, support 18; \textit{Table}: 1.000 F1, support 34; \textit{List/Structured}: 0.8056 F1, support 40; \textit{Paragraph/Text}: 0.7792 F1, support 40; \textit{Heading/Title}: 0.7636 F1, support 22). Perfect \textit{Table} and \textit{Figure} discrimination reliably gates downstream table reconstruction and suppresses diagram OCR noise. Historically on Phase~3 scanned test images, geometric preprocessing reduced OCR CER from 0.2643 to 0.0755 and raised 20-question scanned QA from 55.0\% to 80.0\%.
+
+\subsection{Dual-Path Reframe Evaluation (Path~A vs.\ Hybrid)}
 \begin{table*}[t]
 \centering
-\caption{Consolidated Longitudinal Results Across Phases (Verified Against Recorded Evaluation Artifacts)}
-\label{tab:consolidated}
-\scriptsize
-\begin{tabular}{@{}llll@{}}
+\caption{Dual-Path Reframe R4 Evaluation (DEV vs.\ Locked Frozen Holdout) and Contextual Historical Baselines}
+\label{tab:eval}
+\small
+\begin{tabular}{@{}llcccccc@{}}
 \toprule
-\textbf{Phase} & \textbf{Primary Improvement} & \textbf{Verified Key Metrics (Exact Denominators)} & \textbf{Primary Disclosed Limitation} \\
+\textbf{Evaluation Track} & \textbf{Configuration} & \textbf{Acc. (\%)} & \textbf{KG Cov.} & \textbf{Rec.@5} & \textbf{Evid. Val.} & \textbf{Abst. R} & \textbf{Unsupp.} \\
 \midrule
-Phase 1 & ResNet-18 + OCR + Baseline QA & Digital QA 20/20; Visual Test Acc 85.71\% (154 crops); Scan QA 11/20 (55.0\%) & Scan CER 0.2643; noisy layout gaps \\
-Phase 2 & Dataset Expansion \& Split Hygiene & 6,851 visual crops (DocLayNet + PubLayNet); 600 QA (360 DEV / 240 Frozen) & ResNet checkpoint still 5-class \\
-Phase 3 & Deskew, Border Pad \& Table OCR & Scan CER 0.2643 $\rightarrow$ 0.0755; Scan F1 0.7368 $\rightarrow$ 0.8780; Scan QA 16/20 & Noisy unseen scan CER 0.1639 \\
-Phase 4 & Negation, Temporal, Canonical KG & Provenance completeness 100\%; Phase 4 DEV triple recall 173/212 (81.60\%) & Relaxed string matching in P4 metric \\
-Phase 5.1 & Structured Parser \& Abstention Audit & DEV Scoped 297/360 (82.50\%); Frozen 152/240 (63.33\%); 0 unsupported & Conservative abstention on frozen phrasing \\
-Phase 6.1 & Clause Understanding & Strict Gold Direct 167/212; Internal Audited Precision 92/97 (94.85\%) & 2 conflicted inferred facts; partial drops \\
-Phase 6.2 & Entity/Relation \& Conflict Safety & DEV 298/360; Strict Gold 169/212; Family 173/212; Conflicted Inf 2 $\rightarrow$ 0; Audits 106/107 & Cross-sentence year gap; V2-DEV-0253* \\
-Phase 6.3 & End-to-End Integration & \textbf{93/93 tests; 4/4 scenarios; DEV 298/360; Global 294/360; Frozen 152/240} & Uncalibrated heuristic confidence; CPU-only \\
+Reframe DEV ($N=16$) & Path~A KG Only & 56.25\% & 46.15\% & -- & 100\% & 100\% & 0.00\% \\
+Reframe DEV ($N=16$) & \textbf{Dual-Path Hybrid} & \textbf{93.75\%} & 46.15\% & \textbf{100.00\%} & \textbf{100\%} & \textbf{100\%} & \textbf{0.00\%} \\
+Reframe Frozen ($N=16$) & Path~A KG Only & 50.00\% & 38.46\% & -- & 100\% & 100\% & 0.00\% \\
+Reframe Frozen ($N=16$) & \textbf{Dual-Path Hybrid} & \textbf{81.25\%} & 38.46\% & \textbf{92.31\%} & \textbf{100\%} & \textbf{100\%} & \textbf{0.00\%} \\
+\midrule
+\multicolumn{8}{@{}l@{}}{\textit{Historical Path~A Baseline Context (Phase 1--6.3, KG-Only Era; Non-Comparable Denominators):}} \\
+Phase 6.3 DEV ($N=360$) & Path~A KG Only & 82.78\% & -- & -- & -- & -- & 0.00\% \\
+Phase 6.3 Frozen ($N=240$) & Path~A KG Only & 63.33\% & -- & -- & -- & -- & 0.00\% \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-Under strict token-normalized gold matching without substring inflation (Phase~6.1 onward), direct strict gold-triple recovery rose from 167/212 (78.77\%) to 169/212 (79.72\%), predicate-family recovery improved from 170/212 (80.19\%) to 173/212 (81.60\%), and internal stratified audited precision reached 106/107 (99.07\%, Wilson 95\% CI $[0.9490, 0.9983]$). Crucially, conflict-safe inference reduced conflicted inferred facts on DEV from 2/22 to 0/20, correcting contradictory multi-hop responses (such as resolving the \emph{Oncology Imaging Lab} location anomaly from a polluted contradictory list to consistent \emph{"Bengaluru."}).
+Table~\ref{tab:eval} and Fig.~\ref{fig:eval}a quantify the structural impact of the Parallel Evidence Repository and Priority~3--4 fallback:
+\begin{itemize}
+    \item \textbf{Accuracy Recovery Without Rule Overfitting:} On unseen DEV documents (20 KG triples vs.\ 25 evidence units, 12 lacking any extraction triple), Path~A reached only 56.25\%, whereas Dual-Path Hybrid reached \textbf{93.75\%} (exact match 87.50\% on 7/8 concise lookups, 2.73\,ms mean QA latency). On the locked Frozen Holdout (27 evidence units, 13 without triples), Path~A achieved 50.00\% while Dual-Path Hybrid reached \textbf{81.25\%} (+31.25\,pp, exact match 77.78\%, Recall@5 92.31\%, Precision@5 61.03\%, 3,080.02\,ms mean multi-format ingestion including OCR, 2.40\,ms mean QA latency).
+    \item \textbf{Zero Unsupported Claims:} Evidence validity, abstention precision, and abstention recall all achieved \textbf{100\%} across both Reframe splits with \textbf{0.00\%} unsupported answers, confirming that lexical retrieval did not weaken abstain safety.
+\end{itemize}
 
-DEV Scoped QA reached 298/360 (82.78\%, covered accuracy 236/250 = 94.40\%, median latency 0.98\,ms, P95 21.44\,ms) and Global QA reached 294/360 (81.67\%). On DEV, the single flagged ``unsupported'' count (1/360, \texttt{V2-DEV-0253}) stems from an inherited annotation discrepancy where the expected answer (\texttt{AUD-2025-MC09}) is explicitly stated in \texttt{dev\_doc\_06} but labeled unanswerable in the benchmark JSON; genuine hallucinated unsupported claims equal 0/360. Two-run determinism verified exact equality across extracted facts, KB entities, IDs, aliases, inferred facts, conflicts, answer strings, confidence scores, and evidence references (`10/10` checks `True`). Finally, live `uvicorn` HTTP smoke tests verified 9/9 checks across TXT, DOCX tables (with repeated-header deduplication), PDF multi-hop, 3-column scanned OCR tables, multi-doc conflict refusal, document deletion recovery, and 400/404 error responses, while the locked 240-question frozen holdout yielded 152/240 (63.33\%, 0/240 unsupported, median latency 1.53\,ms).
+\subsection{Scanned Form Case Study (\texttt{impulse form.pdf})}
+On the real multi-column scanned institutional PDF (\texttt{impulse form.pdf}, 88.62\% mean OCR confidence, 31 admitted KG facts across 4 segmented regions), pre-Reframe rule-only QA failed on role, discipline-list, opportunity-list, and affiliation queries. With column-sorted OCR reconstruction plus Path~B fallback:
+\begin{itemize}
+    \item \textit{``What does IMPULSE stand for?''} $\rightarrow$ exact acronym expansion recovered cleanly from paragraph prose.
+    \item \textit{``Who is the Chief Faculty Mentor?''} $\rightarrow$ \textit{Dr.\ M.C.\ Murugesh} recovered with cell provenance (\texttt{Page 1, Table ...\#table\_2, Col 3, Row 2}).
+    \item \textit{``Which disciplines / industry opportunities?''} $\rightarrow$ full 8-item lists consolidated without truncation.
+    \item \textit{``Which university is associated with IMPULSE?''} $\rightarrow$ answered via Path~B \texttt{evidence\_repository} (\textit{M.S.\ Ramaiah University of Applied Sciences (MSRUAS)}, Paragraph~11) despite no university-affiliation grammar rule existing in Path~A.
+    \item Out-of-scope query (\textit{Robotics Department equipment}) $\rightarrow$ cleanly abstained at 0\% confidence.
+\end{itemize}
+
+\subsection{System Reliability Verification}
+All \textbf{133 / 133} automated tests across 10 test suites (\texttt{test\_*.py}) pass after the final UI theme update with zero skipped assertions. Automated static inspection confirms zero NLP, LLM, embedding, or vector-database imports across all modules, and live Chromium verification confirmed end-to-end ingestion, dual-path QA, evidence inspection, and Light/Dark mode transitions with zero console or HTTP 5xx errors.
 
 \section{Limitations}
-Explicit system boundaries remain:
+To preserve rigorous academic reporting, the following limitations remain explicitly open:
 \begin{enumerate}
-\item \textbf{Rule-Based Linguistic Coverage:} Complex unseen syntax, cross-sentence anaphora (\emph{"They"}), passive prohibition queries, and implicit cross-paragraph temporal inference remain outside rule scope, limiting frozen holdout accuracy to 63.33\% (and 3/10 canonical frozen comparisons).
-\item \textbf{Uncalibrated Confidence Scores:} Scores in \eqref{eq:ext_conf}--\eqref{eq:inf_conf} provide deterministic ordering bounds rather than calibrated probabilistic likelihoods.
-\item \textbf{Model and Hardware Scope:} The production ResNet-18 checkpoint remains 5-class rather than 9-class; GPU CUDA execution remains untested.
-\item \textbf{Evaluation Independence and Dataset Quirks:} Precision audits ($N=107$) were conducted internally; third-party blind human validation is not yet executed. Legacy annotation conflict \texttt{V2-DEV-0253} and the 122/122 internally authored capability suite are preserved transparently without editing gold labels.
+    \item \textbf{Compact Reframe Benchmark Sample \& Internal Authorship:} The Reframe R4 DEV ($N=16$) and Frozen Holdout ($N=16$) corpora were internally authored within this project; larger external blind datasets are needed for statistical generalization with narrow confidence intervals \cite{wilson1927probable}.
+    \item \textbf{Uncalibrated Heuristic Confidence Scores:} Symbolic reliability ($0.90$ hop decay) and BM25 lexical scores are inspectable ordinal rankings rather than calibrated posterior probabilities.
+    \item \textbf{CPU-Only Validation:} ResNet-18 training and ONNX OCR execution were benchmarked solely on CPU; GPU/CUDA acceleration paths remain untested.
+    \item \textbf{Residual Non-Prose Layout \& OCR Gaps:} Path~B cannot recover text never emitted by RapidOCR on extreme low-contrast scans, and ResNet-18 uses the 5-class DocLayNet checkpoint rather than finer 9-class sub-labels.
 \end{enumerate}
 
 \section{Conclusion and Future Work}
-We presented a completely deterministic, visual-layout-aware Knowledge Graph DQA system operating strictly without NLP libraries, embeddings, vector databases, or generative LLMs. Across Phases 1--6.3, the platform demonstrates reliable multi-format ingestion, conflict-safe forward chaining, side-effect-free backward proof traces, and verifiable abstention with zero ungrounded hallucinations across 93 automated tests and a locked 240-question holdout. Future work will pursue third-party external blind validation, statistical confidence calibration over independent corpora, expanded deterministic predicate grammars for unseen comparative phrasing, and 9-class layout classifier training on GPU hardware.
+We demonstrated that replacing an extraction-bound symbolic QA funnel with a dual-path deterministic architecture preserves complete explainability and zero-NLP/zero-RAG compliance while overcoming rule-coverage bottlenecks. By coupling ResNet-18 layout segmentation, geometrically stabilized OCR, canonical KG chaining, and a lossless Parallel Evidence Repository queried through scoped BM25 and coherence-gated extractive selectors, hybrid QA accuracy increases by +37.50\,pp on unseen DEV documents (to 93.75\%) and +31.25\,pp on locked multi-format holdout documents (to 81.25\%) with 0.00\% unsupported claims. Future work will incorporate third-party multi-page scanned benchmarks, post-hoc confidence calibration (e.g., isotonic/Platt scaling on held-out development runs), and CUDA latency profiling.
 
 \bibliographystyle{IEEEtran}
 \bibliography{FINAL_IEEE_REFERENCES}

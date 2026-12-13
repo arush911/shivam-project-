@@ -1,22 +1,22 @@
 # Consolidated IEEE Paper Content & Section Mapping
 
-**Title:** A Deterministic Knowledge Graph-Based Framework for Document Question Answering Using Visual Layout Analysis and Symbolic Reasoning  
+**Title:** A Hybrid Dual-Path Deterministic Document Question Answering System Integrating Visual Layout Analysis, Symbolic Reasoning, and Structured Lexical Evidence Retrieval  
 **Author:** Shivam Gupta (`25ETAI410138`, Faculty of Engineering & Technology, B.Tech., Ramaiah University of Applied Sciences, Bengaluru, India)  
-**Target Format:** IEEE Conference Two-Column (`IEEEtran`), maximum 6 pages (`docs/FINAL_IEEE_PAPER.tex` + `docs/FINAL_IEEE_REFERENCES.bib`)
+**Target Format:** IEEE Conference Two-Column (`IEEEtran`, `a4paper`), maximum 6 pages ([`FINAL_IEEE_PAPER.tex`](FINAL_IEEE_PAPER.tex) + [`FINAL_IEEE_REFERENCES.bib`](FINAL_IEEE_REFERENCES.bib))
 
 ---
 
-## Manuscript Structure & Word-Budget Mapping
+## Manuscript Structure & Content Mapping
 
 | Section | Core Technical Content Included | Visual / Equation / Table Support |
 |---|---|---|
-| **Abstract & Index Terms** | Zero NLP/RAG constraints; 5-class ResNet-18 + RapidOCR + deterministic KG + conflict-safe inference; verified P1/P3/DEV/Frozen metrics; explicit limitations. | Exact denominators reported (`20/20`, `55%->80%`, `298/360`, `152/240`) |
-| **I. Introduction** | DQA provenance challenge; limitations of OCR-only QA & opaque generative models; 4 explicit engineering contributions. | Citations: `[1] Russell & Norvig`, `[6] Hogan et al.` |
-| **II. Related Work** | Layout analysis (`ResNet-18`, `DocLayNet`, `PubLayNet`) and Knowledge Graphs + classical logic chaining. | Citations: `[3]`, `[4]`, `[5]`, `[2]`, `[8]`, `[9]` |
-| **III. Proposed System Architecture** | 10-stage decoupled pipeline from TXT/DOCX/PDF/PNG input through ResNet-18, OCR, table/section parsing, extractor, KG, conflict engine, reasoning & FastAPI UI. | **Fig. 1** (`fig1_final_architecture.png`, full-width banner) |
-| **IV. Methodology** | 5-class ResNet-18 (`0.45` threshold + Figure override); OCR deskew/border/tabular column sorting; order-independent surname resolution; conflict-safe bounded inference. | **Eq. (1)** OCR-attenuated extraction confidence; **Eq. (2)** bounded inferred score ($0.90 \cdot \min$) |
-| **V. Experimental Setup** | 1,215 5-class + 6,851 9-class DocLayNet/PubLayNet splits; Phase 1 (20), DEV (360), Frozen (240, single locked run); Windows CPU; Wilson 95% CI internal audit. | Citation: `[7] Wilson 1927` |
-| **VI. Results and Discussion** | ResNet-18 test (`85.71%`, macro-F1 `0.8697`); Phase 3 OCR gains; reconciled Phases 1–6.3 progression; strict gold (`169/212`), audited precision (`106/107`), `0` conflicted inferred, determinism `10/10`, smoke `9/9`, Frozen `152/240`. | **Fig. 2** (`fig2_evaluation_summary.png`) + **Table I** (`tab:consolidated`) |
-| **VII. Limitations** | Rule coverage gaps, uncalibrated heuristic confidence, 5-class checkpoint + CPU-only (`CUDA untested`), lack of external blind audit, `V2-DEV-0253` label conflict. | Explicit non-exaggeration disclosures |
-| **VIII. Conclusion & Future Work** | Deterministic auditability achievements (`93/93` tests, `0/240` frozen unsupported) and grounded future directions. | Aligned strictly with implemented artifacts |
-| **References** | 9 verifiable bibliographic entries (`IEEEtran` + `FINAL_IEEE_REFERENCES.bib`). | Zero fabricated DOIs/venues/years |
+| **Abstract & Index Terms** | Zero NLP/RAG/LLM constraints; 5-class ResNet-18 + RapidOCR + Path~A KG reasoning + Path~B Parallel Evidence Repository (BM25 + extractive QA) + 5-tier arbitration; DEV (`93.75%`), Frozen (`81.25%`), ResNet-18 (`85.71%`), `133` tests; explicit limitations. | Exact verified denominators (`56.25% -> 93.75%`, `50.00% -> 81.25%`) |
+| **I. Introduction** | Institutional DQA provenance gap; structural brittleness of extraction-only rules; 4 dual-path hybrid contributions. | Citations: `[1]`, `[5]`, `[6]`, `[8]`, `[10]` |
+| **II. Related Work** | Visual layout segmentation (`ResNet-18`, `DocLayNet`, `PubLayNet`), classical KG/symbolic chaining, and non-neural BM25 lexical retrieval. | Citations: `[1]`–`[10]` |
+| **III. System Architecture** | 19-module FastAPI + Light/Dark 8-workspace web platform uniting `DocumentIngestor`, ResNet-18 + RapidOCR, Path~A (`46` rules, `73` predicates, `R1`–`R5`, `20` templates), Path~B (`EvidenceRepository`, `LexicalEvidenceIndex`, `ExtractiveEvidenceAnswerer`). | **Fig. 1** ([`fig1_hybrid_architecture.png`](diagrams/fig1_hybrid_architecture.png)) |
+| **IV. Methodology** | Decoupled ResNet-18 (`0.45` threshold + Figure override); `0.55` OCR gate; Eq. (1)–(2) bounded confidences; dual-store bidirectional provenance (`linked_fact_ids`); Eq. (3) scoped BM25 ($k_1=1.4, b=0.65$) structural score; coherence-gated extractive QA; 5-tier `AnswerArbitrator`. | **Eq. (1)–(3)** + **Fig. 2** ([`fig2_qa_workflow.png`](diagrams/fig2_qa_workflow.png)) + **Fig. 3** ([`fig3_kg_evidence_provenance.png`](diagrams/fig3_kg_evidence_provenance.png)) |
+| **V. Experimental Setup** | 1,215-crop 5-class DocLayNet splits (`154` test crops), unseen Reframe DEV ($N=16$) and locked Frozen Holdout ($N=16$), legacy KG baselines context, real `impulse form.pdf` case study, CPU execution (`CUDA` untested). | Explicit separation of historical vs. Reframe benchmarks |
+| **VI. Results and Discussion** | ResNet-18 `85.71%` acc / `0.8697` macro-F1; Reframe DEV `56.25% -> 93.75%` (`100%` Recall@5) & Frozen `50.00% -> 81.25%` (`92.31%` Recall@5, `0.00%` unsupported); `impulse form.pdf` recovery; `133/133` tests & Chromium UI verification. | **Fig. 4** ([`fig4_reframe_evaluation.png`](diagrams/fig4_reframe_evaluation.png)) + **Table I** (`tab:eval`) |
+| **VII. Limitations** | Small internal Reframe sets ($N=16$), uncalibrated heuristic scores, CPU-only timing (`CUDA` untested), residual 5-class & extreme low-contrast OCR bounds. | Explicit non-exaggeration disclosures & Wilson CI citation `[9]` |
+| **VIII. Conclusion & Future Work** | Deterministic auditability + Path B rule-gap recovery + third-party validation, calibration, and CUDA benchmarking plans. | Aligned strictly with verified code & [`PAPER_EVIDENCE_SHEET.md`](PAPER_EVIDENCE_SHEET.md) |
+| **References** | 10 verifiable classical AI, KG, vision, layout, BM25 (`Robertson & Zaragoza 2009`), and statistical CI bibliography entries. | Zero fabricated DOIs/venues/years |

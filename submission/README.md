@@ -1,93 +1,90 @@
-# Hybrid Symbolic Document Question Answering System Using Visual Layout Analysis & Reasoning
+# Hybrid Dual-Path Deterministic Document Question Answering System
 
 **Author:** Shivam Gupta (`25ETAI410138`)  
 **Programme:** B.Tech., Faculty of Engineering & Technology, Ramaiah University of Applied Sciences, Bengaluru, India  
-**Checkpoint:** `phase-6.4-final` (`Zero NLP / Zero RAG / Zero LLM`)
+**Architecture:** Dual-Path Deterministic Hybrid (Reframe R1–R4 + ResNet-18 Visual Layout + Light/Dark Web UI)  
+**Compliance:** Strictly **Zero NLP Libraries / Zero RAG / Zero Embeddings / Zero Vector DBs / Zero LLMs**
 
 ---
 
-## 1. Project Overview & Compliance
+## 1. Project Overview & Architectural Innovation
 
-This system implements an explainable, deterministic **Document Question Answering (DQA)** framework built strictly without Natural Language Processing pipelines (`spaCy`, `NLTK`, Hugging Face `Transformers`), dense vector databases (`FAISS`, `ChromaDB`), embeddings, Retrieval-Augmented Generation (`RAG`), or Large Language Model APIs.
+Early rule-only Knowledge Graph (KG) DQA systems fail whenever valid user-uploaded documents phrase facts outside predefined extraction rules. This system solves rule brittleness structurally via a **Dual-Path Deterministic Architecture**:
 
-- **Visual Layout Understanding:** Two-stage transfer-learned **ResNet-18** CNN classifies document page layout regions across 5 DocLayNet classes (`Paragraph / Text`, `Heading / Title`, `Table`, `Figure / Image`, `List / Structured Block`, plus `< 0.45` fallback), strictly separated from semantic reasoning.
-- **Deterministic Symbolic Reasoning Core:** Rule-based sentence/clause extraction, order-independent entity/surname resolution, provenance-tracked Knowledge Graph construction, conflict detection, conflict-safe forward chaining (`R1`–`R6`), side-effect-free backward chaining, BFS multi-hop path discovery, heuristic certainty bounds, and safe abstention.
+1. **Decoupled Visual & OCR Ingestion (`app/visual_document_classifier.py`, `app/ocr_extractor.py`, `app/ingestion.py`):**
+   - Two-stage transfer-learned **ResNet-18** CNN classifies document page layout regions across 5 DocLayNet classes (`Paragraph / Text`, `Heading / Title`, `Table`, `Figure / Image`, `List / Structured Block`, `< 0.45` fallback), strictly separated from semantic reasoning.
+   - **RapidOCR** ONNX engine paired with OpenCV projection skew deskewing, conditional denoising/CLAHE, 20 px quiet borders, CRNN single-line ink-band recovery, column-aware tabular/list sorting, and `0.55` OCR confidence gating.
+2. **Path A — Symbolic Knowledge Graph Reasoning (`app/extractor.py`, `app/predicate_registry.py`, `app/knowledge_base.py`, `app/question_processor.py`, `app/reasoning.py`):**
+   - `46` deterministic grammar rules mapped across `73` canonical predicates build canonical entity graphs (`ENT0001..`) with order-independent surname handling and explicit conflict quarantine.
+   - `20` symbolic question templates drive conflict-safe forward chaining (`R1`–`R5`, $c_{\text{inf}} = 0.90 \cdot \min c_{\text{premise}}$), side-effect-free backward chaining, and bounded BFS multi-hop reasoning.
+3. **Path B — Parallel Evidence Repository & Extractive QA (`app/evidence_repository.py`, `app/lexical_search.py`, `app/extractive_qa.py`):**
+   - Mirrors 100% of raw sentences, multi-sentence paragraphs, headings, `key_value` pairs, consolidated lists, and table rows with bidirectional `linked_fact_ids`—ensuring unmatched facts stay searchable.
+   - `DeterministicQuestionAnalyzer` + `LexicalEvidenceIndex` (scoped BM25 $k_1=1.4, b=0.65$, deterministic suffix stemming, UK/US normalization, phrase/heading/table/entity weighting) feed `ExtractiveEvidenceAnswerer` with same-unit entity/topic coherence gating.
+4. **5-Tier Evidence Arbitrator & Theme-Aware Web UI (`app/answer_arbitrator.py`, `app/main.py`, `frontend/`):**
+   - Strict precedence (`Symbolic Refusal Guard -> Direct KG -> Inferred/Multi-Hop KG -> Direct Extractive -> Tentative Passage -> Safe Abstention`) with `CROSS_PATH_DISCREPANCY` detection.
+   - FastAPI backend + 8-workspace web interface featuring SVG Knowledge Graph inspection and persistent **Light Mode / Dark Mode** theming.
 
 ---
 
-## 2. System Architecture & Key Features
-
-- **Formats Supported:** `.txt`, `.docx` (paragraphs + structured tables with repeated header deduplication), `.pdf` (digital PyMuPDF reading order + scanned page fallback), and scanned images (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tiff`).
-- **OCR & Preprocessing (`app/ocr_extractor.py`, `app/ingestion.py`):** RapidOCR ONNX engine paired with projection skew estimation/deskewing, conditional denoising & CLAHE contrast enhancement, 20 px white quiet borders, evidence-aware Figure overrides, multi-column OCR table recovery, and `0.55` minimum OCR confidence gating.
-- **Knowledge Representation & Inference (`app/knowledge_base.py`, `app/reasoning.py`):** Canonical entity IDs (`E0001..`), ambiguity quarantine, contradiction indices, conflict-safe inference blocking derived chains from conflicted premises, heuristic certainty bounds ($c_{\text{inf}} = 0.90 \cdot \min c_{\text{premise}}$), and incremental document deletion recomputation.
-- **Web Platform & REST API (`app/main.py`, `frontend/`):** FastAPI backend serving an 8-screen web workspace (**Overview**, **Documents**, **Knowledge Base**, **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, **System Information**).
-
----
-
-## 3. Repository Layout
+## 2. Repository Structure
 
 ```text
 Symbolic_Document_QA_Project/
-├── app/                     # Core Python backend modules (15 .py files, zero NLP/RAG)
-├── frontend/                # HTML / CSS / Vanilla JS 8-screen web workspace
+├── app/                     # 19 core Python modules (Path A, Path B, Arbitrator, Visual, OCR, FastAPI)
+├── frontend/                # 8-workspace HTML / CSS / JS interface with Light/Dark theme switcher
 ├── models/                  # Trained 5-class ResNet-18 weights + config JSON
-├── data/                    # Samples, Phase 1 dataset, & Phase 2 600-QA DEV/Frozen benchmark + manifests
-├── scripts/                 # Dataset, training, inference, audit & Phase 6.1–6.4 evaluation scripts
-├── tests/                   # Automated unittest suite (93 tests total)
-├── docs/                    # Architecture, Phase 1–6.4 reports, IEEE LaTeX/BibTeX & PNG figures
+├── data/                    # Samples, manifests, Phase 1–2 & Reframe DEV/Frozen benchmarks
+├── scripts/                 # Dataset, training, evaluation & diagram generation scripts
+├── tests/                   # 10 unittest suites (133 passing tests total)
+├── docs/                    # Architecture, Phase 1–6.4 & Reframe reports, IEEE LaTeX/BibTeX, Viva Guide & 4 PNG figures
+├── submission/              # Overleaf bundle (IEEE_PAPER_OVERLEAF.zip) & project zip (FINAL_PROJECT_SUBMISSION.zip)
 ├── requirements.txt         # Pinned minimum dependency versions
 └── README.md
 ```
 
-*Note on Large Dataset Artifacts:* Annotated visual training/evaluation crop directories under `data/doclaynet_regions/` and `data/expanded_visual_dataset/` (derived from IBM DocLayNet & PubLayNet under `CDLA-Permissive-1.0`) contain manifests in the submission archive while bulk redundant training image crop folders are excluded from `FINAL_PROJECT_SUBMISSION.zip` to keep the package lightweight; all scripts (`scripts/prepare_doclaynet_dataset.py`, etc.) and dataset licenses remain documented in `docs/PHASE2_DATASET_INVENTORY_AND_LICENCES.md`.
+*Note on Large Dataset Artifacts:* Bulk training image crop folders (`data/doclaynet_regions/`, `data/expanded_visual_dataset/`) are omitted from `FINAL_PROJECT_SUBMISSION.zip` to keep submission archive size practical while preserving dataset manifests, license docs (`CDLA-Permissive-1.0`), and preparation scripts (`scripts/prepare_doclaynet_dataset.py`).
 
 ---
 
-## 4. Installation, Execution & Testing
+## 3. Installation, Execution & Verification
 
-### Installation (Python 3.10+, Verified on Python 3.14 CPU)
+### Install Dependencies (Python 3.10+, Verified on Python 3.14 CPU)
 ```bash
 cd Symbolic_Document_QA_Project
 pip install -r requirements.txt
 ```
-*(Optional CUDA GPU support: install CUDA-enabled `torch` & `torchvision` matching your local NVIDIA driver; see `docs/DATASET_AND_CUDA_GUIDE.md`. Note: CUDA execution remains untested on live GPU hardware.)*
+*(CUDA GPU hardware remains untested; CPU execution works out-of-the-box.)*
 
 ### Run Web Interface
 ```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8097
 ```
-Navigate to `http://127.0.0.1:8097`. See [`docs/FINAL_DEMONSTRATION_GUIDE.md`](../docs/FINAL_DEMONSTRATION_GUIDE.md) for the step-by-step live walkthrough.
+Visit **`http://127.0.0.1:8097`**. Follow [`docs/FINAL_DEMONSTRATION_GUIDE.md`](../docs/FINAL_DEMONSTRATION_GUIDE.md) for the live demo sequence and [`docs/PROFESSOR_EXPLANATION_GUIDE.md`](../docs/PROFESSOR_EXPLANATION_GUIDE.md) for faculty defense preparation.
 
-### Run CLI
+### Run Complete Automated Test Suite (133 Tests)
 ```bash
-python -m app.cli --file data/sample_university_profile.txt --question "Where is Aster University located?"
+python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-### Run Complete Automated Test Suite (93 Tests)
+### Run Reframe R4 Evaluation
 ```bash
-python -m unittest discover -s tests -v
-```
-
-### Run Evaluation & Smoke Scripts
-```bash
-python scripts/evaluate_phase6_3.py       # Full Phase 6.3 evaluation, determinism & integration traces
-python scripts/verify_phase6_4_smoke.py   # Live Uvicorn HTTP startup & 9-point API/workflow smoke tests
+python scripts/evaluate_reframe.py
 ```
 
 ---
 
-## 5. Summary of Verified Results & Limitations
+## 4. Authoritative Results Summary
 
-- **Automated Tests:** **`93 / 93` passing (`OK`)** (`78` Phase 1–6.1 + `10` Phase 6.2 + `5` Phase 6.3 end-to-end integration tests).
-- **Live Server Smoke Verification:** **`9 / 9` passing** over HTTP on live Uvicorn (`TXT`, `DOCX` repeated-header table, `PDF`, scanned 3-column OCR `PNG`, multi-hop, unanswerable abstention, multi-doc conflict, deletion cleanup, HTTP 400/404 errors).
-- **Phase 1 Fixed Suite (`20`):** **`20 / 20`** (`100%`) digital; **`16 / 20` (`80.0%`)** scanned OCR (`CER 0.2643 -> 0.0755`, `WER 0.2817 -> 0.0753`, `F1 0.7368 -> 0.8780` after Phase 3).
-- **ResNet-18 Held-Out Visual Test (`154` DocLayNet crops):** **`85.71%`** accuracy, **`0.8697`** macro-F1 (`Table = 1.000`, `Figure = 1.000`), `43.60 ms/crop` on CPU.
-- **DEV Corpus (`360` questions):** Scoped **`298 / 360` (`82.78%`)**, Global **`294 / 360` (`81.67%`)**, Strict Normalized Gold Direct **`169 / 212` (`79.72%`)**, Predicate-Family **`173 / 212` (`81.60%`)**, Conflicted Inferred **`2 -> 0`**, Internal Stratified Audited Precision **`106 / 107` (`99.07%`, Wilson 95% CI `[0.9490, 0.9983]`)**, Two-Run Determinism **`10/10 Exact`**.
-- **Historical Frozen Holdout (`240` questions, locked single run):** Scoped **`152 / 240` (`63.33%`)**, Global **`147 / 240` (`61.25%`)**, **`0 / 240` unsupported answers**.
-- **Key Disclosed Limitations:** Confidence scores are uncalibrated heuristics; active ResNet-18 checkpoint is 5-class; CUDA is untested (`CPU` only); third-party blind evaluation is `NOT INDEPENDENTLY MEASURED`; `V2-DEV-0253` benchmark annotation conflict is preserved untouched; live interactive browser JS clicking was not automated via Playwright in Phase 6.4 (FastAPI + static asset HTTP checks verified via Uvicorn).
+- **Automated Regression Suite:** **`133 / 133` passing (`OK`)** across `10` test files (`0` failures, `0` skipped).
+- **Reframe DEV Benchmark (`N=16`, unseen `dev_fellowship.docx` & `dev_lab_network.txt`):**
+  - Path A KG Only: **`56.25%`** -> **Dual-Path Hybrid: `93.75%`** (`+37.50 pp`), Exact Match **`87.50%`** (`7/8`), Retrieval Recall@5 **`100.00%`**, Evidence Validity **`100%`**, Abstention P/R **`100% / 100%`**, Unsupported **`0.00%`**, Mean QA Latency **`2.73 ms`**.
+- **Reframe Frozen Holdout (`N=16`, unseen `holdout_hospital.pdf`, `holdout_grant.docx`, `holdout_scan.png`):**
+  - Path A KG Only: **`50.00%`** -> **Dual-Path Hybrid: `81.25%`** (`+31.25 pp`), Exact Match **`77.78%`** (`7/9`), Retrieval Recall@5 **`92.31%`**, Evidence Validity **`100%`**, Abstention P/R **`100% / 100%`**, Unsupported **`0.00%`**, Mean QA Latency **`2.40 ms`**.
+- **Visual Layout ResNet-18 (`154` DocLayNet crops, CPU):** **`85.71%`** accuracy, **`0.8697`** macro-F1 (`Table = 1.000`, `Figure = 1.000`, `43.60 ms/crop`).
+- **Key Disclosed Limitations:** Heuristic confidences are uncalibrated rankings; CUDA hardware is untested; Reframe `DEV`/`Frozen` ($N=16$ each) are internally authored compact suites requiring larger external validation for narrow confidence intervals; local TeX is absent so `submission/IEEE_PAPER_OVERLEAF.zip` must be compiled via Overleaf.
 
 ---
 
-## 6. Academic Citation
+## 5. Academic Citation
 
-> Shivam Gupta (25ETAI410138), *"A Deterministic Knowledge Graph-Based Framework for Document Question Answering Using Visual Layout Analysis and Symbolic Reasoning,"* B.Tech. AI Project Report, Faculty of Engineering & Technology, Ramaiah University of Applied Sciences, Bengaluru, India, 2026. (`docs/FINAL_IEEE_PAPER.tex`)
+> Shivam Gupta (25ETAI410138), *"A Hybrid Dual-Path Deterministic Document Question Answering System Integrating Visual Layout Analysis, Symbolic Reasoning, and Structured Lexical Evidence Retrieval,"* B.Tech. AI Project Report, Faculty of Engineering & Technology, Ramaiah University of Applied Sciences, Bengaluru, India, 2026. ([`docs/FINAL_IEEE_PAPER.tex`](../docs/FINAL_IEEE_PAPER.tex))

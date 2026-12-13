@@ -2,21 +2,20 @@
 
 **Project:** AI-Based Document Question Answering System (`Symbolic_Document_QA_Project`)  
 **Author:** Shivam Gupta (`25ETAI410138`, Faculty of Engineering & Technology, B.Tech., Ramaiah University of Applied Sciences, Bengaluru, India)  
-**Target Tag:** `phase-6.4-final`
+**Architecture Baseline:** Reframe R1–R4 Dual-Path Hybrid + Light/Dark Theme Switcher
 
 ---
 
 | Criterion | Status | Evidence / Artifact | Notes & Caveats |
 |---|---|---|---|
-| **93 Automated Tests Passing** | Complete | `tests/` (`78 + 10 + 5 = 93 OK`) | Executed without relaxed assertions |
-| **Live App Startup & 8+1 Smoke Tests** | Complete | [`docs/PHASE6_4_SMOKE_RESULTS.json`](PHASE6_4_SMOKE_RESULTS.json) | Live `uvicorn` HTTP (`TXT`, `DOCX`, `PDF`, scanned `PNG`, multi-hop, conflict, abstention, delete, `400/404`); browser UI clicks not re-run in 6.4 |
-| **TXT, DOCX, PDF, Scanned, Table Workflows** | Complete | [`docs/PHASE6_3_RESULTS.json`](PHASE6_3_RESULTS.json) | `4/4` integration scenarios verified (`0.93`, `0.96`, `0.855`, `0.7754` heuristic conf) |
-| **Evidence, Conflicts & Abstention** | Complete | [`docs/FINAL_TEST_REPORT.md`](FINAL_TEST_REPORT.md) | `0/240` unsupported on frozen holdout; `0` conflicted inferred on DEV |
-| **Metrics Reconciled With Exact Denominators** | Complete | [`docs/FINAL_EVALUATION_SUMMARY.md`](FINAL_EVALUATION_SUMMARY.md) | Distinguishes Phase 4 relaxed recall vs Phase 6.1–6.3 strict normalized matching & `V2-DEV-0253` |
-| **Zero Prohibited Technologies (NLP/RAG/LLM)** | Complete | Automated AST/string scan of `app/*.py` | `HITS: []`; pure vision + OCR + symbolic AI |
-| **IEEE LaTeX Manuscript & BibTeX** | Complete (Uncompiled Locally) | [`docs/FINAL_IEEE_PAPER.tex`](FINAL_IEEE_PAPER.tex), [`docs/FINAL_IEEE_REFERENCES.bib`](FINAL_IEEE_REFERENCES.bib) | Clean `IEEEtran` <= 6-page budget (~5–5.5 pages estimated); **local TeX unavailable, compile PDF on Overleaf** |
-| **Overleaf Paper ZIP Archive** | Complete | `submission/IEEE_PAPER_OVERLEAF.zip` | Contains `.tex`, `.bib`, and both `300 DPI` PNG figures; verified readable via `zipfile.testzip()` |
-| **Live Demonstration Guide** | Complete | [`docs/FINAL_DEMONSTRATION_GUIDE.md`](FINAL_DEMONSTRATION_GUIDE.md) | Reproducible 10-step presentation flow with real sample commands |
-| **Source Code Submission ZIP Archive** | Complete | `submission/FINAL_PROJECT_SUBMISSION.zip` | Includes `app/`, `frontend/`, `models/`, `scripts/`, `tests/`, core `data/` QA & manifests, `README.md`, `requirements.txt`, `docs/FINAL_*` |
-| **Final Architecture, Manifest & Reports** | Complete | [`docs/FINAL_PROJECT_REPORT.md`](FINAL_PROJECT_REPORT.md), [`docs/FINAL_PROJECT_MANIFEST.json`](FINAL_PROJECT_MANIFEST.json) | Complete file hashes & tag provenance |
-| **Final Git Checkpoint & Historical Tags** | Complete | Annotated tag `phase-6.4-final` | Historical tags `phase-1-baseline` through `phase-6.3-accepted` untouched |
+| **133 Automated Tests Passing** | Complete | `tests/` (`10` test suites, `133 / 133 OK`) | Executed with `0` failures, `0` errors, `0` skipped |
+| **Dual-Path Reframe Evaluation (DEV & Frozen)** | Complete | [`REFRAME_EVALUATION_RESULTS.json`](REFRAME_EVALUATION_RESULTS.json) | DEV `56.25% -> 93.75%` (`100%` Recall@5); Frozen `50.00% -> 81.25%` (`92.31%` Recall@5, `0.00%` unsupported) |
+| **Scanned Form Case Study (`impulse form.pdf`)** | Complete | [`IMPULSE_FIVE_QUESTION_EVALUATION.json`](IMPULSE_FIVE_QUESTION_EVALUATION.json) | Full acronym, mentor cell, 8 disciplines, 8 opportunities, Path B MSRUAS affiliation, safe abstention |
+| **ResNet-18 Held-Out Visual Test** | Complete | [`../models/resnet18_config.json`](../models/resnet18_config.json) | `85.71%` acc, `0.8697` macro-F1 on `154` crops (`Table = 1.000`, `Figure = 1.000`, CPU only) |
+| **UI Light/Dark Theme & Live Browser E2E** | Complete | `frontend/styles.css`, `frontend/app.js`, `tests/test_theme_system.py` | All 8 pages verified in headless Chromium (`0` console / `0` HTTP 5xx errors) |
+| **Zero Prohibited Technologies (NLP/RAG/LLM)** | Complete | Static codebase verification | Zero `spacy`, `nltk`, `transformers`, `langchain`, `faiss`, `chromadb`, or LLM APIs |
+| **Revised IEEE LaTeX, BibTeX & 4 Figures** | Complete (Uncompiled Locally) | [`FINAL_IEEE_PAPER.tex`](FINAL_IEEE_PAPER.tex), [`FINAL_IEEE_REFERENCES.bib`](FINAL_IEEE_REFERENCES.bib), `docs/diagrams/fig1..4.png` | Clean `IEEEtran` <= 6-page budget + 4 visually inspected 300 DPI PNGs; **local TeX unavailable, compile PDF on Overleaf** |
+| **Overleaf Paper ZIP Archive** | Complete | `submission/IEEE_PAPER_OVERLEAF.zip` | Contains `.tex`, `.bib`, and `figures/fig1..4.png`; verified via `zipfile.testzip()` |
+| **Professor Explanation & Live Demo Guides** | Complete | [`PROFESSOR_EXPLANATION_GUIDE.md`](PROFESSOR_EXPLANATION_GUIDE.md), [`FINAL_DEMONSTRATION_GUIDE.md`](FINAL_DEMONSTRATION_GUIDE.md) | Complete faculty viva guide, tough Q&A bank, and live walkthrough |
+| **Source Code Submission ZIP Archive** | Complete | `submission/FINAL_PROJECT_SUBMISSION.zip` | Includes all `app/` (19 files), `frontend/`, `models/`, `scripts/`, `tests/` (10 files), `data/` benchmarks/manifests, `docs/`, and `submission/` |
+| **Historical Checkpoints Preserved** | Complete | Git history & annotated tags | All historical tags `phase-1-baseline` through `feature-application-theme-switcher` untouched |
