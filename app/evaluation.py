@@ -205,10 +205,19 @@ class EvaluationRunner:
 
         img = Image.new("RGB", (1360, 1520), color=(255, 255, 255))
         draw = ImageDraw.Draw(img)
-        try:
-            title_font = ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", 34)
-            body_font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 24)
-        except Exception:
+        title_font = None
+        body_font = None
+        for b_path, r_path in (
+            ("C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf"),
+            ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        ):
+            try:
+                title_font = ImageFont.truetype(b_path, 34)
+                body_font = ImageFont.truetype(r_path, 24)
+                break
+            except Exception:
+                continue
+        if title_font is None or body_font is None:
             title_font = ImageFont.load_default()
             body_font = ImageFont.load_default()
 

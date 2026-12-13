@@ -1,0 +1,12 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+.pytest_cache
+submission
+tests
+scripts
+docs/diagrams
+docs/FINAL_IEEE_*
+docs/PROFESSOR_*
+docs/PAPER_*
