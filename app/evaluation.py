@@ -8,8 +8,10 @@
 
 from __future__ import annotations
 
+import gc
 import io
 import json
+import tempfile
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -44,6 +46,8 @@ class EvaluationRunner:
         )
         ingest_ms = (time.perf_counter() - t0) * 1000.0
         if not ingest_summary["success"]:
+            del pipeline
+            gc.collect()
             return {
                 "success": False,
                 "error": ingest_summary.get("error"),
@@ -158,9 +162,13 @@ class EvaluationRunner:
         qa_recall = qa_tp / (qa_tp + qa_fn) if (qa_tp + qa_fn) > 0 else 0.0
         qa_f1 = 2 * qa_precision * qa_recall / (qa_precision + qa_recall) if (qa_precision + qa_recall) > 0 else 0.0
 
+        kb_stats_snapshot = pipeline.kb.get_stats()
+        del pipeline
+        gc.collect()
+
         return {
             "success": True,
-            "kb_stats": pipeline.kb.get_stats(),
+            "kb_stats": kb_stats_snapshot,
             "visual_summary": ingest_summary.get("ingestion", {}).get("visual_summary", {}),
             "ocr_used": ingest_summary.get("ingestion", {}).get("ocr_used", False),
             "processing_ms": round(ingest_ms, 2),
@@ -284,13 +292,22 @@ class EvaluationRunner:
         exp_c_scan: Dict[str, Any] = {"executed": False}
         if include_integrated_scan:
             scan_bytes = self._build_scanned_benchmark_png(doc_path)
-            scan_path = self.project_root / "docs" / "sample_university_scanned.png"
-            scan_path.write_bytes(scan_bytes)
+            scan_dir = self.project_root / "docs"
+            try:
+                scan_dir.mkdir(parents=True, exist_ok=True)
+                scan_path = scan_dir / "sample_university_scanned.png"
+                scan_path.write_bytes(scan_bytes)
+            except OSError:
+                scan_path = Path(tempfile.gettempdir()) / "sample_university_scanned.png"
+                scan_path.write_bytes(scan_bytes)
 
             # Baseline cannot ingest PNG without visual/OCR
-            baseline_scan = SymbolicQAPipeline().process_bytes(
+            baseline_pipe = SymbolicQAPipeline()
+            baseline_scan = baseline_pipe.process_bytes(
                 scan_bytes, "sample_university_scanned.png", enable_visual=False, enable_ocr=False
             )
+            del baseline_pipe
+            gc.collect()
             integrated_scan = self._run_symbolic_benchmark(scan_path, dataset, enable_visual=True, enable_ocr=True)
             exp_c_scan = {
                 "executed": True,

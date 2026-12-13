@@ -10,6 +10,31 @@ const PAGE_META = {
 };
 
 const THEME_STORAGE_KEY = "symbolic_dqa_theme";
+const WORKSPACE_STORAGE_KEY = "symbolic_dqa_workspace_id";
+
+function getWorkspaceId() {
+  try {
+    let wsId = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (!wsId || !/^[a-zA-Z0-9_-]{4,64}$/.test(wsId)) {
+      const rand =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+          : (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 16);
+      wsId = `ws_${rand}`;
+      localStorage.setItem(WORKSPACE_STORAGE_KEY, wsId);
+    }
+    return wsId;
+  } catch (_) {
+    return "default";
+  }
+}
+
+function syncWorkspaceExportLink() {
+  const link = document.getElementById("kbExportLink");
+  if (link) {
+    link.setAttribute("href", `/api/kb/export?workspace_id=${encodeURIComponent(getWorkspaceId())}`);
+  }
+}
 const SUN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>';
 const MOON_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
@@ -83,9 +108,14 @@ async function safeFetchJson(url, options = {}) {
     timerId = setTimeout(() => controller.abort(), timeoutMs);
   }
   try {
+    const mergedHeaders = {
+      ...(fetchOpts.headers || {}),
+      "X-Workspace-Id": getWorkspaceId(),
+    };
     const res = await fetch(url, {
       cache: "no-store",
       ...fetchOpts,
+      headers: mergedHeaders,
       signal: controller ? controller.signal : fetchOpts.signal,
     });
     const rawText = await res.text();
@@ -587,7 +617,16 @@ function renderGraph(graph) {
     return;
   }
 
-  const sorted = [...nodes].sort((a, b) => b.degree - a.degree);
+  const MAX_GRAPH_NODES = 42;
+  const allSorted = [...nodes].sort((a, b) => b.degree - a.degree);
+  const sorted = allSorted.length > MAX_GRAPH_NODES ? allSorted.slice(0, MAX_GRAPH_NODES) : allSorted;
+  const detailEl = document.getElementById("kbNodeDetail");
+  if (detailEl) {
+    detailEl.textContent =
+      allSorted.length > MAX_GRAPH_NODES
+        ? `Showing top ${sorted.length} highest-connectivity entities out of ${nodes.length} total nodes (use Table View for all triples). Click any node above to inspect its connected triples.`
+        : "Click any entity node above to inspect its connected triples.";
+  }
   const pos = {};
   const cx = width / 2;
   const cy = height / 2;
@@ -801,6 +840,8 @@ function renderAnswerCard(ans) {
 
   const steps = ans.reasoning_steps || [];
   document.getElementById("askTraceCount").textContent = steps.length;
+  const traceUnitEl = document.getElementById("askTraceUnit");
+  if (traceUnitEl) traceUnitEl.textContent = steps.length === 1 ? "step" : "steps";
   document.getElementById("askTraceList").innerHTML = steps
     .map((st) => `<li><strong>[${esc(st.mechanism)}]</strong> ${esc(st.description)}</li>`)
     .join("");
@@ -1245,5 +1286,6 @@ async function loadSystemInfo() {
 
 // Initial bootstrap
 initTheme();
+syncWorkspaceExportLink();
 refreshCore().catch(() => {});
 loadVisualStatus().catch(() => {});

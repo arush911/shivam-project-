@@ -94,9 +94,12 @@ class SymbolicQAPipeline:
     ) -> Dict[str, Any]:
         self.last_ingestion = ingestion
         vis_regions = int(ingestion.visual_summary.get("total_regions", 0)) if ingestion.visual_summary else 0
-        self.visual_classifications_performed += vis_regions
 
         if not ingestion.success:
+            if not append:
+                self.visual_classifications_performed = vis_regions
+            else:
+                self.visual_classifications_performed += vis_regions
             self.documents[ingestion.doc_id] = {
                 "doc_id": ingestion.doc_id,
                 "filename": ingestion.filename,
@@ -132,6 +135,10 @@ class SymbolicQAPipeline:
             self._doc_extracted_facts.clear()
             self._last_arbitrated_answer = None
             self.answer_generator._last_answer = None
+            self.visual_classifications_performed = vis_regions
+            self.questions_processed = 0
+        else:
+            self.visual_classifications_performed += vis_regions
 
         doc_meta = {
             "doc_id": ingestion.doc_id,
@@ -203,6 +210,9 @@ class SymbolicQAPipeline:
 
         self.documents.pop(doc_id, None)
         self._doc_extracted_facts.pop(doc_id, None)
+        self.visual_classifications_performed = sum(
+            int((d.get("visual_summary") or {}).get("total_regions", 0)) for d in self.documents.values()
+        )
         self.evidence_repo.remove_document(doc_id)
         self.search_index.rebuild(self.evidence_repo.get_units(include_paragraphs=True))
         self.kb.remove_document(doc_id)
