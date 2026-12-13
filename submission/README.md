@@ -36,9 +36,8 @@ Symbolic_Document_QA_Project/
 ├── data/                    # Samples, manifests, Phase 1–2 & Reframe DEV/Frozen benchmarks
 ├── scripts/                 # Dataset, training, evaluation, packaging & diagram generation scripts
 ├── tests/                   # 12 unittest suites (142 passing tests total)
-├── docs/                    # Architecture, Phase 1–6.4 & Reframe reports, IEEE LaTeX/BibTeX, Viva Guide & 4 PNG figures
+├── docs/                    # Architecture, Unified KG & 3D User Guide, Evaluation reports, IEEE LaTeX/BibTeX, Viva Guide & 4 PNG figures
 ├── submission/              # Overleaf bundle (IEEE_PAPER_OVERLEAF.zip) & README (run scripts/package_reframe_submission.py for full ZIP)
-├── UNIFIED_*.md, *_DESIGN.md, 3D_*.md, GRAPH_*.md, CROSS_DOCUMENT_*.md # Cross-doc KG, Entity Resolution, Provenance, 3D Guide & Reports
 ├── Dockerfile               # Cloud container specification (Railway production deployment)
 ├── requirements.txt         # Pinned minimum dependency versions
 └── README.md
@@ -61,7 +60,7 @@ pip install -r requirements.txt
 ```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8097
 ```
-Visit **`http://127.0.0.1:8097`** (or live Railway URL `https://symbolic-dqa-production.up.railway.app/`). Follow [`docs/FINAL_DEMONSTRATION_GUIDE.md`](../docs/FINAL_DEMONSTRATION_GUIDE.md), [`3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](../3D_KNOWLEDGE_GRAPH_USER_GUIDE.md), and [`docs/PROFESSOR_EXPLANATION_GUIDE.md`](../docs/PROFESSOR_EXPLANATION_GUIDE.md).
+Visit **`http://127.0.0.1:8097`** (or live Railway URL `https://symbolic-dqa-production.up.railway.app/`). Follow [`docs/FINAL_DEMONSTRATION_GUIDE.md`](../docs/FINAL_DEMONSTRATION_GUIDE.md), [`docs/3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](../docs/3D_KNOWLEDGE_GRAPH_USER_GUIDE.md), and [`docs/PROFESSOR_EXPLANATION_GUIDE.md`](../docs/PROFESSOR_EXPLANATION_GUIDE.md).
 
 ### Run Complete Automated Test Suite (142 Tests)
 ```bash

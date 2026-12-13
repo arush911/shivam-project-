@@ -41,14 +41,8 @@ Symbolic_Document_QA_Project/
 ├── data/                               # Samples, manifests, Phase 1–2 & Reframe R4 DEV/Frozen benchmarks
 ├── scripts/                            # Dataset prep, training, evaluation, packaging & IEEE figure generators
 ├── tests/                              # 12 unittest suites (142 passing tests total)
-├── docs/                               # Architecture, Phase 1–6.4 & Reframe reports, IEEE LaTeX/BibTeX, Viva Guide, 4 PNG figures
-├── submission/                         # IEEE_PAPER_OVERLEAF.zip, FINAL_PROJECT_SUBMISSION.zip & README.md
-├── UNIFIED_KNOWLEDGE_GRAPH_ARCHITECTURE.md # Cross-doc graph, entity resolution & click-to-source design
-├── ENTITY_RESOLUTION_DESIGN.md         # Canonicalization & non-auto-merge uncertain match quarantine design
-├── CROSS_DOCUMENT_PROVENANCE_DESIGN.md # Hierarchical page/offset/bbox provenance & modal source viewer spec
-├── 3D_KNOWLEDGE_GRAPH_USER_GUIDE.md    # End-user guide for 09 3D Explorer, BFS paths & Click-to-Source
-├── GRAPH_INTEGRITY_REPORT.md           # 12-invariant deterministic KG integrity audit results
-├── CROSS_DOCUMENT_TEST_REPORT.md       # Multi-doc E2E test & Chromium verification results
+├── docs/                               # Architecture, Unified KG & 3D User Guide, Evaluation reports, IEEE LaTeX/BibTeX, Viva Guide, 4 PNG figures
+├── submission/                         # IEEE_PAPER_OVERLEAF.zip & README.md (run scripts/package_reframe_submission.py for full ZIP)
 ├── Dockerfile                          # Multi-stage CPU PyTorch + RapidOCR + FastAPI container image
 ├── requirements.txt
 └── README.md
@@ -73,7 +67,7 @@ Symbolic_Document_QA_Project/
 ```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8097
 ```
-Open `http://127.0.0.1:8097` (or the live Railway deployment `https://symbolic-dqa-production.up.railway.app/`) to access **Overview**, **Documents**, **Knowledge Base** (Table + Interactive SVG Graph + Open Source buttons), **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, **System Information**, and **`09 3D Explorer`** (interactive Three.js WebGL 3D cross-document Knowledge Graph, BFS path highlighting, uncertain entity-match review, 12-check Integrity Audit, mobile `2D / Card Mode`, and coordinate-accurate **Click-to-Source** viewer modal). Switch Light / Dark Mode anytime via the top-right header pill. See [`docs/FINAL_DEMONSTRATION_GUIDE.md`](docs/FINAL_DEMONSTRATION_GUIDE.md), [`3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](3D_KNOWLEDGE_GRAPH_USER_GUIDE.md), and [`docs/PROFESSOR_EXPLANATION_GUIDE.md`](docs/PROFESSOR_EXPLANATION_GUIDE.md).
+Open `http://127.0.0.1:8097` (or the live Railway deployment `https://symbolic-dqa-production.up.railway.app/`) to access **Overview**, **Documents**, **Knowledge Base** (Table + Interactive SVG Graph + Open Source buttons), **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, **System Information**, and **`09 3D Explorer`** (interactive Three.js WebGL 3D cross-document Knowledge Graph, BFS path highlighting, uncertain entity-match review, 12-check Integrity Audit, mobile `2D / Card Mode`, and coordinate-accurate **Click-to-Source** viewer modal). Switch Light / Dark Mode anytime via the top-right header pill. See [`docs/FINAL_DEMONSTRATION_GUIDE.md`](docs/FINAL_DEMONSTRATION_GUIDE.md), [`docs/3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](docs/3D_KNOWLEDGE_GRAPH_USER_GUIDE.md), [`docs/UNIFIED_KNOWLEDGE_GRAPH_ARCHITECTURE.md`](docs/UNIFIED_KNOWLEDGE_GRAPH_ARCHITECTURE.md), and [`docs/PROFESSOR_EXPLANATION_GUIDE.md`](docs/PROFESSOR_EXPLANATION_GUIDE.md).
 
 ### CLI, Automated Tests & Reframe Evaluation
 ```bash

@@ -96,7 +96,7 @@
 
 ### Step 12 — Coordinate-Accurate Click-to-Source Document Navigation
 - Click any node, edge, BFS path hop (`Open Hop Source`), KB table row (`Open Source`), or `Ask Questions` evidence card (`Open Source`).
-- **Expected Result:** `#sourceViewerModal` opens at the exact original location—streaming `/api/documents/{doc_id}/page/{page_num}` with visual PDF/OCR highlight boxes for multi-page scans/PDFs, scrolling cleanly to highlighted `[char_start..char_end]` spans for `.txt`/`.docx`, and showing disclosed precision (`exact_coordinates` / `page_match` / `text_match`) alongside cross-document Document-Centric context. See [`../3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](../3D_KNOWLEDGE_GRAPH_USER_GUIDE.md).
+- **Expected Result:** `#sourceViewerModal` opens at the exact original location—streaming `/api/documents/{doc_id}/page/{page_num}` with visual PDF/OCR highlight boxes for multi-page scans/PDFs, scrolling cleanly to highlighted `[char_start..char_end]` spans for `.txt`/`.docx`, and showing disclosed precision (`exact_coordinates` / `page_match` / `text_match`) alongside cross-document Document-Centric context. See [`3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](3D_KNOWLEDGE_GRAPH_USER_GUIDE.md).
 
 ---
 

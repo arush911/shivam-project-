@@ -2,13 +2,13 @@
 
 ---
 
-## 1. Local Startup & Navigation
+## 1. Local & Hosted Startup
 
-1. **Start the application locally:**
+1. **Live Production Deployment:** Open **`https://symbolic-dqa-production.up.railway.app/`** (or run locally):
    ```bash
    python -m uvicorn app.main:app --host 127.0.0.1 --port 8097
    ```
-   Open **`http://127.0.0.1:8097/`** in a modern browser.
+   and visit **`http://127.0.0.1:8097/`**.
 2. **Navigate to the 3D Explorer:**
    - Click **`09 3D Explorer`** in the left navigation sidebar (or top mobile navigation bar).
 
@@ -17,7 +17,7 @@
 ## 2. Uploading Multiple Connected Documents
 
 1. Go to **`02 Documents`**.
-2. Choose your first document (`.txt`, `.docx`, `.pdf`, or scanned image) with **Append to existing collection** unchecked (or checked to add onto existing documents), then click **`Ingest Document`**.
+2. Upload your first document (`.txt`, `.docx`, `.pdf`, or scanned image) and click **`Ingest Document`**.
 3. Check **`Append to existing collection`** before uploading each additional document (`Document B`, `Document C`, etc.).
 4. Open **`09 3D Explorer`** (or click **`Refresh Graph`**) to inspect the unified cross-document graph.
 
