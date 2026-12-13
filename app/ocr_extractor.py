@@ -473,14 +473,20 @@ class OCRExtractor:
             if not sub_res:
                 continue
 
-            for box, txt, score in sub_res:
+            for item in sub_res:
+                if not isinstance(item, (list, tuple)) or len(item) < 2:
+                    continue
+                if len(item) >= 3:
+                    box, txt, score = item[0], item[1], item[2]
+                else:
+                    box, txt, score = None, item[0], item[1]
                 cleaned = str(txt).strip()
                 if not cleaned:
                     continue
                 conf = float(score)
                 if used_direct_rec and conf < max(0.70, min_conf):
                     continue
-                if used_direct_rec:
+                if used_direct_rec or box is None:
                     mapped_box = [
                         [float(cx1), float(cy1)],
                         [float(cx2), float(cy1)],
