@@ -42,7 +42,7 @@ Symbolic_Document_QA_Project/
 └── README.md
 ```
 
-*Note on Large Dataset Artifacts:* Bulk training image crop folders (`data/doclaynet_regions/`, `data/expanded_visual_dataset/`) are omitted from `FINAL_PROJECT_SUBMISSION.zip` to keep submission archive size practical while preserving dataset manifests, license docs (`CDLA-Permissive-1.0`), and preparation scripts (`scripts/prepare_doclaynet_dataset.py`).
+*Note on Dataset Artifacts:* Bulk training image crop folders (`data/doclaynet_regions/{train,val,test}`, `data/visual_layout_v2/`) were omitted to keep the repository lightweight while retaining `data/doclaynet_regions/manifest.json`, dataset preparation scripts (`scripts/prepare_doclaynet_dataset.py`), and `CDLA-Permissive-1.0` documentation in [`docs/DATASET_AND_CUDA_GUIDE.md`](../docs/DATASET_AND_CUDA_GUIDE.md).
 
 ---
 
