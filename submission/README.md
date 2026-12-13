@@ -37,7 +37,7 @@ Symbolic_Document_QA_Project/
 ├── scripts/                 # Dataset, training, evaluation & diagram generation scripts
 ├── tests/                   # 10 unittest suites (133 passing tests total)
 ├── docs/                    # Architecture, Phase 1–6.4 & Reframe reports, IEEE LaTeX/BibTeX, Viva Guide & 4 PNG figures
-├── submission/              # Overleaf bundle (IEEE_PAPER_OVERLEAF.zip) & project zip (FINAL_PROJECT_SUBMISSION.zip)
+├── submission/              # Overleaf bundle (IEEE_PAPER_OVERLEAF.zip) & README (run scripts/package_reframe_submission.py for full ZIP)
 ├── requirements.txt         # Pinned minimum dependency versions
 └── README.md
 ```
