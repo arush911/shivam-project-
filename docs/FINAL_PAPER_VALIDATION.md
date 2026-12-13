@@ -22,7 +22,7 @@ Verified via Python validation against [`FINAL_IEEE_PAPER.tex`](FINAL_IEEE_PAPER
 3. **Estimated Length Budget (Two-Column IEEEtran):**
    - Clean prose word count (`~2,201` words) plus 3 wide `figure*` blocks, 1 column `figure`, 1 wide `table*`, 3 equations, and 10 bibliography entries targeting **~5.5 to 5.9 pages** in 10pt `IEEEtran` conference layout ($\le 6$-page limit).
 4. **Asset & Citation Resolution:**
-   - All 4 `\includegraphics` assets exist cleanly inside `docs/diagrams/` and inside `figures/` and root paths in `IEEE_PAPER_OVERLEAF.zip`, matched by `\graphicspath{{./}{diagrams/}{figures/}}`.
+   - All 4 `\includegraphics` assets exist cleanly inside `docs/diagrams/` and inside `figures/` and root paths in `IEEE_PAPER_OVERLEAF.zip`, matched by {% raw %}`\graphicspath{{./}{diagrams/}{figures/}}`{% endraw %}.
    - Every `\cite{...}` key resolves cleanly inside `FINAL_IEEE_REFERENCES.bib` (including classical BM25 `robertson2009bm25` plus the 9 original verified citations).
 5. **Visual Diagram Inspection:** All 4 regenerated `300 DPI` PNG figures were individually inspected via multimodal image reading after coordinate tuning to confirm zero text clipping, label overlap, or legend occlusion.
 6. **Factual Cross-Check:** All numbers reconcile verbatim against [`PAPER_EVIDENCE_SHEET.md`](PAPER_EVIDENCE_SHEET.md), [`REFRAME_EVALUATION_RESULTS.json`](REFRAME_EVALUATION_RESULTS.json), [`IMPULSE_FIVE_QUESTION_EVALUATION.json`](IMPULSE_FIVE_QUESTION_EVALUATION.json), and [`../models/resnet18_config.json`](../models/resnet18_config.json).
