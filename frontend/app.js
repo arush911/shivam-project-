@@ -7,6 +7,7 @@ const PAGE_META = {
   visual: ["Visual Analysis", "ResNet-18 document layout region classification (CUDA/CPU)"],
   evaluation: ["Evaluation", "Experiments A (Baseline), B (ResNet-18), and C (Integrated)"],
   system: ["System Information", "Compute environment, dataset provenance, rules, and compliance"],
+  explorer3d: ["3D Knowledge Graph Explorer", "Unified cross-document graph exploration & click-to-source navigation"],
 };
 
 const THEME_STORAGE_KEY = "symbolic_dqa_theme";
@@ -72,6 +73,9 @@ function applyTheme(theme, persist = false) {
     btn.setAttribute("title", nextAction);
     if (iconEl) iconEl.innerHTML = isDark ? MOON_ICON_SVG : SUN_ICON_SVG;
     if (labelEl) labelEl.textContent = isDark ? "Dark" : "Light";
+  }
+  if (typeof explorer3dState !== "undefined" && explorer3dState.instance) {
+    explorer3dState.instance._updateSceneBackground();
   }
 }
 
@@ -228,12 +232,21 @@ function navigateTo(page) {
     loadExperimentBOnly().catch(() => {});
   } else if (page === "system" && !appState.systemLoaded) {
     loadSystemInfo().catch(() => {});
+  } else if (page === "explorer3d") {
+    loadExplorer3D().catch(() => {});
+    setTimeout(() => {
+      if (explorer3dState.instance) explorer3dState.instance.resize();
+    }, 60);
   }
 }
 
 async function refreshCore() {
   await Promise.all([loadOverview(), loadDocuments()]);
   await loadKB();
+  const x3dPage = document.getElementById("page-explorer3d");
+  if (x3dPage && x3dPage.classList.contains("active")) {
+    await loadExplorer3D().catch(() => {});
+  }
 }
 
 // 1. OVERVIEW
@@ -586,7 +599,7 @@ async function loadKB() {
         <td class="mono">${esc(f.predicate)}</td>
         <td><strong>${esc(f.object)}</strong></td>
         <td class="mono">${esc(f.rule_id)}${esc(premises)}</td>
-        <td><div>${esc(f.doc_id)} &middot; ${esc(f.location)}</div><div class="muted">${esc(f.source_sentence)}</div></td>
+        <td><div>${esc(f.doc_id)} &middot; ${esc(f.location)} <button class="btn btn-sm btn-secondary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(f.doc_id))},factId:${esc(JSON.stringify(f.fact_id))},segmentId:${esc(JSON.stringify(f.segment_id || ""))},pageNumber:${f.page_number != null ? Number(f.page_number) : "null"}})">Open Source</button></div><div class="muted">${esc(f.source_sentence)}</div></td>
       </tr>`;
     })
     .join("");
@@ -803,7 +816,7 @@ function renderAnswerCard(ans) {
             <span class="tag ${f.fact_type === "inferred" ? "tag-inf" : "tag-ok"}">${esc(f.fact_type)}</span>
             <code class="mono">[${esc(f.fact_id)}]</code>
             <strong>(${esc(f.subject)}, ${esc(f.predicate)}, ${esc(f.object)})</strong>
-            <div class="muted">Rule: ${esc(f.rule_id)} &middot; ${fConf}${ocrPart}${secPart} &middot; ${esc(f.doc_id)} &middot; ${esc(f.location)}</div>
+            <div class="muted">Rule: ${esc(f.rule_id)} &middot; ${fConf}${ocrPart}${secPart} &middot; ${esc(f.doc_id)} &middot; ${esc(f.location)} <button class="btn btn-sm btn-secondary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(f.doc_id))},factId:${esc(JSON.stringify(f.fact_id))},segmentId:${esc(JSON.stringify(f.segment_id || ""))},pageNumber:${f.page_number != null ? Number(f.page_number) : "null"}})">Open Exact Source</button></div>
           </div>`;
         })
         .join("")
@@ -820,7 +833,7 @@ function renderAnswerCard(ans) {
             <span class="tag tag-inf">${esc(p.unit_type || "evidence")}</span>
             <code class="mono">[${esc(p.unit_id)}]</code>
             <strong>${esc(p.text)}</strong>
-            <div class="muted">${pScore}${pPage}${pSec}${pOcr} &middot; ${esc(p.doc_id)} &middot; ${esc(p.location || "")}</div>
+            <div class="muted">${pScore}${pPage}${pSec}${pOcr} &middot; ${esc(p.doc_id)} &middot; ${esc(p.location || "")} <button class="btn btn-sm btn-secondary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(p.doc_id))},unitId:${esc(JSON.stringify(p.unit_id || ""))},pageNumber:${p.page_number != null ? Number(p.page_number) : "null"},charStart:${p.char_start != null ? Number(p.char_start) : "null"},charEnd:${p.char_end != null ? Number(p.char_end) : "null"}})">Open Exact Source</button></div>
           </div>`;
         })
         .join("")
@@ -1283,6 +1296,578 @@ async function loadSystemInfo() {
     .map((l) => `<li>${esc(l)}</li>`)
     .join("");
 }
+
+// 9. 3D KNOWLEDGE GRAPH EXPLORER & CLICK-TO-SOURCE DOCUMENT VIEWER
+const explorer3dState = {
+  instance: null,
+  graph: null,
+  crossDoc: null,
+  integrity: null,
+  listMode: false,
+  activeTab: "selection",
+  sourceState: null,
+};
+
+function setX3dNotice(msg, kind = "ok") {
+  const el = document.getElementById("x3dStatusNotice");
+  if (!el) return;
+  if (!msg) {
+    el.classList.add("hidden");
+    el.textContent = "";
+    return;
+  }
+  el.className = `notice notice-${kind} mb-sm`;
+  el.textContent = msg;
+}
+
+function switchX3dTab(tabName) {
+  explorer3dState.activeTab = tabName;
+  document.querySelectorAll("[data-x3d-tab]").forEach((b) => b.classList.toggle("active", b.dataset.x3dTab === tabName));
+  document.getElementById("x3dInspectorSelection").classList.toggle("hidden", tabName !== "selection");
+  document.getElementById("x3dInspectorCrossDoc").classList.toggle("hidden", tabName !== "crossdoc");
+  document.getElementById("x3dInspectorIntegrity").classList.toggle("hidden", tabName !== "integrity");
+  document.getElementById("x3dInspectorMatches").classList.toggle("hidden", tabName !== "matches");
+}
+
+document.querySelectorAll("[data-x3d-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => switchX3dTab(btn.dataset.x3dTab));
+});
+
+function ensureExplorer3DInstance() {
+  if (explorer3dState.instance) return explorer3dState.instance;
+  const container = document.getElementById("x3dViewport");
+  if (!container || typeof KGExplorer3D === "undefined") return null;
+  const inst = new KGExplorer3D(container, {
+    onSelectNode: (node) => inspectEntity3D(node.entity_id || node.id),
+    onSelectEdge: (edge) => inspectEdge3D(edge),
+    onSelectDoc: (docId) => openSourceDocument({ docId }),
+    onHover: (picked, cx, cy) => {
+      const tip = document.getElementById("x3dTooltip");
+      const wrap = document.getElementById("x3dViewportWrap");
+      if (!tip || !wrap) return;
+      if (!picked.node && !picked.edge) {
+        tip.classList.add("hidden");
+        return;
+      }
+      const r = wrap.getBoundingClientRect();
+      tip.style.left = `${Math.min(Math.max(8, cx - r.left + 12), Math.max(20, r.width - 260))}px`;
+      tip.style.top = `${Math.min(Math.max(8, cy - r.top + 12), Math.max(20, r.height - 80))}px`;
+      if (picked.node) {
+        tip.innerHTML = picked.node.isDocNode
+          ? `<strong>Document:</strong> ${esc(picked.node.label)}<br><span class="muted">Click to open document viewer</span>`
+          : `<strong>${esc(picked.node.label)}</strong> <span class="mono">(${esc(picked.node.entity_type)})</span><br><span class="muted">${picked.node.doc_count || 1} doc(s) &middot; deg ${picked.node.degree || 0} &middot; Click for sources</span>`;
+      } else if (picked.edge) {
+        tip.innerHTML = `<strong>(${esc(picked.edge.source_label)}, ${esc(picked.edge.predicate)}, ${esc(picked.edge.target_label)})</strong><br><span class="muted">${esc(picked.edge.doc_id || "Multiple docs")} &middot; Click to open source</span>`;
+      }
+      tip.classList.remove("hidden");
+    },
+  });
+  explorer3dState.instance = inst;
+  if (!inst.hasWebGL) {
+    explorer3dState.listMode = true;
+    setX3dNotice("WebGL 3D context unavailable in this browser; displaying interactive 2D/Card Cross-Document Explorer.", "warn");
+  }
+  return inst;
+}
+
+function updateX3dViewMode() {
+  const wrap = document.getElementById("x3dViewportWrap");
+  const fb = document.getElementById("x3dListFallback");
+  const btn = document.getElementById("x3dViewModeBtn");
+  const isList = explorer3dState.listMode || !(explorer3dState.instance && explorer3dState.instance.hasWebGL);
+  if (wrap) wrap.classList.toggle("hidden", isList);
+  if (fb) fb.classList.toggle("hidden", !isList);
+  if (btn) btn.textContent = isList ? "3D WebGL Mode" : "2D / Card Mode";
+  if (!isList && explorer3dState.instance) {
+    setTimeout(() => explorer3dState.instance.resize(), 40);
+  }
+}
+
+function renderX3dFallbackCards(graph) {
+  const fb = document.getElementById("x3dListFallback");
+  if (!fb) return;
+  const nodes = graph.nodes || [];
+  const edges = graph.edges || [];
+  if (!nodes.length) {
+    fb.innerHTML = `<div class="muted">No entities match the current filter.</div>`;
+    return;
+  }
+  fb.innerHTML = nodes
+    .map((n) => {
+      const nEdges = edges.filter((e) => e.source === n.id || e.target === n.id).slice(0, 6);
+      const badge = n.is_cross_doc ? `<span class="tag tag-ok">${n.doc_count} docs</span>` : `<span class="tag tag-neutral">${esc(n.entity_type)}</span>`;
+      const relHtml = nEdges
+        .map((e) => `<div><code>${esc(e.source_label)}</code> --[${esc(e.predicate)}]--> <code>${esc(e.target_label)}</code> <button class="btn btn-sm btn-secondary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(e.doc_id))},factId:${esc(JSON.stringify(e.id))},segmentId:${esc(JSON.stringify(e.segment_id || ""))},pageNumber:${e.page_number != null ? Number(e.page_number) : "null"}})">Source</button></div>`)
+        .join("");
+      return `<div class="x3d-card">
+        <div class="x3d-card-head">
+          <div><strong>${esc(n.label)}</strong> <span class="mono muted">${esc(n.entity_id || "")}</span> ${badge}</div>
+          <button class="btn btn-sm btn-primary" type="button" onclick="inspectEntity3D(${esc(JSON.stringify(n.entity_id || n.id))})">Inspect Sources</button>
+        </div>
+        ${relHtml || `<div class="muted">No visible filtered edges.</div>`}
+      </div>`;
+    })
+    .join("");
+}
+
+async function loadExplorer3D() {
+  const docId = document.getElementById("x3dDocFilter")?.value || "all";
+  const entityType = document.getElementById("x3dTypeFilter")?.value || "all";
+  const rel = document.getElementById("x3dRelFilter")?.value || "all";
+  const search = document.getElementById("x3dSearchInput")?.value.trim() || "";
+  const maxNodes = document.getElementById("x3dNodeLimit")?.value || "120";
+  const showDocs = !!document.getElementById("x3dShowDocsCheck")?.checked;
+  const showLabels = !!document.getElementById("x3dShowLabelsCheck")?.checked;
+
+  const params = new URLSearchParams();
+  if (docId !== "all") params.set("doc_id", docId);
+  if (entityType !== "all") params.set("entity_type", entityType);
+  if (rel !== "all") params.set("predicate", rel);
+  if (search) params.set("search", search);
+  params.set("max_nodes", maxNodes);
+
+  const [gRes, cRes, iRes] = await Promise.all([
+    safeFetchJson(`/api/kg/unified?${params.toString()}`),
+    safeFetchJson("/api/kg/cross-document"),
+    safeFetchJson("/api/kg/integrity"),
+  ]);
+
+  if (!gRes.ok || !gRes.data) {
+    setX3dNotice(`Failed to load unified graph: ${gRes.error}`, "err");
+    return;
+  }
+  const graph = gRes.data;
+  explorer3dState.graph = graph;
+  explorer3dState.crossDoc = cRes.ok ? cRes.data : null;
+  explorer3dState.integrity = iRes.ok ? iRes.data : null;
+
+  // Populate metrics
+  const st = graph.stats || {};
+  document.getElementById("x3dTotalNodes").textContent = st.total_nodes ?? 0;
+  document.getElementById("x3dVisibleFoot").textContent = `${st.visible_nodes ?? 0} visible${st.truncated ? " (capped)" : ""}`;
+  document.getElementById("x3dCrossDocCount").textContent = st.cross_doc_entities ?? 0;
+  document.getElementById("x3dCompCount").textContent = st.component_count ?? 0;
+  document.getElementById("x3dEdgeFoot").textContent = `${st.visible_edges ?? 0} / ${st.total_edges ?? 0} edges`;
+  const integOk = explorer3dState.integrity ? explorer3dState.integrity.integrity_passed : true;
+  document.getElementById("x3dIntegrityBadge").innerHTML = integOk
+    ? `<span class="tag tag-ok">Verified Clean</span>`
+    : `<span class="tag tag-warn">Issues (${explorer3dState.integrity.structural_error_count})</span>`;
+  document.getElementById("x3dUncertainFoot").textContent = `${st.pending_matches ?? 0} uncertain matches`;
+
+  // Sync filters & datalist
+  const docSel = document.getElementById("x3dDocFilter");
+  const curDoc = docSel.value;
+  docSel.innerHTML = `<option value="all">All Documents (${(graph.documents || []).length})</option>` +
+    (graph.documents || []).map((d) => `<option value="${esc(d.doc_id)}" ${d.doc_id === curDoc ? "selected" : ""}>${esc(d.filename)} (${d.entity_count} entities)</option>`).join("");
+
+  const predSet = [...new Set((graph.edges || []).map((e) => e.predicate))].sort();
+  const relSel = document.getElementById("x3dRelFilter");
+  const curRel = relSel.value;
+  if (predSet.length || curRel === "all") {
+    relSel.innerHTML = `<option value="all">All Relationships</option>` +
+      predSet.map((p) => `<option value="${esc(p)}" ${p === curRel ? "selected" : ""}>${esc(p)}</option>`).join("");
+  }
+
+  const dl = document.getElementById("x3dEntityDatalist");
+  if (dl) {
+    dl.innerHTML = (graph.nodes || []).map((n) => `<option value="${esc(n.label)}"></option>`).join("");
+  }
+
+  const inst = ensureExplorer3DInstance();
+  if (inst && inst.hasWebGL) {
+    inst.setData(graph, { showDocNodes: showDocs, showLabels });
+    if (graph.matched_node_ids && graph.matched_node_ids.length) {
+      inst.setHighlights(graph.matched_node_ids, []);
+      inst.focusNode(graph.matched_node_ids[0]);
+      inspectEntity3D(graph.matched_node_ids[0]);
+    }
+  }
+  renderX3dFallbackCards(graph);
+  updateX3dViewMode();
+  renderX3dCrossDocTab(explorer3dState.crossDoc);
+  renderX3dIntegrityTab(explorer3dState.integrity);
+  renderX3dMatchesTab(graph.possible_matches || []);
+}
+
+async function inspectEntity3D(entityRef) {
+  switchX3dTab("selection");
+  const box = document.getElementById("x3dInspectorSelection");
+  box.innerHTML = `<div class="muted">Loading entity provenance...</div>`;
+  const { ok, data, error } = await safeFetchJson(`/api/kg/entity/${encodeURIComponent(entityRef)}`);
+  if (!ok || !data) {
+    box.innerHTML = `<div class="notice notice-err">Could not inspect entity: ${esc(error)}</div>`;
+    return;
+  }
+  const ent = data.entity;
+  const docsHtml = (data.documents || [])
+    .map((d) => `<div class="x3d-card-head">
+      <div><strong>${esc(d.filename)}</strong> <span class="muted">(${d.fact_count} fact links &middot; ${d.evidence_count} evidence)</span></div>
+      <button class="btn btn-sm btn-primary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(d.doc_id))}})">Open Document</button>
+    </div>`)
+    .join("");
+
+  const rels = [...(data.relationships?.outgoing || []), ...(data.relationships?.incoming || [])];
+  const relHtml = rels.length
+    ? rels.map((r) => `<div class="ev-card">
+        <div><strong>${esc(r.subject)}</strong> <code class="mono">${esc(r.predicate)}</code> <strong>${esc(r.object)}</strong> ${r.original_predicate && r.original_predicate !== r.predicate ? `<span class="muted">(orig: "${esc(r.original_predicate)}")</span>` : ""}</div>
+        <div class="muted">Fact ${esc(r.fact_id)} &middot; ${esc(r.doc_id)} &middot; <button class="btn btn-sm btn-secondary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(r.doc_id))},factId:${esc(JSON.stringify(r.fact_id))}})">Open Source</button></div>
+      </div>`).join("")
+    : `<div class="muted">No relationships recorded.</div>`;
+
+  const evHtml = (data.supporting_evidence || []).slice(0, 20)
+    .map((ev) => `<div class="ev-card">
+        <div class="x3d-card-head">
+          <span class="tag tag-neutral">${esc(ev.filename)} &middot; ${esc(ev.location || "")}</span>
+          <button class="btn btn-sm btn-primary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(ev.doc_id))},factId:${esc(JSON.stringify(ev.fact_id || ""))},segmentId:${esc(JSON.stringify(ev.segment_id || ""))},unitId:${esc(JSON.stringify(ev.evidence_unit_id || ""))},pageNumber:${ev.page_number != null ? Number(ev.page_number) : "null"},charStart:${ev.char_start != null ? Number(ev.char_start) : "null"},charEnd:${ev.char_end != null ? Number(ev.char_end) : "null"}})">Open Exact Source</button>
+        </div>
+        <div>"${esc(ev.source_sentence)}"</div>
+      </div>`).join("");
+
+  box.innerHTML = `
+    <div class="x3d-card">
+      <div class="x3d-card-head">
+        <strong>${esc(ent.label)}</strong>
+        <span class="tag ${ent.is_cross_doc ? "tag-ok" : "tag-neutral"}">${esc(ent.entity_id || "")} &middot; ${esc(ent.entity_type)}</span>
+      </div>
+      <div class="muted">Status: ${esc(ent.resolution_status)} &middot; Aliases: ${ent.aliases.length ? esc(ent.aliases.join(", ")) : "None"}</div>
+    </div>
+    <div class="x3d-card"><strong>Mentioning Documents (${(data.documents || []).length})</strong>${docsHtml || '<div class="muted">None</div>'}</div>
+    <div class="x3d-card"><strong>Connected Relationships (${rels.length})</strong>${relHtml}</div>
+    <div class="x3d-card"><strong>Supporting Source Passages (${(data.supporting_evidence || []).length})</strong>${evHtml || '<div class="muted">None</div>'}</div>
+  `;
+}
+
+function inspectEdge3D(edge) {
+  switchX3dTab("selection");
+  const box = document.getElementById("x3dInspectorSelection");
+  if (edge._kind === "possible_match" && edge._match) {
+    const m = edge._match;
+    box.innerHTML = `<div class="x3d-card">
+      <strong>Uncertain Candidate Entity Match (Not Merged)</strong>
+      <div><code>${esc(m.entity_a_label)}</code> &harr; <code>${esc(m.entity_b_label)}</code></div>
+      <div class="muted">Similarity: ${(m.similarity * 100).toFixed(1)}% &middot; Reason: ${esc(m.reason)}</div>
+      <div class="actions mt-md">
+        <button class="btn btn-sm btn-primary" type="button" onclick="resolveEntityMatch(${esc(JSON.stringify(m.match_id))}, 'confirm')">Confirm Merge</button>
+        <button class="btn btn-sm btn-secondary" type="button" onclick="resolveEntityMatch(${esc(JSON.stringify(m.match_id))}, 'reject')">Keep Separate</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const sources = edge.supporting_sources && edge.supporting_sources.length
+    ? edge.supporting_sources
+    : [{ doc_id: edge.doc_id, filename: edge.doc_id, page_number: edge.page_number, char_start: edge.char_start, char_end: edge.char_end, segment_id: edge.segment_id, evidence_unit_id: edge.evidence_unit_id, location: edge.location, source_sentence: edge.source_sentence }];
+
+  const srcHtml = sources
+    .map((s) => `<div class="ev-card">
+      <div class="x3d-card-head">
+        <span class="tag tag-ok">${esc(s.filename || s.doc_id)} &middot; ${esc(s.location || "")}</span>
+        <button class="btn btn-sm btn-primary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(s.doc_id))},factId:${esc(JSON.stringify(edge.id))},segmentId:${esc(JSON.stringify(s.segment_id || ""))},unitId:${esc(JSON.stringify(s.evidence_unit_id || ""))},pageNumber:${s.page_number != null ? Number(s.page_number) : "null"},charStart:${s.char_start != null ? Number(s.char_start) : "null"},charEnd:${s.char_end != null ? Number(s.char_end) : "null"}})">Open Source Location</button>
+      </div>
+      <div>"${esc(s.source_sentence || edge.source_sentence)}"</div>
+    </div>`)
+    .join("");
+
+  box.innerHTML = `
+    <div class="x3d-card">
+      <div class="x3d-card-head">
+        <strong>Relationship [${esc(edge.id)}]</strong>
+        <span class="tag ${edge.has_conflict ? "tag-err" : (edge.fact_type === "inferred" ? "tag-inf" : "tag-ok")}">${esc(edge.fact_type)} &middot; ${esc(edge.polarity || "positive")}</span>
+      </div>
+      <div><strong>${esc(edge.source_label)}</strong> &mdash;[<code class="mono">${esc(edge.predicate)}</code>]&rarr; <strong>${esc(edge.target_label)}</strong></div>
+      <div class="muted">Original wording: "${esc(edge.original_predicate || edge.predicate)}" &middot; Rule: ${esc(edge.rule_id)} &middot; Conf: ${((edge.confidence || 0) * 100).toFixed(0)}%</div>
+    </div>
+    <div class="x3d-card"><strong>Supporting Evidence &amp; Source Documents (${sources.length})</strong>${srcHtml}</div>
+  `;
+}
+
+function renderX3dCrossDocTab(cd) {
+  const el = document.getElementById("x3dInspectorCrossDoc");
+  if (!el) return;
+  if (!cd) {
+    el.innerHTML = `<div class="muted">Cross-document metrics unavailable.</div>`;
+    return;
+  }
+  const commonHtml = (cd.common_entities || []).slice(0, 20)
+    .map((e) => `<div class="x3d-card-head"><span><strong>${esc(e.label)}</strong> (${e.doc_count} docs)</span><button class="btn btn-sm btn-secondary" type="button" onclick="focusEntity3D(${esc(JSON.stringify(e.id))})">Focus</button></div>`)
+    .join("");
+  const chainHtml = (cd.cross_doc_chains || []).slice(0, 12)
+    .map((c) => `<div class="ev-card"><div><strong>Bridge:</strong> ${esc(c.bridge_entity)}</div><div class="muted">${esc(c.edge_a.triple)} [${esc(c.edge_a.doc_ids.join(", "))}]</div><div class="muted">${esc(c.edge_b.triple)} [${esc(c.edge_b.doc_ids.join(", "))}]</div></div>`)
+    .join("");
+  el.innerHTML = `
+    <div class="x3d-card"><strong>Shared Bridge Entities (${(cd.common_entities || []).length})</strong>${commonHtml || '<div class="muted">Upload 2+ documents sharing entities to discover cross-document bridges.</div>'}</div>
+    <div class="x3d-card"><strong>Cross-Document Inference Chains (${(cd.cross_doc_chains || []).length})</strong>${chainHtml || '<div class="muted">None detected yet.</div>'}</div>
+    <div class="x3d-card"><strong>Disconnected Documents (${(cd.disconnected_documents || []).length})</strong><div class="muted">${cd.disconnected_documents.length ? esc(cd.disconnected_documents.join(", ")) : "None (or single document)."}</div></div>
+  `;
+}
+
+function renderX3dIntegrityTab(integ) {
+  const el = document.getElementById("x3dInspectorIntegrity");
+  if (!el) return;
+  if (!integ) {
+    el.innerHTML = `<div class="muted">Integrity report unavailable.</div>`;
+    return;
+  }
+  const rows = Object.entries(integ.checks || {})
+    .map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono">${v.count ?? 0}</td></tr>`)
+    .join("");
+  el.innerHTML = `
+    <div class="x3d-card">
+      <div class="x3d-card-head"><strong>Graph Integrity Audit</strong><span class="tag ${integ.integrity_passed ? "tag-ok" : "tag-warn"}">${integ.integrity_passed ? "PASS (0 structural errors)" : `${integ.structural_error_count} error(s)`}</span></div>
+      <div class="muted">Entities: ${integ.total_entities} &middot; Relationships: ${integ.total_relationships}</div>
+    </div>
+    <div class="table-scroll sm"><table class="clean-table"><thead><tr><th>Validation Check</th><th>Count</th></tr></thead><tbody>${rows}</tbody></table></div>
+  `;
+}
+
+function renderX3dMatchesTab(matches) {
+  const el = document.getElementById("x3dInspectorMatches");
+  if (!el) return;
+  if (!matches || !matches.length) {
+    el.innerHTML = `<div class="muted">No uncertain candidate entity matches detected.</div>`;
+    return;
+  }
+  el.innerHTML = matches
+    .map((m) => `<div class="x3d-card">
+      <div class="x3d-card-head">
+        <strong>${esc(m.entity_a_label)} &harr; ${esc(m.entity_b_label)}</strong>
+        <span class="tag ${m.status === "confirmed" ? "tag-ok" : (m.status === "rejected" ? "tag-err" : "tag-warn")}">${esc(m.status)}</span>
+      </div>
+      <div class="muted">Similarity: ${((m.similarity || 0) * 100).toFixed(1)}% &middot; ${esc(m.reason)}</div>
+      ${m.status === "pending" ? `<div class="actions mt-md"><button class="btn btn-sm btn-primary" type="button" onclick="resolveEntityMatch(${esc(JSON.stringify(m.match_id))}, 'confirm')">Confirm Merge</button><button class="btn btn-sm btn-secondary" type="button" onclick="resolveEntityMatch(${esc(JSON.stringify(m.match_id))}, 'reject')">Keep Separate</button></div>` : ""}
+    </div>`)
+    .join("");
+}
+
+window.focusEntity3D = function (entityKey) {
+  if (explorer3dState.instance && explorer3dState.instance.hasWebGL) {
+    explorer3dState.instance.focusNode(entityKey);
+  }
+  inspectEntity3D(entityKey);
+};
+
+window.resolveEntityMatch = async function (matchId, action) {
+  const endpoint = action === "confirm" ? "/api/kg/entity-match/confirm" : "/api/kg/entity-match/reject";
+  const { ok, error } = await safeFetchJson(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ match_id: matchId }),
+  });
+  if (!ok) {
+    setX3dNotice(`Match action failed: ${error}`, "err");
+    return;
+  }
+  setX3dNotice(action === "confirm" ? "Confirmed entity merge and updated Knowledge Graph provenance." : "Marked entities as distinct.", "ok");
+  await refreshCore();
+  await loadExplorer3D();
+};
+
+async function runX3dPathHighlight() {
+  const src = document.getElementById("x3dPathSrc").value.trim();
+  const tgt = document.getElementById("x3dPathTgt").value.trim();
+  const depth = document.getElementById("x3dPathDepth").value || "4";
+  if (!src) {
+    setX3dNotice("Enter a Source entity to explore BFS paths.", "warn");
+    return;
+  }
+  const params = new URLSearchParams({ source: src, max_depth: depth });
+  if (tgt) params.set("target", tgt);
+  const { ok, data, error } = await safeFetchJson(`/api/kg/path?${params.toString()}`);
+  if (!ok || !data) {
+    setX3dNotice(`BFS path query failed: ${error}`, "err");
+    return;
+  }
+  setX3dNotice(data.message, data.success ? "ok" : "warn");
+  if (explorer3dState.instance && explorer3dState.instance.hasWebGL) {
+    explorer3dState.instance.setHighlights(data.highlighted_node_ids || [], data.highlighted_edge_ids || []);
+    if (data.highlighted_node_ids && data.highlighted_node_ids.length) {
+      explorer3dState.instance.focusNode(data.highlighted_node_ids[0]);
+    }
+  }
+  switchX3dTab("selection");
+  const box = document.getElementById("x3dInspectorSelection");
+  const primary = (data.paths && data.paths[0]) || data.traversed_edges || [];
+  const hopsHtml = primary
+    .map((h, i) => `<div class="ev-card">
+      <div><strong>Hop ${i + 1}:</strong> ${esc(h.from_label || h.subject)} <code class="mono">${esc(h.predicate)}</code> ${esc(h.to_label || h.object)}</div>
+      <div class="muted">${esc(h.doc_id)} &middot; ${esc(h.location || "")} <button class="btn btn-sm btn-primary" type="button" onclick="openSourceDocument({docId:${esc(JSON.stringify(h.doc_id))},factId:${esc(JSON.stringify(h.fact_id))},segmentId:${esc(JSON.stringify(h.segment_id || ""))},pageNumber:${h.page_number != null ? Number(h.page_number) : "null"},charStart:${h.char_start != null ? Number(h.char_start) : "null"},charEnd:${h.char_end != null ? Number(h.char_end) : "null"}})">Open Hop Source</button></div>
+      <div class="muted">"${esc(h.source_sentence || "")}"</div>
+    </div>`)
+    .join("");
+  box.innerHTML = `<div class="x3d-card"><strong>BFS Path Result</strong><div class="muted">${esc(data.message)}</div></div>` + (hopsHtml || `<div class="muted">No traversed hops found.</div>`);
+}
+
+// Event listeners for 3D Explorer
+document.getElementById("x3dSearchBtn")?.addEventListener("click", loadExplorer3D);
+document.getElementById("x3dRefreshBtn")?.addEventListener("click", loadExplorer3D);
+document.getElementById("x3dDocFilter")?.addEventListener("change", loadExplorer3D);
+document.getElementById("x3dTypeFilter")?.addEventListener("change", loadExplorer3D);
+document.getElementById("x3dRelFilter")?.addEventListener("change", loadExplorer3D);
+document.getElementById("x3dNodeLimit")?.addEventListener("change", loadExplorer3D);
+document.getElementById("x3dShowDocsCheck")?.addEventListener("change", loadExplorer3D);
+document.getElementById("x3dShowLabelsCheck")?.addEventListener("change", (e) => {
+  if (explorer3dState.instance) explorer3dState.instance.toggleLabels(e.target.checked);
+});
+document.getElementById("x3dResetCamBtn")?.addEventListener("click", () => {
+  if (explorer3dState.instance) explorer3dState.instance.resetCamera();
+});
+document.getElementById("x3dZoomInBtn")?.addEventListener("click", () => {
+  if (explorer3dState.instance) explorer3dState.instance.zoomBy(0.82);
+});
+document.getElementById("x3dZoomOutBtn")?.addEventListener("click", () => {
+  if (explorer3dState.instance) explorer3dState.instance.zoomBy(1.22);
+});
+document.getElementById("x3dPhysicsBtn")?.addEventListener("click", (e) => {
+  if (!explorer3dState.instance) return;
+  const paused = explorer3dState.instance.togglePhysics();
+  e.target.textContent = paused ? "Resume Physics" : "Pause Physics";
+});
+document.getElementById("x3dViewModeBtn")?.addEventListener("click", () => {
+  explorer3dState.listMode = !explorer3dState.listMode;
+  updateX3dViewMode();
+});
+document.getElementById("x3dPathBtn")?.addEventListener("click", runX3dPathHighlight);
+document.getElementById("x3dPathClearBtn")?.addEventListener("click", () => {
+  document.getElementById("x3dPathSrc").value = "";
+  document.getElementById("x3dPathTgt").value = "";
+  if (explorer3dState.instance) explorer3dState.instance.setHighlights([], []);
+  setX3dNotice("");
+});
+
+// Click-to-Source Document Viewer Modal Controller
+function renderSourcePageVisual(data, pageNum) {
+  const stage = document.getElementById("svVisualStage");
+  const ctrl = document.getElementById("svVisualControls");
+  const img = document.getElementById("svPageImage");
+  const layer = document.getElementById("svHighlightLayer");
+  const ind = document.getElementById("svPageIndicator");
+  if (!data.page_image_available) {
+    stage.classList.add("hidden");
+    ctrl.classList.add("hidden");
+    return;
+  }
+  ctrl.classList.remove("hidden");
+  stage.classList.remove("hidden");
+  ind.textContent = `Page ${pageNum} of ${data.page_count || 1}`;
+  layer.innerHTML = "";
+  const wsParam = encodeURIComponent(getWorkspaceId());
+  img.onload = () => {
+    layer.innerHTML = "";
+    const tgt = data.target || {};
+    if (Number(pageNum) !== Number(tgt.page_number || 1)) return;
+    if (Array.isArray(tgt.pdf_highlight_rects) && tgt.pdf_highlight_rects.length) {
+      tgt.pdf_highlight_rects.forEach((r) => {
+        const box = document.createElement("div");
+        box.className = "bbox-highlight";
+        box.style.left = `${(r[0] * 100).toFixed(2)}%`;
+        box.style.top = `${(r[1] * 100).toFixed(2)}%`;
+        box.style.width = `${Math.max(2, (r[2] - r[0]) * 100).toFixed(2)}%`;
+        box.style.height = `${Math.max(1.5, (r[3] - r[1]) * 100).toFixed(2)}%`;
+        layer.appendChild(box);
+      });
+    } else if (Array.isArray(tgt.bbox) && tgt.bbox.length === 4 && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const [x1, y1, x2, y2] = tgt.bbox;
+      const box = document.createElement("div");
+      box.className = "bbox-highlight";
+      box.style.left = `${((x1 / img.naturalWidth) * 100).toFixed(2)}%`;
+      box.style.top = `${((y1 / img.naturalHeight) * 100).toFixed(2)}%`;
+      box.style.width = `${Math.max(2, ((x2 - x1) / img.naturalWidth) * 100).toFixed(2)}%`;
+      box.style.height = `${Math.max(1.5, ((y2 - y1) / img.naturalHeight) * 100).toFixed(2)}%`;
+      layer.appendChild(box);
+    }
+  };
+  img.src = `/api/documents/${encodeURIComponent(data.doc_id)}/page/${pageNum}?workspace_id=${wsParam}`;
+}
+
+window.openSourceDocument = async function (opts = {}) {
+  const docId = opts.docId;
+  if (!docId) return;
+  const modal = document.getElementById("sourceViewerModal");
+  modal.classList.remove("hidden");
+  document.getElementById("svTitle").textContent = `Source Document: ${docId}`;
+  document.getElementById("svMetaLine").textContent = "Resolving source location...";
+  document.getElementById("svTextContent").textContent = "Loading...";
+
+  const params = new URLSearchParams();
+  if (opts.factId) params.set("fact_id", opts.factId);
+  if (opts.segmentId) params.set("segment_id", opts.segmentId);
+  if (opts.unitId) params.set("unit_id", opts.unitId);
+  if (opts.pageNumber != null) params.set("page_number", String(opts.pageNumber));
+  if (opts.charStart != null) params.set("char_start", String(opts.charStart));
+  if (opts.charEnd != null) params.set("char_end", String(opts.charEnd));
+
+  const { ok, data, error } = await safeFetchJson(`/api/documents/${encodeURIComponent(docId)}/source?${params.toString()}`);
+  if (!ok || !data) {
+    document.getElementById("svMetaLine").textContent = `Failed to load source: ${error}`;
+    document.getElementById("svTextContent").textContent = "";
+    return;
+  }
+
+  const tgt = data.target || {};
+  explorer3dState.sourceState = { data, page: Number(tgt.page_number || 1) };
+  document.getElementById("svTitle").textContent = data.filename || data.doc_id;
+  document.getElementById("svMetaLine").textContent =
+    `Doc ID: ${data.doc_id} · Page ${tgt.page_number || 1}/${data.page_count} · ${tgt.location || ""}` +
+    (tgt.char_start != null ? ` · Offsets [${tgt.char_start}..${tgt.char_end}]` : "");
+  document.getElementById("svPrecisionBadge").textContent = `Precision: ${tgt.precision_level || "best_available"}`;
+  document.getElementById("svTargetCallout").innerHTML = tgt.snippet
+    ? `<strong>Target Passage (${esc(tgt.location || "Source")}):</strong> "${esc(tgt.snippet)}"`
+    : `<strong>Document Opened:</strong> ${esc(data.filename)}`;
+
+  renderSourcePageVisual(data, Number(tgt.page_number || 1));
+
+  // Render full document text with exact offset or snippet highlight + auto-scroll
+  const raw = data.raw_text || "";
+  const textEl = document.getElementById("svTextContent");
+  let start = tgt.char_start;
+  let end = tgt.char_end;
+  if ((start == null || end == null || end <= start || end > raw.length) && tgt.snippet) {
+    const idx = raw.indexOf(tgt.snippet);
+    if (idx >= 0) {
+      start = idx;
+      end = idx + tgt.snippet.length;
+    }
+  }
+  if (start != null && end != null && start >= 0 && end > start && end <= raw.length) {
+    textEl.innerHTML =
+      esc(raw.slice(0, start)) +
+      `<mark class="source-highlight" id="svActiveHighlight">${esc(raw.slice(start, end))}</mark>` +
+      esc(raw.slice(end));
+    const mark = document.getElementById("svActiveHighlight");
+    if (mark) setTimeout(() => mark.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  } else {
+    textEl.textContent = raw || "(No raw extracted text recorded for this document.)";
+  }
+
+  // Document-Centric Context Sidebar
+  const entHtml = (data.document_entities || []).slice(0, 30)
+    .map((e) => `<span class="tag ${e.shared_with_docs.length ? "tag-ok" : "tag-neutral"}" style="cursor:pointer" onclick="document.getElementById('sourceViewerModal').classList.add('hidden');navigateTo('explorer3d');setTimeout(()=>focusEntity3D(${esc(JSON.stringify(e.canonical_key))}),150);">${esc(e.label)}${e.shared_with_docs.length ? ` (${e.shared_with_docs.length + 1} docs)` : ""}</span>`)
+    .join(" ");
+  const factsHtml = (data.document_facts || []).slice(0, 15)
+    .map((f) => `<div class="ev-card"><div><strong>${esc(f.subject)}</strong> <code class="mono">${esc(f.predicate)}</code> <strong>${esc(f.object)}</strong></div><div class="muted">${esc(f.location)}</div></div>`)
+    .join("");
+  document.getElementById("svDocSummary").innerHTML = `
+    <div class="x3d-card"><strong>Shared Across Other Documents (${(data.shared_entities || []).length})</strong><div class="muted">${data.shared_entities.length ? esc(data.shared_entities.map((e) => `${e.label} -> ${e.shared_with_docs.join(", ")}`).join(" | ")) : "No cross-document shared entities yet."}</div></div>
+    <div class="x3d-card"><strong>Entities in Document (${(data.document_entities || []).length})</strong><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">${entHtml || '<span class="muted">None</span>'}</div></div>
+    <div class="x3d-card"><strong>Extracted Triples (${(data.document_facts || []).length})</strong>${factsHtml || '<div class="muted">None</div>'}</div>
+  `;
+};
+
+document.getElementById("svCloseBtn")?.addEventListener("click", () => {
+  document.getElementById("sourceViewerModal").classList.add("hidden");
+});
+document.getElementById("svPrevPageBtn")?.addEventListener("click", () => {
+  const st = explorer3dState.sourceState;
+  if (!st || st.page <= 1) return;
+  st.page -= 1;
+  renderSourcePageVisual(st.data, st.page);
+});
+document.getElementById("svNextPageBtn")?.addEventListener("click", () => {
+  const st = explorer3dState.sourceState;
+  if (!st || st.page >= (st.data.page_count || 1)) return;
+  st.page += 1;
+  renderSourcePageVisual(st.data, st.page);
+});
 
 // Initial bootstrap
 initTheme();

@@ -165,6 +165,13 @@ class WorkspaceManager:
             )
             if res.get("success"):
                 loaded_any = True
+        for act in manifest.get("match_actions", []):
+            action = act.get("action")
+            mid = act.get("match_id")
+            if action == "confirm" and mid:
+                pipeline.kb.confirm_entity_match(mid)
+            elif action == "reject" and mid:
+                pipeline.kb.reject_entity_match(mid)
         return loaded_any
 
     def _load_or_create_unlocked(self, workspace_id: str, persist_initial: bool = False) -> WorkspaceEntry:
@@ -294,6 +301,17 @@ class WorkspaceManager:
             manifest["workspace_id"] = ws_id
             manifest["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
             manifest["documents"] = remaining
+            _atomic_write_json(self._manifest_path(ws_id), manifest)
+
+    def record_match_action(self, workspace_id: str, action: str, match_id: str) -> None:
+        """Persist explicit entity-match confirm/reject decisions to workspace manifest."""
+        ws_id = sanitize_workspace_id(workspace_id)
+        with self._global_lock:
+            manifest = self._read_manifest_unlocked(ws_id)
+            actions = list(manifest.get("match_actions", []))
+            actions.append({"action": action, "match_id": match_id})
+            manifest["match_actions"] = actions
+            manifest["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
             _atomic_write_json(self._manifest_path(ws_id), manifest)
 
     def stats(self) -> Dict[str, Any]:

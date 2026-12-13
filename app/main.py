@@ -135,6 +135,10 @@ class SampleLoadRequest(BaseModel):
     append: bool = False
 
 
+class MatchActionRequest(BaseModel):
+    match_id: str
+
+
 @app.get("/")
 def serve_index() -> FileResponse:
     index_path = FRONTEND_DIR / "index.html"
@@ -306,6 +310,86 @@ def get_document_detail(request: Request, doc_id: str) -> Dict[str, Any]:
         return entry.pipeline.documents[doc_id]
 
 
+@app.get("/api/documents/{doc_id}/source")
+def get_document_source_navigation(
+    request: Request,
+    doc_id: str,
+    segment_id: Optional[str] = Query(None),
+    fact_id: Optional[str] = Query(None),
+    unit_id: Optional[str] = Query(None),
+    page_number: Optional[int] = Query(None),
+    char_start: Optional[int] = Query(None),
+    char_end: Optional[int] = Query(None),
+) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        payload = entry.pipeline.analytics.get_source_navigation_payload(
+            doc_id=doc_id,
+            segment_id=segment_id,
+            fact_id=fact_id,
+            unit_id=unit_id,
+            page_number=page_number,
+            char_start=char_start,
+            char_end=char_end,
+        )
+        if payload is None:
+            raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
+        return payload
+
+
+@app.get("/api/documents/{doc_id}/page/{page_num}")
+def render_document_page_image(request: Request, doc_id: str, page_num: int) -> Response:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        doc_info = entry.pipeline.documents.get(doc_id)
+        if not doc_info:
+            raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found.")
+        raw_bytes = entry.pipeline.get_raw_document_bytes(doc_id)
+        file_type = str(doc_info.get("file_type", "")).lower()
+
+    if not raw_bytes:
+        raise HTTPException(status_code=404, detail=f"Original binary bytes unavailable for '{doc_id}'.")
+
+    if file_type == ".pdf":
+        try:
+            import pymupdf as fitz
+
+            doc = fitz.open(stream=raw_bytes, filetype="pdf")
+            if len(doc) == 0:
+                doc.close()
+                raise HTTPException(status_code=400, detail="PDF has 0 pages.")
+            idx = max(0, min(len(doc) - 1, int(page_num) - 1))
+            pix = doc[idx].get_pixmap(dpi=150)
+            png_bytes = pix.tobytes("png")
+            pw, ph = pix.width, pix.height
+            doc.close()
+            return Response(
+                content=png_bytes,
+                media_type="image/png",
+                headers={"X-Page-Width": str(pw), "X-Page-Height": str(ph)},
+            )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Could not render PDF page: {exc}")
+
+    if file_type in {".png", ".jpg", ".jpeg", ".bmp", ".tiff"}:
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                rgb = img.convert("RGB")
+                buf = io.BytesIO()
+                rgb.save(buf, format="PNG")
+                return Response(
+                    content=buf.getvalue(),
+                    media_type="image/png",
+                    headers={"X-Page-Width": str(rgb.width), "X-Page-Height": str(rgb.height)},
+                )
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Could not render image document: {exc}")
+
+    raise HTTPException(status_code=404, detail="Visual page rendering applies to PDF and image documents.")
+
+
 @app.delete("/api/documents/{doc_id}")
 def delete_document(request: Request, doc_id: str) -> Dict[str, Any]:
     entry = _get_ws_entry(request)
@@ -412,6 +496,92 @@ def get_knowledge_graph(request: Request) -> Dict[str, Any]:
     entry = _get_ws_entry(request)
     with entry.lock:
         return entry.pipeline.kb.to_graph_data()
+
+
+@app.get("/api/kg/unified")
+def get_unified_knowledge_graph(
+    request: Request,
+    doc_id: Optional[str] = Query(None),
+    entity_type: Optional[str] = Query(None),
+    predicate: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    max_nodes: int = Query(120, ge=10, le=500),
+    include_possible_matches: bool = Query(True),
+) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        return entry.pipeline.analytics.get_unified_graph(
+            doc_id=doc_id,
+            entity_type=entity_type,
+            predicate=predicate,
+            search=search,
+            max_nodes=max_nodes,
+            include_possible_matches=include_possible_matches,
+        )
+
+
+@app.get("/api/kg/path")
+def explore_kg_path(
+    request: Request,
+    source: str = Query(..., description="Source entity ID or name"),
+    target: Optional[str] = Query(None, description="Optional target entity ID or name"),
+    max_depth: int = Query(4, ge=1, le=6),
+) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        return entry.pipeline.analytics.bfs_explore(source=source, target=target, max_depth=max_depth)
+
+
+@app.get("/api/kg/cross-document")
+def get_cross_document_intelligence(request: Request) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        return entry.pipeline.analytics.get_cross_document_intelligence()
+
+
+@app.get("/api/kg/integrity")
+def get_kg_integrity_report(request: Request) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        return entry.pipeline.analytics.get_graph_integrity_report()
+
+
+@app.get("/api/kg/entity/{entity_ref:path}")
+def get_kg_entity_profile(request: Request, entity_ref: str) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        prof = entry.pipeline.analytics.get_entity_profile(entity_ref)
+        if prof is None:
+            raise HTTPException(status_code=404, detail=f"Entity '{entity_ref}' not found in Knowledge Graph.")
+        return prof
+
+
+@app.post("/api/kg/entity-match/confirm")
+def confirm_kg_entity_match(request: Request, req: MatchActionRequest) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        res = entry.pipeline.kb.confirm_entity_match(req.match_id)
+        if not res.get("success"):
+            raise HTTPException(status_code=404, detail=res.get("error", "Match confirmation failed."))
+        if entry.pipeline.kb.facts:
+            entry.pipeline.engine.recompute_inferences()
+        if _should_persist_workspace(entry.workspace_id):
+            workspace_manager.record_match_action(entry.workspace_id, "confirm", req.match_id)
+        entry.pipeline._log_op("Entity Match Confirmed", f"Merged candidate {req.match_id}: {res.get('merged_from')} -> {res.get('merged_into')}", status="ok")
+        return res
+
+
+@app.post("/api/kg/entity-match/reject")
+def reject_kg_entity_match(request: Request, req: MatchActionRequest) -> Dict[str, Any]:
+    entry = _get_ws_entry(request)
+    with entry.lock:
+        res = entry.pipeline.kb.reject_entity_match(req.match_id)
+        if not res.get("success"):
+            raise HTTPException(status_code=404, detail=res.get("error", "Match rejection failed."))
+        if _should_persist_workspace(entry.workspace_id):
+            workspace_manager.record_match_action(entry.workspace_id, "reject", req.match_id)
+        entry.pipeline._log_op("Entity Match Rejected", f"Marked candidate {req.match_id} as distinct entities.", status="warn")
+        return res
 
 
 @app.get("/api/kb/export")

@@ -973,6 +973,104 @@ class RuleBasedExtractor:
                 "",
             ),
             (
+                "EXT_INSTALLED_IN_1",
+                "installed_in",
+                rf"^{subj}\s+(?:is|are|was|were)\s+(?:installed|mounted|deployed|embedded|integrated)\s+(?:in|on|inside|into)\s+{obj}{end}",
+                "Matches component installation containment ('X is installed/mounted in Y').",
+                "Motor Y is installed in Robotic System Z.",
+                True,
+                60,
+                "positive",
+                0.93,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_CONNECTED_TO_1",
+                "connected_to",
+                rf"^{subj}\s+(?:(?:is|are|was|were)\s+(?:connected|linked|coupled|wired)\s+to|(?:connects|connect|links|link)\s+to)\s+{obj}{end}",
+                "Matches direct entity connection ('X is connected to / connects to Y').",
+                "Sensor W is connected to Controller X.",
+                True,
+                61,
+                "positive",
+                0.93,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_COMMUNICATES_WITH_1",
+                "communicates_with",
+                rf"^{subj}\s+(?:communicates|communicate|interfaces|interface)\s+with\s+{obj}{end}",
+                "Matches component communication ('X communicates/interfaces with Y').",
+                "Controller X communicates with Telemetry Gateway.",
+                True,
+                61,
+                "positive",
+                0.93,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_CONTROLS_1",
+                "controls",
+                rf"^{subj}\s+(?:controls|regulates|actuates)\s+{obj}{end}",
+                "Matches active subsystem control ('X controls/regulates Y').",
+                "Controller X controls Motor Y.",
+                True,
+                62,
+                "positive",
+                0.93,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_MONITORS_1",
+                "monitors",
+                rf"^{subj}\s+(?:monitors|supervises|tracks)\s+{obj}{end}",
+                "Matches supervisory telemetry monitoring ('X monitors/tracks Y').",
+                "Sensor W monitors Motor Y.",
+                True,
+                62,
+                "positive",
+                0.92,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_DEPENDS_ON_1",
+                "depends_on",
+                rf"^{subj}\s+(?:depends|depend|relies|rely)\s+on\s+{obj}{end}",
+                "Matches operational dependency ('X depends/relies on Y').",
+                "Robotic System Z depends on Power Unit P.",
+                True,
+                63,
+                "positive",
+                0.92,
+                True,
+                None,
+                "",
+            ),
+            (
+                "EXT_PRODUCES_1",
+                "produces",
+                rf"^{subj}\s+(?:produces|produce|generates|generate|outputs|output)\s+{obj}{end}",
+                "Matches artifact or output generation ('X produces/generates Y').",
+                "Sensor W produces Thermal Telemetry.",
+                True,
+                63,
+                "positive",
+                0.92,
+                True,
+                None,
+                "",
+            ),
+            (
                 "EXT_IS_A_2",
                 "is_a",
                 rf"^{subj}\s+(?:is|are)\s+(?:a|an)\s+{obj}{end}",
@@ -1457,6 +1555,13 @@ class RuleBasedExtractor:
                 voice="active",
                 uncertainty_status="certain",
                 provenance_valid=True,
+                segment_id=segment.segment_id,
+                evidence_unit_id=segment.segment_id,
+                page_number=segment.page_number,
+                char_start=segment.char_start,
+                char_end=segment.char_end,
+                bbox=list(segment.bbox) if segment.bbox else None,
+                original_predicate=pred,
             )
 
         # 1. Multi-date board tenure
@@ -1740,6 +1845,13 @@ class RuleBasedExtractor:
                 voice=voice,
                 uncertainty_status=uncert,
                 provenance_valid=True,
+                segment_id=segment.segment_id,
+                evidence_unit_id=segment.segment_id,
+                page_number=segment.page_number,
+                char_start=segment.char_start,
+                char_end=segment.char_end,
+                bbox=list(segment.bbox) if segment.bbox else None,
+                original_predicate=pred,
             )
 
         # ------------------------------------------------------------------
@@ -2463,6 +2575,7 @@ class RuleBasedExtractor:
                     fact_id = f"F{counter:04d}"
                     counter += 1
                     accepted_for_clause += 1
+                    orig_pred_surface = clause[match.end("subject"):match.start("object")].strip() or predicate
                     extracted.append(
                         Fact(
                             fact_id=fact_id,
@@ -2488,6 +2601,13 @@ class RuleBasedExtractor:
                             voice="passive" if rule.rule_id in {"EXT_CREATED_BY_1", "EXT_MANUFACTURED_BY_1", "EXT_USED_FOR_1", "EXT_FOUNDED_IN_1"} else "active",
                             uncertainty_status="certain",
                             provenance_valid=True,
+                            segment_id=segment.segment_id,
+                            evidence_unit_id=segment.segment_id,
+                            page_number=segment.page_number,
+                            char_start=segment.char_start,
+                            char_end=segment.char_end,
+                            bbox=list(segment.bbox) if segment.bbox else None,
+                            original_predicate=orig_pred_surface,
                         )
                     )
 
@@ -2639,6 +2759,9 @@ class RuleBasedExtractor:
                                 voice="table",
                                 uncertainty_status="certain",
                                 provenance_valid=True,
+                                evidence_unit_id=f"{tbl_id}#list_r{r_idx}",
+                                page_number=page_num,
+                                original_predicate=list_pred,
                             )
                         )
                         counter += 1
@@ -2687,6 +2810,9 @@ class RuleBasedExtractor:
                                     voice="table",
                                     uncertainty_status="certain",
                                     provenance_valid=True,
+                                    evidence_unit_id=f"{tbl_id}#col_{c_idx + 1}",
+                                    page_number=page_num,
+                                    original_predicate="affiliated_with",
                                 )
                             )
                             counter += 1
@@ -2724,6 +2850,9 @@ class RuleBasedExtractor:
                                     voice="table",
                                     uncertainty_status="certain",
                                     provenance_valid=True,
+                                    evidence_unit_id=f"{tbl_id}#col_{c_idx + 1}",
+                                    page_number=page_num,
+                                    original_predicate="serves_as",
                                 )
                             )
                             counter += 1
@@ -2751,6 +2880,9 @@ class RuleBasedExtractor:
                                             voice="table",
                                             uncertainty_status="certain",
                                             provenance_valid=True,
+                                            evidence_unit_id=f"{tbl_id}#col_{c_idx + 1}",
+                                            page_number=page_num,
+                                            original_predicate="serves_as",
                                         )
                                     )
                                     counter += 1
@@ -2775,6 +2907,9 @@ class RuleBasedExtractor:
                                             voice="table",
                                             uncertainty_status="certain",
                                             provenance_valid=True,
+                                            evidence_unit_id=f"{tbl_id}#col_{c_idx + 1}",
+                                            page_number=page_num,
+                                            original_predicate="affiliated_with",
                                         )
                                     )
                                     counter += 1
@@ -2800,6 +2935,9 @@ class RuleBasedExtractor:
                                     voice="table",
                                     uncertainty_status="certain",
                                     provenance_valid=True,
+                                    evidence_unit_id=f"{tbl_id}#col_{c_idx + 1}",
+                                    page_number=page_num,
+                                    original_predicate="affiliated_with",
                                 )
                             )
                             counter += 1
@@ -2849,6 +2987,9 @@ class RuleBasedExtractor:
                             voice="table",
                             uncertainty_status="certain",
                             provenance_valid=True,
+                            evidence_unit_id=f"{tbl_id}#row_{r_idx}",
+                            page_number=page_num,
+                            original_predicate=hdr,
                         )
                     )
                     counter += 1
@@ -3065,6 +3206,13 @@ class RuleBasedExtractor:
                 voice="copular",
                 uncertainty_status="certain",
                 provenance_valid=True,
+                segment_id=seg.segment_id,
+                evidence_unit_id=seg.segment_id,
+                page_number=seg.page_number,
+                char_start=seg.char_start,
+                char_end=seg.char_end,
+                bbox=list(seg.bbox) if seg.bbox else None,
+                original_predicate="stands_for",
             )
             ok_b, _ = self._validate_boundary_with_reason(f.subject, f.object, allow_structured_long=True)
             ok_r, _ = self._validate_candidate_relation(f.subject, f.predicate, f.object, seg, rule_id, polarity="positive", voice="copular")

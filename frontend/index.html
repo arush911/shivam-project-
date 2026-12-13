@@ -52,6 +52,9 @@
         <button class="nav-item" data-page="system">
           <span class="nav-num">08</span> System Information
         </button>
+        <button class="nav-item" data-page="explorer3d">
+          <span class="nav-num">09</span> 3D Explorer
+        </button>
       </nav>
 
       <div class="sidebar-meta">
@@ -583,10 +586,159 @@
             <ul id="sysLimitsList" class="plain-list"></ul>
           </div>
         </section>
+
+        <!-- 9. 3D KNOWLEDGE GRAPH EXPLORER -->
+        <section class="page" id="page-explorer3d">
+          <div class="page-head">
+            <div>
+              <h2>3D Knowledge Graph Explorer</h2>
+              <p class="lead">Unified cross-document graph connecting verified entities, relationships, and provenance. Click any node, edge, or evidence item to open its exact original document source.</p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-secondary" id="x3dRefreshBtn" type="button">Refresh Graph</button>
+              <button class="btn btn-secondary" id="x3dViewModeBtn" type="button">2D / Card Mode</button>
+              <button class="btn btn-secondary" id="x3dResetCamBtn" type="button">Reset Camera</button>
+            </div>
+          </div>
+
+          <div class="metric-strip x3d-metrics" id="x3dMetricStrip">
+            <div class="metric-cell"><div class="metric-label">Unified Entities</div><div class="metric-value mono" id="x3dTotalNodes">0</div><div class="metric-foot" id="x3dVisibleFoot">0 visible</div></div>
+            <div class="metric-cell"><div class="metric-label">Cross-Doc Bridges</div><div class="metric-value mono" id="x3dCrossDocCount">0</div><div class="metric-foot">Shared across docs</div></div>
+            <div class="metric-cell"><div class="metric-label">Components</div><div class="metric-value mono" id="x3dCompCount">0</div><div class="metric-foot" id="x3dEdgeFoot">0 edges</div></div>
+            <div class="metric-cell"><div class="metric-label">Graph Integrity</div><div class="metric-value sm" id="x3dIntegrityBadge">—</div><div class="metric-foot" id="x3dUncertainFoot">0 uncertain matches</div></div>
+          </div>
+
+          <div class="panel">
+            <div class="filter-toolbar x3d-toolbar">
+              <input type="text" id="x3dSearchInput" list="x3dEntityDatalist" placeholder="Search entity, alias, document, or fact..." />
+              <datalist id="x3dEntityDatalist"></datalist>
+              <button class="btn btn-primary" id="x3dSearchBtn" type="button">Find &amp; Focus</button>
+              <select id="x3dDocFilter" aria-label="Filter by Document"><option value="all">All Documents</option></select>
+              <select id="x3dTypeFilter" aria-label="Filter by Entity Type">
+                <option value="all">All Entity Types</option>
+                <option value="person">Person</option>
+                <option value="organization">Organization</option>
+                <option value="location">Location</option>
+                <option value="system_device">System / Device</option>
+                <option value="concept_metric">Concept / Metric</option>
+                <option value="entity">General Entity</option>
+              </select>
+              <select id="x3dRelFilter" aria-label="Filter by Relationship"><option value="all">All Relationships</option></select>
+              <select id="x3dNodeLimit" aria-label="Node Limit">
+                <option value="60">Max 60 Nodes</option>
+                <option value="120" selected>Max 120 Nodes</option>
+                <option value="250">Max 250 Nodes</option>
+                <option value="500">All (<=500)</option>
+              </select>
+            </div>
+            <div class="filter-toolbar x3d-pathbar">
+              <input type="text" id="x3dPathSrc" list="x3dEntityDatalist" placeholder="BFS Path Source Entity..." />
+              <input type="text" id="x3dPathTgt" list="x3dEntityDatalist" placeholder="Target Entity (blank = neighborhood)..." />
+              <select id="x3dPathDepth" aria-label="BFS Max Depth">
+                <option value="2">Depth 2</option>
+                <option value="4" selected>Depth 4</option>
+                <option value="6">Depth 6</option>
+              </select>
+              <button class="btn btn-primary" id="x3dPathBtn" type="button">Highlight Path</button>
+              <button class="btn btn-secondary" id="x3dPathClearBtn" type="button">Clear</button>
+              <label class="inline-check"><input type="checkbox" id="x3dShowDocsCheck" /> Show Document Nodes</label>
+              <label class="inline-check"><input type="checkbox" id="x3dShowLabelsCheck" checked /> Show 3D Labels</label>
+            </div>
+            <div id="x3dStatusNotice" class="notice notice-ok hidden mb-sm"></div>
+          </div>
+
+          <div class="x3d-grid">
+            <div class="panel x3d-stage-panel">
+              <div class="panel-head">
+                <div>
+                  <h3 id="x3dStageTitle">Interactive 3D Force-Directed Knowledge Graph</h3>
+                  <span class="muted">Left-drag: Rotate &middot; Drag node: Reposition &middot; Right/Shift-drag: Pan &middot; Scroll: Zoom &middot; Click node/edge: Inspect &amp; Open Source</span>
+                </div>
+                <div class="actions">
+                  <button class="btn btn-sm btn-secondary" id="x3dZoomInBtn" type="button">+</button>
+                  <button class="btn btn-sm btn-secondary" id="x3dZoomOutBtn" type="button">&minus;</button>
+                  <button class="btn btn-sm btn-secondary" id="x3dPhysicsBtn" type="button">Pause Physics</button>
+                </div>
+              </div>
+              <div id="x3dViewportWrap" class="x3d-viewport-wrap">
+                <div id="x3dViewport" class="x3d-viewport"></div>
+                <div id="x3dTooltip" class="x3d-tooltip hidden"></div>
+              </div>
+              <div id="x3dListFallback" class="x3d-fallback hidden"></div>
+              <div class="x3d-legend">
+                <span><i class="dot dot-person"></i>Person</span>
+                <span><i class="dot dot-org"></i>Organization</span>
+                <span><i class="dot dot-loc"></i>Location</span>
+                <span><i class="dot dot-sys"></i>System/Device</span>
+                <span><i class="dot dot-cross"></i>Cross-Doc Ring</span>
+                <span><i class="dot dot-inf"></i>Inferred</span>
+                <span><i class="dot dot-conf"></i>Conflict</span>
+                <span><i class="dot dot-unc"></i>Uncertain Match</span>
+              </div>
+            </div>
+
+            <div class="panel x3d-inspector-panel">
+              <div class="seg-group x3d-tabs" role="tablist">
+                <button class="seg-btn active" data-x3d-tab="selection" type="button">Selection</button>
+                <button class="seg-btn" data-x3d-tab="crossdoc" type="button">Cross-Doc</button>
+                <button class="seg-btn" data-x3d-tab="integrity" type="button">Integrity</button>
+                <button class="seg-btn" data-x3d-tab="matches" type="button">Matches</button>
+              </div>
+              <div id="x3dInspectorSelection" class="x3d-tab-pane">
+                <div class="muted">Click any entity node, edge, or document node in the 3D graph (or search above) to inspect provenance and open its original document location.</div>
+              </div>
+              <div id="x3dInspectorCrossDoc" class="x3d-tab-pane hidden"></div>
+              <div id="x3dInspectorIntegrity" class="x3d-tab-pane hidden"></div>
+              <div id="x3dInspectorMatches" class="x3d-tab-pane hidden"></div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
 
+  <!-- CLICK-TO-SOURCE ORIGINAL DOCUMENT VIEWER MODAL -->
+  <div id="sourceViewerModal" class="source-modal hidden" role="dialog" aria-modal="true" aria-labelledby="svTitle">
+    <div class="source-modal-dialog">
+      <div class="source-modal-head">
+        <div>
+          <h3 id="svTitle">Original Document Source Viewer</h3>
+          <div id="svMetaLine" class="muted"></div>
+        </div>
+        <div class="actions">
+          <span id="svPrecisionBadge" class="tag tag-ok">exact_coordinates</span>
+          <button class="btn btn-sm btn-secondary" id="svCloseBtn" type="button">Close</button>
+        </div>
+      </div>
+      <div class="source-modal-body">
+        <div class="source-viewer-left">
+          <div id="svVisualControls" class="sv-pagebar hidden">
+            <button class="btn btn-sm btn-secondary" id="svPrevPageBtn" type="button">Prev Page</button>
+            <span id="svPageIndicator" class="mono">Page 1 of 1</span>
+            <button class="btn btn-sm btn-secondary" id="svNextPageBtn" type="button">Next Page</button>
+          </div>
+          <div id="svVisualStage" class="sv-visual-stage hidden">
+            <div class="sv-page-canvas">
+              <img id="svPageImage" alt="Rendered source page" />
+              <div id="svHighlightLayer" class="sv-highlight-layer"></div>
+            </div>
+          </div>
+          <div class="sv-text-pane" id="svTextPane">
+            <div class="panel-head"><h3>Extracted Document Text &amp; Highlighted Passage</h3></div>
+            <div id="svTextContent" class="sv-text-content"></div>
+          </div>
+        </div>
+        <div class="source-viewer-right">
+          <div class="panel-head"><h3>Document-Centric Context</h3></div>
+          <div id="svTargetCallout" class="notice notice-ok mb-sm"></div>
+          <div id="svDocSummary" class="sv-doc-context"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/three.min.js"></script>
+  <script src="/static/explorer3d.js?v=1.0"></script>
   <script src="/static/app.js?v=2.5"></script>
 </body>
 </html>

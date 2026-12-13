@@ -72,6 +72,70 @@ def normalize_key(label: str) -> str:
     return " ".join(norm.strip().lower().split())
 
 
+def punctuation_fold_key(label: str) -> str:
+    """Fold separators (hyphens, dots, slashes) for conservative surface variant lookup."""
+    norm = unicodedata.normalize("NFKC", str(label)).strip().lower()
+    norm = re.sub(r"[./_-]+", " ", norm)
+    return " ".join(norm.split())
+
+
+def _jaro_winkler(s1: str, s2: str) -> float:
+    """Pure-Python deterministic Jaro-Winkler string similarity in [0.0, 1.0]."""
+    if s1 == s2:
+        return 1.0
+    len1, len2 = len(s1), len(s2)
+    if len1 == 0 or len2 == 0:
+        return 0.0
+    match_dist = max(0, max(len1, len2) // 2 - 1)
+    s1_matches = [False] * len1
+    s2_matches = [False] * len2
+    matches = 0
+    for i in range(len1):
+        start = max(0, i - match_dist)
+        end = min(i + match_dist + 1, len2)
+        for j in range(start, end):
+            if s2_matches[j] or s1[i] != s2[j]:
+                continue
+            s1_matches[i] = True
+            s2_matches[j] = True
+            matches += 1
+            break
+    if matches == 0:
+        return 0.0
+    t = 0
+    k = 0
+    for i in range(len1):
+        if not s1_matches[i]:
+            continue
+        while not s2_matches[k]:
+            k += 1
+        if s1[i] != s2[k]:
+            t += 1
+        k += 1
+    jaro = (matches / len1 + matches / len2 + (matches - t / 2.0) / matches) / 3.0
+    prefix = 0
+    for c1, c2 in zip(s1, s2):
+        if c1 == c2 and prefix < 4:
+            prefix += 1
+        else:
+            break
+    return jaro + 0.1 * prefix * (1.0 - jaro)
+
+
+_SYSTEM_DEVICE_TOKENS: Set[str] = {
+    "controller", "motor", "sensor", "robot", "robotic", "system", "device", "unit", "module",
+    "machine", "scanner", "camera", "arm", "rig", "engine", "pump", "valve", "turbine",
+    "plc", "gateway", "server", "actuator", "manipulator", "gripper", "lidar", "sonar",
+    "interface", "platform", "bus", "hardware", "firmware", "software",
+}
+_ORG_TOKENS: Set[str] = {
+    "university", "institute", "college", "school", "department", "dept", "laboratory", "lab",
+    "center", "centre", "hospital", "clinic", "corporation", "corp", "company", "inc", "ltd",
+    "llc", "group", "authority", "bank", "agency", "ministry", "faculty", "association", "consortium",
+}
+_PERSON_PREFIX_RE = re.compile(r"^(?:dr|prof|mr|mrs|ms|sir)\.?\s+", re.IGNORECASE)
+
+
 def _strip_honorific(label: str) -> str:
     return _HONORIFIC_RE.sub("", label.strip()).strip()
 
@@ -123,6 +187,10 @@ class KnowledgeBase:
         self._next_inferred_num: int = 1
         self._next_extracted_num: int = 1
         self._document_metadata: Dict[str, Dict[str, Any]] = {}
+        self.entity_doc_mentions: Dict[str, Dict[str, Set[str]]] = defaultdict(lambda: defaultdict(set))
+        self.possible_matches: Dict[str, Dict[str, Any]] = {}
+        self._rejected_match_pairs: Set[Tuple[str, str]] = set()
+        self._confirmed_match_merges: List[Tuple[str, str]] = []
 
     def clear(self) -> None:
         """Reset the Knowledge Base."""
@@ -147,6 +215,10 @@ class KnowledgeBase:
         self._next_inferred_num = 1
         self._next_extracted_num = 1
         self._document_metadata.clear()
+        self.entity_doc_mentions.clear()
+        self.possible_matches.clear()
+        self._rejected_match_pairs.clear()
+        self._confirmed_match_merges.clear()
 
     def register_document_metadata(self, doc_id: str, metadata: Dict[str, Any]) -> None:
         self._document_metadata[doc_id] = dict(metadata)
@@ -278,6 +350,199 @@ class KnowledgeBase:
             if fact.fact_type == "extracted" and fact.polarity == "positive" and is_scalar_metric:
                 self._check_conflict(s_key, p_key)
 
+    def _infer_entity_type(self, canon_key: str) -> str:
+        """Deterministically infer coarse entity category from taxonomy facts and lexical cues."""
+        disp = self.entity_display.get(canon_key, canon_key)
+        toks = [t.strip(".,;:()").lower() for t in disp.split() if t.strip(".,;:()")]
+        tok_set = set(toks)
+        if _PERSON_PREFIX_RE.match(disp) or _is_person_full_name_tokens(disp.split()):
+            return "person"
+        for fid in self.outgoing.get(canon_key, []):
+            f = self.facts[fid]
+            if f.polarity != "positive":
+                continue
+            if f.predicate in {"serves_as", "appointed_on", "retired_on", "resigned_on", "affiliated_with"}:
+                return "person"
+            if f.predicate == "is_a":
+                obj_l = f.object.lower()
+                if any(w in obj_l for w in ("university", "hospital", "firm", "company", "laboratory", "center", "institute", "organization")):
+                    return "organization"
+                if any(w in obj_l for w in ("manipulator", "robot", "sensor", "motor", "controller", "device", "scanner", "system", "instrument")):
+                    return "system_device"
+        if any(self.facts[fid].predicate == "located_in" for fid in self.incoming.get(canon_key, [])):
+            return "location"
+        if tok_set & _ORG_TOKENS:
+            return "organization"
+        if tok_set & _SYSTEM_DEVICE_TOKENS:
+            return "system_device"
+        if _HAS_DIGIT_RE.search(disp) and len(toks) <= 3 and re.match(r"^[\d$€£%.,+\-\s]+(?:days|years|km|m|kw|mw|beds|kg|%|percent)?$", disp, re.IGNORECASE):
+            return "concept_metric"
+        return "entity"
+
+    @staticmethod
+    def _entities_type_compatible(type_a: str, type_b: str) -> bool:
+        if type_a == "entity" or type_b == "entity":
+            return True
+        return type_a == type_b
+
+    def refresh_possible_matches(self) -> List[Dict[str, Any]]:
+        """Identify deterministic uncertain entity-match candidates without auto-merging."""
+        keys = sorted(self.entity_display.keys())
+        types_map = {k: self._infer_entity_type(k) for k in keys}
+        new_matches: Dict[str, Dict[str, Any]] = {}
+
+        # Preserve prior confirmed/rejected statuses across refreshes
+        prior_status = {mid: rec.get("status", "pending") for mid, rec in self.possible_matches.items()}
+
+        # 1. String/token near-matches across distinct canonical keys
+        for i in range(len(keys)):
+            k1 = keys[i]
+            t1 = types_map[k1]
+            f1 = punctuation_fold_key(self.entity_display[k1])
+            tok1 = {w for w in f1.split() if len(w) >= 2}
+            if len(f1) < 4:
+                continue
+            for j in range(i + 1, len(keys)):
+                k2 = keys[j]
+                t2 = types_map[k2]
+                pair = (min(k1, k2), max(k1, k2))
+                if pair in self._rejected_match_pairs:
+                    mid = f"MATCH::{pair[0]}::{pair[1]}"
+                    new_matches[mid] = {
+                        "match_id": mid,
+                        "entity_a_key": pair[0],
+                        "entity_a_label": self.entity_display[pair[0]],
+                        "entity_a_id": self.entity_ids.get(pair[0]),
+                        "entity_b_key": pair[1],
+                        "entity_b_label": self.entity_display[pair[1]],
+                        "entity_b_id": self.entity_ids.get(pair[1]),
+                        "similarity": 0.0,
+                        "reason": "explicitly_rejected",
+                        "compatible_types": False,
+                        "status": "rejected",
+                    }
+                    continue
+
+                f2 = punctuation_fold_key(self.entity_display[k2])
+                if len(f2) < 4:
+                    continue
+                # Never merge numbers that differ only by identifier index unless flagged as uncertain
+                nums1 = re.findall(r"\d+", f1)
+                nums2 = re.findall(r"\d+", f2)
+                sim = _jaro_winkler(f1, f2)
+                tok2 = {w for w in f2.split() if len(w) >= 2}
+                jaccard = len(tok1 & tok2) / len(tok1 | tok2) if (tok1 and tok2) else 0.0
+                compat = self._entities_type_compatible(t1, t2)
+
+                reason: Optional[str] = None
+                if nums1 != nums2 and sim >= 0.86:
+                    reason = f"similar_name_distinct_index ({t1} vs {t2})"
+                elif sim >= 0.87 or (jaccard >= 0.6 and len(tok1 & tok2) >= 1 and sim >= 0.78):
+                    reason = (
+                        "high_lexical_overlap_different_types"
+                        if not compat
+                        else "high_lexical_similarity_requires_confirmation"
+                    )
+                if reason:
+                    mid = f"MATCH::{pair[0]}::{pair[1]}"
+                    new_matches[mid] = {
+                        "match_id": mid,
+                        "entity_a_key": pair[0],
+                        "entity_a_label": self.entity_display[pair[0]],
+                        "entity_a_id": self.entity_ids.get(pair[0]),
+                        "entity_b_key": pair[1],
+                        "entity_b_label": self.entity_display[pair[1]],
+                        "entity_b_id": self.entity_ids.get(pair[1]),
+                        "similarity": round(float(sim), 4),
+                        "reason": reason,
+                        "compatible_types": compat,
+                        "status": prior_status.get(mid, "pending"),
+                    }
+
+        # 2. Ambiguous surname / acronym collision records
+        for mention_k, cand_set in self.ambiguous_mentions.items():
+            cand_keys = sorted(k for k in (self.resolve_entity_key(c) or normalize_key(c) for c in cand_set) if k in self.entity_display)
+            if mention_k in self.entity_display:
+                for ck in cand_keys:
+                    if ck == mention_k:
+                        continue
+                    pair = (min(mention_k, ck), max(mention_k, ck))
+                    mid = f"MATCH::{pair[0]}::{pair[1]}"
+                    if mid not in new_matches:
+                        new_matches[mid] = {
+                            "match_id": mid,
+                            "entity_a_key": pair[0],
+                            "entity_a_label": self.entity_display[pair[0]],
+                            "entity_a_id": self.entity_ids.get(pair[0]),
+                            "entity_b_key": pair[1],
+                            "entity_b_label": self.entity_display[pair[1]],
+                            "entity_b_id": self.entity_ids.get(pair[1]),
+                            "similarity": 0.85,
+                            "reason": "ambiguous_honorific_or_surname_collision",
+                            "compatible_types": True,
+                            "status": "rejected" if pair in self._rejected_match_pairs else prior_status.get(mid, "pending"),
+                        }
+
+        self.possible_matches = new_matches
+        return list(self.possible_matches.values())
+
+    def confirm_entity_match(self, match_id: str) -> Dict[str, Any]:
+        """Explicitly confirm and merge an uncertain candidate match while preserving provenance."""
+        self.refresh_possible_matches()
+        rec = self.possible_matches.get(match_id)
+        if not rec:
+            return {"success": False, "error": f"Match candidate '{match_id}' not found."}
+        if rec["status"] == "confirmed":
+            return {"success": True, "match": rec, "already_confirmed": True}
+
+        k_a = rec["entity_a_key"]
+        k_b = rec["entity_b_key"]
+        if k_a not in self.entity_display or k_b not in self.entity_display:
+            return {"success": False, "error": "One or both entities are no longer active in the Knowledge Base."}
+
+        # Prefer longer/more specific canonical label as surviving target
+        if len(self.entity_display[k_b]) > len(self.entity_display[k_a]):
+            target_k, victim_k = k_b, k_a
+        else:
+            target_k, victim_k = k_a, k_b
+
+        victim_disp = self.entity_display[victim_k]
+        target_disp = self.entity_display[target_k]
+        self._bind_alias(victim_k, target_k, victim_disp)
+        for ak, ck in list(self.alias_to_canonical.items()):
+            if ck == victim_k:
+                self.alias_to_canonical[ak] = target_k
+                self.canonical_to_aliases[target_k].add(ak)
+        for d_id, m_set in self.entity_doc_mentions.get(victim_k, {}).items():
+            self.entity_doc_mentions[target_k][d_id].update(m_set)
+        self.entity_doc_mentions.pop(victim_k, None)
+
+        self.entity_display.pop(victim_k, None)
+        self.entity_ids.pop(victim_k, None)
+        for fact in self.facts.values():
+            if normalize_key(fact.subject) == victim_k:
+                fact.subject = target_disp
+                fact.canonical_subject_id = self.entity_ids.get(target_k)
+            if normalize_key(fact.object) == victim_k:
+                fact.object = target_disp
+                fact.canonical_object_id = self.entity_ids.get(target_k)
+
+        self._confirmed_match_merges.append((target_k, victim_k))
+        self._rebuild_indices_and_conflicts()
+        self.refresh_possible_matches()
+        return {"success": True, "merged_into": target_disp, "merged_from": victim_disp, "match_id": match_id}
+
+    def reject_entity_match(self, match_id: str) -> Dict[str, Any]:
+        """Explicitly mark a candidate entity match as distinct (not equivalent)."""
+        self.refresh_possible_matches()
+        rec = self.possible_matches.get(match_id)
+        if not rec:
+            return {"success": False, "error": f"Match candidate '{match_id}' not found."}
+        pair = (min(rec["entity_a_key"], rec["entity_b_key"]), max(rec["entity_a_key"], rec["entity_b_key"]))
+        self._rejected_match_pairs.add(pair)
+        rec["status"] = "rejected"
+        return {"success": True, "match": rec}
+
     def _register_entity(self, label: str) -> str:
         """Resolve an entity label via exact key or registered alias, else mint a canonical entity."""
         raw_clean = " ".join(unicodedata.normalize("NFKC", label).strip().split())
@@ -288,6 +553,19 @@ class KnowledgeBase:
         # Resolve through known alias table first (unless marked ambiguous)
         if key in self.alias_to_canonical and key not in self.ambiguous_mentions:
             return self.alias_to_canonical[key]
+
+        # Conservative hyphen/dot punctuation fold match (e.g. "Motor-Y" <-> "Motor Y", "U.S." <-> "US")
+        p_fold = punctuation_fold_key(raw_clean)
+        if p_fold and len(p_fold) >= 4 and p_fold != key:
+            fold_matches = [
+                cand_k
+                for cand_k in self.entity_display
+                if punctuation_fold_key(self.entity_display[cand_k]) == p_fold
+            ]
+            if len(fold_matches) == 1:
+                canon_k = fold_matches[0]
+                self._bind_alias(key, canon_k, raw_clean)
+                return canon_k
 
         # Deterministic honorific alias resolution (e.g. 'Mr Kevin McCann' <-> 'Kevin McCann',
         # and unambiguous surname matching 'Mr Scully' -> 'Paul Scully')
@@ -419,11 +697,20 @@ class KnowledgeBase:
     @staticmethod
     def _build_source_record(fact: Fact) -> Dict[str, Any]:
         return {
+            "fact_id": fact.fact_id,
             "doc_id": fact.doc_id,
+            "filename": fact.filename or fact.doc_id,
+            "segment_id": fact.segment_id,
+            "evidence_unit_id": fact.evidence_unit_id or fact.segment_id,
+            "page_number": fact.page_number,
+            "char_start": fact.char_start,
+            "char_end": fact.char_end,
+            "bbox": list(fact.bbox) if fact.bbox else None,
             "location": fact.location,
             "section_context": fact.section_context,
             "source_sentence": fact.source_sentence,
             "rule_id": fact.rule_id,
+            "original_predicate": fact.original_predicate or fact.predicate,
             "confidence": round(float(fact.confidence), 4),
             "ocr_confidence": fact.ocr_confidence,
         }
@@ -439,6 +726,11 @@ class KnowledgeBase:
         surf_obj = fact.surface_object or fact.object
         subj_key = self._register_entity(fact.subject)
         obj_key = self._register_entity(fact.object)
+        if fact.doc_id:
+            if surf_subj:
+                self.entity_doc_mentions[subj_key][fact.doc_id].add(surf_subj.strip())
+            if surf_obj:
+                self.entity_doc_mentions[obj_key][fact.doc_id].add(surf_obj.strip())
         pred_key = normalize_key(fact.predicate)
         polarity = fact.polarity if fact.polarity in ("positive", "negative") else "positive"
 
@@ -449,6 +741,7 @@ class KnowledgeBase:
             if fact.fact_type == "extracted":
                 self.duplicate_count += 1
                 new_src = self._build_source_record(fact)
+                new_src["fact_id"] = existing_fid
                 already_logged = any(
                     s.get("doc_id") == new_src["doc_id"]
                     and s.get("location") == new_src["location"]
@@ -477,7 +770,12 @@ class KnowledgeBase:
                     fid = f"F{self._next_extracted_num:04d}"
                 self._next_extracted_num += 1
 
-        sources = list(fact.supporting_sources) if fact.supporting_sources else [self._build_source_record(fact)]
+        if fact.supporting_sources:
+            sources = list(fact.supporting_sources)
+        else:
+            src_rec = self._build_source_record(fact)
+            src_rec["fact_id"] = fid
+            sources = [src_rec]
         stored_fact = Fact(
             fact_id=fid,
             subject=self.entity_display[subj_key],
@@ -504,6 +802,14 @@ class KnowledgeBase:
             voice=getattr(fact, "voice", "active"),
             uncertainty_status=getattr(fact, "uncertainty_status", "certain"),
             provenance_valid=getattr(fact, "provenance_valid", True),
+            segment_id=getattr(fact, "segment_id", None),
+            evidence_unit_id=getattr(fact, "evidence_unit_id", None),
+            page_number=getattr(fact, "page_number", None),
+            char_start=getattr(fact, "char_start", None),
+            char_end=getattr(fact, "char_end", None),
+            bbox=list(fact.bbox) if getattr(fact, "bbox", None) else None,
+            filename=getattr(fact, "filename", None) or fact.doc_id,
+            original_predicate=getattr(fact, "original_predicate", None) or pred_key,
         )
 
         self.facts[fid] = stored_fact
@@ -684,6 +990,14 @@ class KnowledgeBase:
                         voice=getattr(f, "voice", "active"),
                         uncertainty_status=getattr(f, "uncertainty_status", "certain"),
                         provenance_valid=getattr(f, "provenance_valid", True),
+                        segment_id=getattr(f, "segment_id", None),
+                        evidence_unit_id=getattr(f, "evidence_unit_id", None),
+                        page_number=getattr(f, "page_number", None),
+                        char_start=getattr(f, "char_start", None),
+                        char_end=getattr(f, "char_end", None),
+                        bbox=list(f.bbox) if getattr(f, "bbox", None) else None,
+                        filename=getattr(f, "filename", None),
+                        original_predicate=getattr(f, "original_predicate", None),
                     )
                     self.add_fact(replay_f)
                 else:
@@ -855,30 +1169,62 @@ class KnowledgeBase:
         }
 
     def to_graph_data(self) -> Dict[str, Any]:
-        """Export nodes and labeled directed edges for Knowledge Graph visualization."""
+        """Export unified cross-document nodes, labeled directed edges, and uncertain candidate links."""
+        matches = self.refresh_possible_matches()
+        pending_keys: Set[str] = set()
+        for m in matches:
+            if m.get("status") == "pending":
+                pending_keys.add(m["entity_a_key"])
+                pending_keys.add(m["entity_b_key"])
+
+        conflicted_fids = self.get_direct_conflicted_fact_ids()
         degree: Dict[str, int] = defaultdict(int)
+        node_docs: Dict[str, Set[str]] = defaultdict(set)
+        node_conflicted: Dict[str, bool] = defaultdict(bool)
         edges: List[Dict[str, Any]] = []
+
         for f in self.facts.values():
             s_key = normalize_key(f.subject)
             o_key = normalize_key(f.object)
             degree[s_key] += 1
             degree[o_key] += 1
+            f_docs = sorted({s.get("doc_id") for s in f.supporting_sources if s.get("doc_id")} or ({f.doc_id} if f.doc_id else set()))
+            node_docs[s_key].update(f_docs)
+            node_docs[o_key].update(f_docs)
+            is_conf = f.fact_id in conflicted_fids or self.is_fact_conflicted(f.fact_id)
+            if is_conf:
+                node_conflicted[s_key] = True
+                node_conflicted[o_key] = True
             edges.append(
                 {
                     "id": f.fact_id,
                     "source": s_key,
                     "source_label": f.subject,
+                    "source_entity_id": f.canonical_subject_id or self.entity_ids.get(s_key),
                     "target": o_key,
                     "target_label": f.object,
+                    "target_entity_id": f.canonical_object_id or self.entity_ids.get(o_key),
                     "predicate": f.predicate,
+                    "original_predicate": f.original_predicate or f.predicate,
                     "polarity": f.polarity,
                     "confidence": f.confidence,
                     "fact_type": f.fact_type,
                     "rule_id": f.rule_id,
+                    "doc_id": f.doc_id,
+                    "doc_ids": f_docs,
                     "section_context": f.section_context,
                     "source_sentence": f.source_sentence,
                     "location": f.location,
-                    "supporting_doc_count": len({s.get("doc_id") for s in f.supporting_sources}),
+                    "page_number": f.page_number,
+                    "char_start": f.char_start,
+                    "char_end": f.char_end,
+                    "bbox": f.bbox,
+                    "segment_id": f.segment_id,
+                    "evidence_unit_id": f.evidence_unit_id or f.segment_id,
+                    "supporting_doc_count": len(f_docs),
+                    "is_cross_doc": len(f_docs) > 1 or (len(node_docs[s_key] | node_docs[o_key]) > 1),
+                    "has_conflict": is_conf,
+                    "supporting_sources": list(f.supporting_sources),
                 }
             )
 
@@ -889,18 +1235,28 @@ class KnowledgeBase:
                 for fid in self.outgoing.get(key, [])
                 if self.facts[fid].predicate == "is_a" and self.facts[fid].polarity == "positive"
             ]
+            d_ids = sorted(node_docs.get(key, set()))
+            e_type = self._infer_entity_type(key)
+            has_unc = key in pending_keys
             nodes.append(
                 {
                     "id": key,
                     "entity_id": self.entity_ids.get(key),
                     "label": disp,
+                    "entity_type": e_type,
                     "aliases": sorted(self.canonical_to_aliases.get(key, set())),
+                    "doc_ids": d_ids,
+                    "doc_count": len(d_ids),
+                    "is_cross_doc": len(d_ids) > 1,
+                    "has_conflict": bool(node_conflicted.get(key, False)),
+                    "has_uncertain_match": has_unc,
+                    "resolution_status": "uncertain_candidate" if has_unc else ("multi_doc_resolved" if len(d_ids) > 1 else "single_doc_verified"),
                     "degree": degree.get(key, 0),
                     "types": node_types,
                 }
             )
 
-        return {"nodes": nodes, "edges": edges}
+        return {"nodes": nodes, "edges": edges, "possible_matches": matches}
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -949,6 +1305,14 @@ class KnowledgeBase:
                     canonical_subject_id=item.get("canonical_subject_id"),
                     canonical_object_id=item.get("canonical_object_id"),
                     supporting_sources=item.get("supporting_sources", []),
+                    segment_id=item.get("segment_id"),
+                    evidence_unit_id=item.get("evidence_unit_id"),
+                    page_number=item.get("page_number"),
+                    char_start=item.get("char_start"),
+                    char_end=item.get("char_end"),
+                    bbox=item.get("bbox"),
+                    filename=item.get("filename"),
+                    original_predicate=item.get("original_predicate"),
                 )
             )
         for canon, alias_list in data.get("aliases", {}).items():

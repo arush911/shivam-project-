@@ -172,6 +172,14 @@ class Fact:
     voice: str = "active"
     uncertainty_status: str = "certain"
     provenance_valid: bool = True
+    segment_id: Optional[str] = None
+    evidence_unit_id: Optional[str] = None
+    page_number: Optional[int] = None
+    char_start: Optional[int] = None
+    char_end: Optional[int] = None
+    bbox: Optional[List[float]] = None
+    filename: Optional[str] = None
+    original_predicate: Optional[str] = None
 
     def triple_key(self) -> tuple[str, str, str]:
         return (

@@ -13,6 +13,7 @@ from app.answer_generator import AnswerGenerator
 from app.evidence_repository import EvidenceRepository
 from app.extractor import RuleBasedExtractor
 from app.extractive_qa import ExtractiveEvidenceAnswerer
+from app.graph_analytics import GraphAnalytics
 from app.ingestion import DocumentIngestor
 from app.knowledge_base import KnowledgeBase, normalize_key
 from app.lexical_search import DeterministicQuestionAnalyzer, LexicalEvidenceIndex
@@ -41,6 +42,8 @@ class SymbolicQAPipeline:
         # Multi-document & operational telemetry registry
         self.documents: Dict[str, Dict[str, Any]] = {}
         self._doc_extracted_facts: Dict[str, List[Fact]] = {}
+        self._doc_raw_bytes: Dict[str, bytes] = {}
+        self.analytics = GraphAnalytics(self)
         self.questions_processed: int = 0
         self.visual_classifications_performed: int = 0
         self.recent_operations: List[Dict[str, Any]] = []
@@ -66,10 +69,12 @@ class SymbolicQAPipeline:
     ) -> Dict[str, Any]:
         """Ingest a file from disk, extract triples, and run forward chaining."""
         t0 = time.perf_counter()
+        path = Path(file_path)
         ingestion = self.ingestor.ingest_file(
-            file_path, enable_visual=enable_visual, enable_ocr=enable_ocr
+            path, enable_visual=enable_visual, enable_ocr=enable_ocr
         )
-        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+        raw_bytes = path.read_bytes() if (ingestion.success and path.exists() and path.is_file()) else None
+        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0, raw_bytes=raw_bytes)
 
     def process_bytes(
         self,
@@ -84,13 +89,17 @@ class SymbolicQAPipeline:
         ingestion = self.ingestor.ingest_bytes(
             raw_bytes, filename=filename, enable_visual=enable_visual, enable_ocr=enable_ocr
         )
-        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0)
+        return self._apply_ingestion(ingestion, append=append, elapsed_ms=(time.perf_counter() - t0) * 1000.0, raw_bytes=raw_bytes)
+
+    def get_raw_document_bytes(self, doc_id: str) -> Optional[bytes]:
+        return self._doc_raw_bytes.get(doc_id)
 
     def _apply_ingestion(
         self,
         ingestion: DocumentIngestionResult,
         append: bool,
         elapsed_ms: float = 0.0,
+        raw_bytes: Optional[bytes] = None,
     ) -> Dict[str, Any]:
         self.last_ingestion = ingestion
         vis_regions = int(ingestion.visual_summary.get("total_regions", 0)) if ingestion.visual_summary else 0
@@ -133,12 +142,16 @@ class SymbolicQAPipeline:
             self.search_index.rebuild([])
             self.documents.clear()
             self._doc_extracted_facts.clear()
+            self._doc_raw_bytes.clear()
             self._last_arbitrated_answer = None
             self.answer_generator._last_answer = None
             self.visual_classifications_performed = vis_regions
             self.questions_processed = 0
         else:
             self.visual_classifications_performed += vis_regions
+
+        if raw_bytes is not None:
+            self._doc_raw_bytes[ingestion.doc_id] = raw_bytes
 
         doc_meta = {
             "doc_id": ingestion.doc_id,
@@ -154,12 +167,22 @@ class SymbolicQAPipeline:
         self.kb.register_document_metadata(ingestion.doc_id, doc_meta)
 
         extracted_facts = self.extractor.extract_from_ingestion(ingestion)
+        for ef in extracted_facts:
+            if not ef.filename:
+                ef.filename = ingestion.filename
         self._doc_extracted_facts[ingestion.doc_id] = list(extracted_facts)
         added_extracted = self.kb.add_facts(extracted_facts)
         for alias_short, alias_full in self.extractor.extract_explicit_aliases(ingestion.segments):
             self.kb.register_alias(alias_short, alias_full, doc_id=ingestion.doc_id)
         inferred_facts = self.engine.run_forward_chaining()
-        evidence_units_added = self.evidence_repo.add_document(ingestion, facts=extracted_facts)
+        self.kb.refresh_possible_matches()
+        doc_kb_facts = [
+            f
+            for f in self.kb.get_all_facts(fact_type="extracted")
+            if f.doc_id == ingestion.doc_id
+            or any(s.get("doc_id") == ingestion.doc_id for s in f.supporting_sources)
+        ]
+        evidence_units_added = self.evidence_repo.add_document(ingestion, facts=doc_kb_facts or extracted_facts)
         self.search_index.rebuild(self.evidence_repo.get_units(include_paragraphs=True))
 
         self.documents[ingestion.doc_id] = {
@@ -210,6 +233,7 @@ class SymbolicQAPipeline:
 
         self.documents.pop(doc_id, None)
         self._doc_extracted_facts.pop(doc_id, None)
+        self._doc_raw_bytes.pop(doc_id, None)
         self.visual_classifications_performed = sum(
             int((d.get("visual_summary") or {}).get("total_regions", 0)) for d in self.documents.values()
         )
