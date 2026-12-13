@@ -1,4 +1,4 @@
-"""Build Overleaf and Final Project Submission archives for Reframe R1-R4 + Theme UI."""
+"""Build Overleaf and Final Project Submission archives for Dual-Path Hybrid + Cross-Doc 3D DQA."""
 
 from __future__ import annotations
 
@@ -50,9 +50,22 @@ def build_submission_zip() -> Path:
             rel = rel_override if rel_override is not None else src.relative_to(PROJECT_ROOT).as_posix()
             zf.write(src, f"{root_prefix}/{rel}")
 
-        # Root metadata
+        # Root metadata, architecture/design/user guides, and container specs
         add_file(PROJECT_ROOT / "README.md")
         add_file(PROJECT_ROOT / "requirements.txt")
+        for opt_name in (
+            "Dockerfile",
+            ".dockerignore",
+            "UNIFIED_KNOWLEDGE_GRAPH_ARCHITECTURE.md",
+            "ENTITY_RESOLUTION_DESIGN.md",
+            "CROSS_DOCUMENT_PROVENANCE_DESIGN.md",
+            "3D_KNOWLEDGE_GRAPH_USER_GUIDE.md",
+            "GRAPH_INTEGRITY_REPORT.md",
+            "CROSS_DOCUMENT_TEST_REPORT.md",
+        ):
+            opt_path = PROJECT_ROOT / opt_name
+            if opt_path.exists():
+                add_file(opt_path)
 
         # Application source, frontend, scripts, tests, models
         for folder in ("app", "frontend", "scripts", "tests", "models"):

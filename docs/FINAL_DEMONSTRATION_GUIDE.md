@@ -25,7 +25,7 @@
    ```
    Wait until Uvicorn prints `Application startup complete.` (`Loaded trained ResNet-18 checkpoint on device 'cpu'`).
 2. **Open the Web Interface:**
-   Visit **`http://127.0.0.1:8097`** in Chrome/Edge/Firefox. The FastAPI app serves `frontend/index.html`, `styles.css`, and `app.js` directly across 8 workspaces: **Overview**, **Documents**, **Knowledge Base**, **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, and **System Information**.
+   Visit **`http://127.0.0.1:8097`** in Chrome/Edge/Firefox (or the live Railway URL `https://symbolic-dqa-production.up.railway.app/`). The FastAPI app serves `frontend/index.html`, `styles.css`, `app.js`, and `explorer3d.js` directly across **9 workspaces**: **Overview**, **Documents**, **Knowledge Base**, **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, **System Information**, and **`09 3D Explorer`**.
 3. **Optional CLI Query Mode:**
    ```bash
    python -m app.cli --file data/sample_university_profile.txt --question "Which equipment is used by the laboratory belonging to Aster University?"
@@ -33,7 +33,7 @@
 
 ---
 
-## 3. Recommended Live 10-Step Academic Demonstration Sequence
+## 3. Recommended Live 12-Step Academic Demonstration Sequence
 
 ### Step 1 — Upload a Digital Document (`Documents` Tab)
 - Click **Overview -> Load Clean University Sample** (`data/sample_university_profile.txt`) OR go to **Documents -> Upload** and select `data/sample_university_profile.txt` with `Append = false`.
@@ -65,7 +65,7 @@
 - Run a live trace query in the **Live Question Trace** box to show step-by-step `Backward Rule Decomposition` / `Multi-Hop BFS`.
 
 ### Step 6b — Demonstrate Path B Evidence Retrieval (`Ask Questions` Tab)
-- Upload an unseen formatted document (or test `dev_fellowship.docx` / `impulse form.pdf`) and ask a question covered by prose/lists outside Path A's 46 triple rules (e.g., `"Which university is associated with IMPULSE?"` or eligibility criteria).
+- Upload an unseen formatted document (or test `dev_fellowship.docx` / `impulse form.pdf`) and ask a question covered by prose/lists outside Path A's 52 triple rules (e.g., `"Which university is associated with IMPULSE?"` or eligibility criteria).
 - Observe the answer returning cleanly via `answer_source: evidence_repository` (`Path B` scoped BM25 + `ExtractiveEvidenceAnswerer`), and click **Show Evidence** to verify source sentence/paragraph coordinates.
 - Toggle the top-right **Light / Dark Mode** header switcher to demonstrate persistent dark theming across charts, tables, and SVG knowledge graphs.
 
@@ -87,6 +87,16 @@
 - Ask: `Who is the Chief Financial Officer of Aster University?`
 - **Expected Output:** `Status: Abstained (Insufficient Evidence)`, `answer_state: insufficient_evidence`, `abstention_reason: missing_predicate`, `Confidence: 0%`, zero hallucinated claims.
 - In **Documents**, click **Delete** on the conflicting document (`DELETE /api/documents/{doc_id}`), then re-ask the resolved question to show dynamic contradiction cleanup and inference restoration.
+
+### Step 11 — Unified Cross-Document Knowledge Graph & `09 3D Explorer`
+- Upload two or more connected documents sequentially with **`Append to existing collection`** checked (e.g., `Doc A`: `"Controller X manages Motor Y"`, `Doc B`: `"Motor Y is installed in Robotic System Z"`, `Doc C`: `"Robotic System Z uses Sensor W"`).
+- Open **`09 3D Explorer`** to inspect the interactive Three.js 3D force-directed graph linking shared cross-document bridge entities (`Motor Y`, `Robotic System Z`).
+- Demonstrate orbiting/zooming/dragging nodes, toggling **`Show Document Nodes`** and **`2D / Card Mode`** (mobile fallback), and running **`BFS Path Source Entity`** (`Controller X` $\rightarrow$ `Sensor W`) to highlight the 3-document yellow shortest path and hop sequence.
+- Open the **`Matches`** inspector tab to show ambiguous candidate quarantine (`possible_matches` such as `Sensor W` vs.\ `Sensor W1` kept unmerged pending human **Confirm Merge** / **Keep Separate**), and open the **`Integrity`** tab to verify `12/12` checks pass (`0` structural errors).
+
+### Step 12 — Coordinate-Accurate Click-to-Source Document Navigation
+- Click any node, edge, BFS path hop (`Open Hop Source`), KB table row (`Open Source`), or `Ask Questions` evidence card (`Open Source`).
+- **Expected Result:** `#sourceViewerModal` opens at the exact original location—streaming `/api/documents/{doc_id}/page/{page_num}` with visual PDF/OCR highlight boxes for multi-page scans/PDFs, scrolling cleanly to highlighted `[char_start..char_end]` spans for `.txt`/`.docx`, and showing disclosed precision (`exact_coordinates` / `page_match` / `text_match`) alongside cross-document Document-Centric context. See [`../3D_KNOWLEDGE_GRAPH_USER_GUIDE.md`](../3D_KNOWLEDGE_GRAPH_USER_GUIDE.md).
 
 ---
 

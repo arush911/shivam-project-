@@ -27,26 +27,33 @@ This system strictly prohibits statistical NLP pipelines, transformers for QA, w
      - RapidOCR (ONNX PP-OCR, app/ocr_extractor.py) on scanned pages & non-Figure regions
            |
            v
-  2. Rule-Based Information Extraction (app/extractor.py)
-     - 11 priority-ordered deterministic regex patterns covering 9 core predicates
-     - Compound list splitting + pronoun guard + explicit provenance attachment
+  2. Rule-Based Information Extraction & Registry (app/extractor.py, app/predicate_registry.py)
+     - 52 priority-ordered deterministic regex patterns covering 80 canonical predicates
+       (including cross-document engineering relations: installed_in, connected_to,
+        communicates_with, controls, monitors, depends_on, produces)
+     - Compound list splitting, pronoun guard, polarity detection, page/offset/bbox provenance
+           |
+           +-----------------------------------------+
+           |                                         |
+           v                                         v
+  3a. Unified Cross-Document Knowledge Graph   3b. Parallel Lossless Evidence Store
+      (app/knowledge_base.py, graph_analytics.py)  (app/evidence_repository.py, lexical_search.py)
+     - Canonical entity registry (ENT0001..)       - Sentences, paragraphs, headings, KVs, lists, rows
+     - Cross-doc provenance aggregation            - Scoped BM25 (k1=1.4, b=0.65) + coherence gating
+     - Uncertain match quarantine (possible_matches) - Extractive QA fallback (app/extractive_qa.py)
+     - Single-valued/polarity ConflictRecord       - Bidirectional linked_fact_ids
+           |                                         |
+           +--------------------+--------------------+
+                                |
+                                v
+  4. Symbolic Reasoning & 5-Tier Arbitration (app/reasoning.py, app/question_processor.py, app/answer_arbitrator.py)
+     - Forward chaining (R1-R5 fixpoint), backward chaining (cycle guard), bounded cross-doc BFS
+     - 20 symbolic templates + DeterministicQuestionAnalyzer
+     - 5-Tier Arbitrator (Refusal Guard -> Direct/Inferred KG -> Extractive -> Tentative -> Abstain)
            |
            v
-  3. Knowledge Base & Graph Store (app/knowledge_base.py)
-     - Triple store + outgoing/incoming adjacency lists + predicate index
-     - Canonical entity indexing, duplicate skip counter, single-valued conflict guard
-           |
-           v
-  4. Symbolic Reasoning Engine (app/reasoning.py)
-     - Forward chaining (R1-R5 fixpoint) -> inferred facts with premise_ids
-     - Backward chaining (recursive goal decomposition with cycle guard)
-     - BFS shortest-path & multi-hop chain traversal
-           |
-           v
-  5. Question Processing & Answer Generation (app/question_processor.py, app/answer_generator.py)
-     - 15 deterministic question templates + partial-match ambiguity detection
-     - Grounded template responses + reasoning trace + safe abstention
-           |
-           v
-  6. FastAPI Web Platform (8 Workspaces) & Evaluation Suite (Experiments A, B, C)
+  5. FastAPI, Persistent Workspace Manager & 9-Workspace UI (app/main.py, app/workspace_manager.py, frontend/)
+     - Per-device workspace isolation + atomic disk persistence (/app/storage or DQA_STORAGE_DIR)
+     - 9 responsive UI pages + Light/Dark theme + Three.js r149 09 3D Explorer (Mobile 2D Card Mode)
+     - Click-to-Source Document Viewer modal (/api/documents/{doc_id}/source & /page/{page_num})
 ```

@@ -5,7 +5,7 @@
 ---
 
 ## 1. Elevator Pitch (30-Second Summary for Faculty)
-> "Sir/Ma'am, this project is a fully deterministic, explainable Document Question Answering system built strictly **without** LLMs, RAG, embeddings, vector databases, or pretrained NLP pipelines. Instead of relying solely on brittle extraction rules—or risking neural hallucination—we pair a **ResNet-18 visual layout classifier** and **preprocessed RapidOCR** with a **dual-path QA architecture**: **Path A** performs structured Knowledge Graph symbolic chaining (`R1`–`R5` forward chaining, backward chaining, and BFS multi-hop reasoning), while **Path B** preserves 100% of raw sentences, lists, key-values, and tables in a lossless **Parallel Evidence Repository** searched via deterministic **BM25 lexical scoring** and **coherence-gated extractive span selectors**. A **5-tier Evidence Arbitrator** combines both paths, catches contradictions, cites exact page/table locations, and safely abstains at 0% confidence whenever evidence is insufficient."
+> "Sir/Ma'am, this project is a fully deterministic, explainable Document Question Answering system built strictly **without** LLMs, RAG, embeddings, vector databases, or pretrained NLP pipelines. Instead of relying solely on brittle extraction rules—or risking neural hallucination—we pair a **ResNet-18 visual layout classifier** and **preprocessed RapidOCR** with a **dual-path QA architecture**: **Path A** performs unified cross-document Knowledge Graph symbolic chaining (`R1`–`R5` forward chaining, backward chaining, and BFS multi-hop reasoning), while **Path B** preserves 100% of raw sentences, lists, key-values, and tables in a lossless **Parallel Evidence Repository** searched via deterministic **BM25 lexical scoring** and **coherence-gated extractive span selectors**. A **5-tier Evidence Arbitrator** combines both paths, catches contradictions, and exposes every node and edge in an **interactive Three.js 3D Knowledge Graph Explorer** with **coordinate-accurate Click-to-Source document navigation**, safely abstaining at 0% confidence whenever evidence is insufficient."
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## 3. Assignment Compliance Proof (Zero NLP / Zero RAG / Zero LLM)
 If an examiner asks whether BM25 or ResNet-18 violates the assignment rule:
-- **Zero NLP Libraries / Models:** No `spacy`, `nltk`, `transformers`, `sentence-transformers`, `langchain`, or `llama-index` anywhere in `app/` (`19` Python files), `frontend/`, `scripts/`, or `tests/`.
+- **Zero NLP Libraries / Models:** No `spacy`, `nltk`, `transformers`, `sentence-transformers`, `langchain`, or `llama-index` anywhere in `app/` (`21` Python files), `frontend/`, `scripts/`, or `tests/` (`frontend/vendor/three.min.js` provides pure client-side WebGL geometry rendering only).
 - **Zero Vector Databases / Embeddings / RAG / LLMs:** No `faiss`, `chromadb`, `pinecone`, OpenAI, Anthropic, Gemini, or generative text synthesis. Every answer word is either a symbolic triple relation/template or an exact substring extracted directly from the original document.
 - **Why BM25 + Dictionaries Are Valid Classical AI / IR:** Tokenization uses deterministic regexes, explicit manually coded suffix/spelling rules, and inspectable keyword weighting (`robertson2009bm25` classical term-frequency scoring), explicitly categorized under deterministic search, indexing, and heuristic ranking.
 - **Why ResNet-18 Is Valid:** ResNet-18 (`app/visual_document_classifier.py`) inspects **pixels only** (`Paragraph`, `Heading`, `Table`, `List`, `Figure`) to decide geometric region types and ordering. It never reads words, embeds sentences, or generates answers.
@@ -58,15 +58,15 @@ Show Fig. 1 and Fig. 2 when explaining the five strict tiers:
 
 ---
 
-## 6. Frontend UI & Light/Dark Theme Architecture
-The web workspace (`frontend/index.html`, `styles.css`, `app.js`) exposes 8 interactive pages—**Overview**, **Documents**, **Knowledge Base** (interactive SVG graph), **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, and **System Information**—backed by FastAPI (`app/main.py`). Users can toggle **Light Mode / Dark Mode** anytime from the top header pill (`localStorage` key `dqa_theme`), styling SVG graphs, confidence gauges, evidence panels, tables, and notifications cohesively without altering QA logic.
+## 6. Frontend UI, 3D Explorer & Light/Dark Theme Architecture
+The web workspace (`frontend/index.html`, `styles.css`, `app.js`, `explorer3d.js`, `vendor/three.min.js`) exposes **9 interactive workspaces**—**Overview**, **Documents**, **Knowledge Base** (interactive SVG graph + `Open Source`), **Ask Questions**, **Reasoning Explorer**, **Visual Analysis**, **Evaluation**, **System Information**, and **`09 3D Explorer`** (interactive Three.js WebGL 3D force-directed graph, BFS cross-document path highlighter, uncertain entity-match queue, 12-invariant Integrity Audit, mobile `2D / Card Mode`, and `#sourceViewerModal` Click-to-Source page/bbox/offset navigation)—backed by FastAPI (`app/main.py`), `GraphAnalytics` (`app/graph_analytics.py`), and `WorkspaceManager` (`app/workspace_manager.py`, deployed on Railway with `/app/storage` volume persistence). Users can toggle **Light Mode / Dark Mode** anytime from the top header pill (`localStorage` key `dqa_theme`), styling 3D/SVG graphs, confidence gauges, evidence panels, tables, and notifications cohesively without altering QA logic.
 
 ---
 
 ## 7. Tough Examiner Viva Q&A Bank
 
 1. **Q: Why use a dual-path system instead of adding 200 more regex rules to Path A?**  
-   *A:* Unbounded regex accumulation overfits specific sample documents, increases false-positive rule collisions, and still fails whenever a new user uploads a different institutional layout. Separating clean symbolic rules (`46` high-precision grammars) from lossless BM25 evidence indexing + extractive selectors solves rule brittleness structurally without losing symbolic rigor.
+   *A:* Unbounded regex accumulation overfits specific sample documents, increases false-positive rule collisions, and still fails whenever a new user uploads a different institutional layout. Separating clean symbolic rules (`52` high-precision grammars across `80` canonical predicates) from lossless BM25 evidence indexing + extractive selectors solves rule brittleness structurally without losing symbolic rigor.
 2. **Q: Does BM25 count as RAG?**  
    *A:* No. RAG (*Retrieval-Augmented Generation*) feeds retrieved text chunks into a generative Large Language Model to synthesize novel prose. Our system has **no generative model**, synthesizes **zero tokens**, and only performs deterministic symbolic templates or direct verbatim span selection with exact source offsets.
 3. **Q: What happens when Knowledge Graph says X and extracted prose says Y?**  
@@ -83,5 +83,9 @@ The web workspace (`frontend/index.html`, `styles.css`, `app.js`) exposes 8 inte
    *A:* Forward chaining (`R1`–`R5`) deduplicates canonical triples until fixpoint convergence, and BFS graph traversal tracks visited canonical entity-relation pairs within bounded hop depth (`app/reasoning.py`).
 9. **Q: How does deleting one uploaded document update everything?**  
    *A:* `KnowledgeBase.remove_document()` deletes that document's triples, wipes and recomputes derived forward-chaining inferences cleanly, and `EvidenceRepository` + `LexicalEvidenceIndex` purge all associated units and rebuild postings immediately.
-10. **Q: What are the honest next improvements if scaled beyond a B.Tech. capstone?**  
+10. **Q: Why don't you auto-merge similar entity names like `Sensor W` and `Sensor W1` across documents?**  
+    *A:* Auto-merging near-similar engineering identifiers creates catastrophic false links across components, versions, or distinct labs (`Sensor W1` vs.\ `Sensor W2`, `Delta Robotics` vs.\ `Delta Robotic`). Instead, `KnowledgeBase` folds only safe whitespace/hyphen variants automatically and isolates ambiguous candidates in `possible_matches` (`status="pending"`) so users inspect and explicitly **Confirm Merge** or **Keep Separate** without risking silent graph corruption.
+11. **Q: Does Three.js 3D Explorer use embeddings or external cloud calls for layout coordinates?**  
+    *A:* No. `frontend/vendor/three.min.js` (`r149`) is bundled locally with zero CDN calls or neural layout models. Node positions evolve purely via deterministic physics springs and inverse-square repulsion over actual symbolic KG triples and document nodes, and every click resolves exact stored `(doc_id, page_number, char_start, char_end, bbox, pdf_highlight_rects)` coordinates via `/api/documents/{doc_id}/source`.
+12. **Q: What are the honest next improvements if scaled beyond a B.Tech. capstone?**  
     *A:* Third-party blind multi-page dataset evaluation (beyond `N=16` Reframe sets), post-hoc probability calibration (Platt/isotonic scaling on held-out dev predictions), multi-page cross-table header stitching, and live CUDA timing benchmarks.

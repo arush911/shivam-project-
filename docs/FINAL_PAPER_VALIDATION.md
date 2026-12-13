@@ -20,7 +20,7 @@ Verified via Python validation against [`FINAL_IEEE_PAPER.tex`](FINAL_IEEE_PAPER
 1. **Author Attribution Check:** Only `Shivam Gupta` (`Roll No. 25ETAI410138`, `Faculty of Engineering & Technology, B.Tech., Ramaiah University of Applied Sciences, Bengaluru, India`) appears; zero invented co-authors, emails, or advisors.
 2. **Syntax & Structural Balance:** `0` unescaped `&`, `0` stray `_` outside equations/macros, brace depth balanced `(0, 0)`, environments balanced (`18` `\begin` / `18` `\end`), zero prohibited terms (`0` matches).
 3. **Estimated Length Budget (Two-Column IEEEtran):**
-   - Clean prose word count (`~2,201` words) plus 3 wide `figure*` blocks, 1 column `figure`, 1 wide `table*`, 3 equations, and 10 bibliography entries targeting **~5.5 to 5.9 pages** in 10pt `IEEEtran` conference layout ($\le 6$-page limit).
+   - Clean prose word count (`~2,311` non-command words via automated stripped-TeX check) plus 3 wide `figure*` blocks, 1 column `figure`, 1 wide `table*`, 3 equations, and 10 bibliography entries targeting **~5.5 to 5.9 pages** in 10pt `IEEEtran` conference layout ($\le 6$-page limit).
 4. **Asset & Citation Resolution:**
    - All 4 `\includegraphics` assets exist cleanly inside `docs/diagrams/` and inside `figures/` and root paths in `IEEE_PAPER_OVERLEAF.zip`, matched by {% raw %}`\graphicspath{{./}{diagrams/}{figures/}}`{% endraw %}.
    - Every `\cite{...}` key resolves cleanly inside `FINAL_IEEE_REFERENCES.bib` (including classical BM25 `robertson2009bm25` plus the 9 original verified citations).

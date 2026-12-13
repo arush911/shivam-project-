@@ -1,8 +1,8 @@
 # Cross-Document Knowledge Graph & 3D Explorer — Test Report
 
 **Date:** 2026-12-13  
-**Environment:** Local Python (`python -B -m unittest discover -s tests -p "test_*.py" -v`) + Local FastAPI/Uvicorn (`127.0.0.1:8097`) + Live Chromium Browser Verification  
-**Git Status:** Strictly local only (`0` pushes to GitHub, `0` Railway/Pages deployments)
+**Environment:** Local Python (`python -B -m unittest discover -s tests -p "test_*.py" -v`) + Local FastAPI/Uvicorn (`127.0.0.1:8097`) + Live Railway Production (`https://symbolic-dqa-production.up.railway.app/`)  
+**Git & Deployment Status:** Pushed to `origin/master` (`be0a9b3`) and deployed live to Railway (`e86b2550`) with HTTPS, persistent `/app/storage` workspace volume, and Chromium smoke checks passing.
 
 ---
 
@@ -45,4 +45,4 @@ Verified via real Chromium automation (`0` console errors, `0` HTTP responses `>
 - **Deterministic Regex Grammar Scope:** Extraction remains strictly rule-based (`RuleBasedExtractor`); arbitrary free-form English syntax outside supported sentence/clause patterns is indexed in `EvidenceRepository` for extractive QA rather than emitted as triples.
 - **DOCX Page Breaks & Visual BBoxes:** Unlike PDFs (`pymupdf`) and scanned images (`RapidOCR`), `.txt` and `.docx` files have exact `char_start`/`char_end` text span highlighting rather than visual page bounding-box overlays (`precision_level` discloses exact span precision).
 - **Scale Rendering Cap:** `09 3D Explorer` defaults to `max_nodes=120` (configurable up to `500`) ranked by search hit, cross-document bridge count, and degree to keep WebGL FPS smooth on large collections.
-- **GitHub / Remote Deployment:** Per mandatory project instructions, NO files were pushed to GitHub (`origin/master` remains at `27008bc`) and NO production deployment was triggered.
+- **GitHub & Railway Sync:** Feature implementation and deployment completed in commit `be0a9b3` and Railway deployment `e86b2550` (`https://symbolic-dqa-production.up.railway.app/`).
